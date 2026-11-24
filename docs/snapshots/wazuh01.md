@@ -54,3 +54,5 @@ egress filter → **không** kết nối `ethernet1` từ snapshot này ngoài m
 `03-tailscale-joined` (giữ `00-os-installed` làm gốc).
 - 2026-11-24 10:46 UTC — T008: NIC NAT kết nối SAU khi áp bộ lọc egress (không phải cửa sổ provisioning)
 - 2026-11-24 10:48 UTC — T008: NIC NAT ngắt sau test (carrier=0 qua SSH)
+- 2026-11-24 11:02 UTC — T008 recheck: NIC NAT kết nối SAU khi áp bộ lọc egress (không phải cửa sổ provisioning)
+- 2026-11-24 11:02 UTC — T008: NIC NAT ngắt sau test (carrier=0 qua SSH)

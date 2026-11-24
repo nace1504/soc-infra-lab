@@ -139,7 +139,7 @@ case "$mode" in
     if (( DEADMAN )); then
       install -d -m 755 "$RUNDIR"; rm -f "$DM_OK"; date +%s > "$DM_ARMED"; chmod 644 "$DM_ARMED"
       systemctl stop "$DM_UNIT.timer" 2>/dev/null || true
-      systemd-run --quiet --unit="$DM_UNIT" --on-active="${DM_SECONDS}s" "$SELF" --deadman-fire
+      systemd-run --quiet --unit="$DM_UNIT" --on-active="${DM_SECONDS}s" --timer-property=AccuracySec=1s "$SELF" --deadman-fire
       hlog "DEADMAN gài ${DM_SECONDS}s: host phải chạy qua SSH MỚI: touch $DM_OK"
     fi
 
@@ -202,7 +202,8 @@ EOF
     printf 'opened_epoch=%s\nopened_utc=%s\ndeadline_utc=%s\nby=%s\nreason=%s\n' \
       "$(date +%s)" "$(now)" "$deadline" "${SUDO_USER:-root}" "${REASON:-n/a}" > "$WIN_STATE"; chmod 644 "$WIN_STATE"
     systemctl stop "$WIN_UNIT.timer" 2>/dev/null || true
-    systemd-run --quiet --unit="$WIN_UNIT" --on-active="${MINUTES}min" "$SELF" --close --reason auto-timeout
+    # AccuracySec=1s: mặc định timer systemd gộp tới 1 phút → cửa sổ 1 phút từng kéo dài 80 s (recheck T008)
+    systemd-run --quiet --unit="$WIN_UNIT" --on-active="${MINUTES}min" --timer-property=AccuracySec=1s "$SELF" --close --reason auto-timeout
     wlog "OPEN window minutes=$MINUTES deadline=$deadline by=${SUDO_USER:-root} reason=${REASON:-n/a} nat=$NAT_IF allow=tcp80,443+dns:$NAT_GW"
     ;;
 
@@ -219,6 +220,9 @@ EOF
     echo "chain $WIN_CHAIN: $(iptables -w -S "$WIN_CHAIN" 2>/dev/null | grep -c '^-A' || true) luật"
     if [[ -e "$WIN_STATE" ]]; then echo "cửa sổ: MỞ"; sed 's/^/  /' "$WIN_STATE"; else echo "cửa sổ: đóng"; fi
     systemctl list-timers --all --no-pager 2>/dev/null | grep -E "$WIN_UNIT|$DM_UNIT" || true
+    # Bộ đếm gói/byte từng luật (chỉ đọc; NOPASSWD trong sudoers cho đúng `--status`) — T010 đọc Q1/Q2
+    echo "--- bộ đếm ufw-soc-tailscaled-out (từ lần nạp gần nhất: $(cat "$RUNDIR/egress-refresh.inode" 2>/dev/null | sed 's/^/cgroup inode /'))"
+    iptables -w -L ufw-soc-tailscaled-out -v -n -x 2>/dev/null | sed -n '3,$p' | awk '{c=""; for(i=1;i<=NF;i++) if($i=="/*"){for(j=i+1;j<=NF&&$j!="*/";j++) c=c" "$j}; printf "%10s pkts %12s bytes %s\n",$1,$2,c}'
     ;;
 
   *) sed -n '2,17p' "$0"; exit 2 ;;

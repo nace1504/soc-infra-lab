@@ -1,6 +1,6 @@
 # SP1 — Egress theo cgroup: chỉ `tailscaled` ra ngoài trên NIC NAT
 
-**Task**: T007 (bản nháp) · T008 (áp + kiểm) · **Trạng thái**: ⏳ T007 xong; T008 đã chuẩn bị script (§7), **chưa chạy** — chưa kết luận SP1
+**Task**: T007 (bản nháp) · T008 (áp + kiểm) · **Trạng thái**: ✅ T007, T008 xong (2026-11-24; recheck 17/17) — luật chốt R1 + R3 + quiet drop Q1/Q2; còn quan sát bộ đếm Q1/Q2 ở T010
 **Bằng chứng T007**: `evidence/SPIKE-SP1/20261124-1024/cgroup.txt`
 
 ## 1. Kết quả kiểm môi trường (T007, không cần sudo)
@@ -276,7 +276,38 @@ lại; không mở DNS vĩnh viễn (trái constitution I). SP2 (T009) kiểm c�
 | F3 | Cửa sổ tự đóng một nửa (chain rỗng, state còn, không log CLOSE) → C09 FAIL lần cuối | `--close` chạy **trong** service `soc-lab-egress-window-close`, rồi `systemctl stop` chính service đó → systemd kill script trước khi ghi log/xoá state | chỉ dừng `.timer`, không dừng `.service`; C09 phân biệt đóng / mở / lệch và chờ ≤ 20 s nếu đã quá hạn (không race) |
 | F4 | `t008-postboot.txt` mojibake (`ΓÇö`), file host có BOM + CRLF | PowerShell 5.1 giải mã stdout `ssh.exe` bằng code page OEM 437; `Add-Content -Encoding UTF8` thêm BOM | `Initialize-LabConsole` (UTF-8) + `Set-LabUtf8File`/`Add-LabUtf8Line` (UTF-8 không BOM, LF) trong `LabCommon.psm1`; sửa các file evidence cũ (đảo cp437→UTF-8, bỏ BOM/CRLF) |
 
-### 8.4 NIC NAT sau `vmrun reset soft`
+### 8.4 Recheck sau sửa lỗi (2026-11-24 11:00–11:02Z) — **egress-check 17/17 PASS**
+
+Bằng chứng: `evidence/T008/20261124-1100-recheck/` (`egress-recheck.txt`, `egress-block-classification.txt`,
+`harden.log`, `egress-window.log`, `host-run.txt`).
+
+| Lỗi | Kết quả recheck |
+|---|---|
+| F1 ufw crash | `ASCII OK` cả 2 file; `ufw reload` → `Firewall reloaded`, exit 0 |
+| fail-closed sau reload | ngay sau reload `CHECK FAIL … có 0 luật` (kỳ vọng) → refresh → `CHECK PASS` |
+| F2 C08 | `PASS C08 … [R1 R3] DIAG=no … inode 3503 khớp lúc nạp` |
+| F3 tự đóng | `CLOSE window reason=auto-timeout duration=80s`, state xoá; đóng tay `CLOSE … reason=recheck-manual`; C09 FAIL khi đang mở (đúng), PASS sau khi đóng |
+| Thời lượng cửa sổ | cửa sổ 1 phút kéo dài **80 s** (mở 11:00:59, hạn 11:01:59, đóng 11:02:19) do `AccuracySec` mặc định của timer systemd (1 phút). Đã đặt `--timer-property=AccuracySec=1s` cho timer cửa sổ và timer dead-man. **Chưa đo lại** — đo ở T010 (bước 0) |
+
+**Bộ đếm Q1/Q2 = 0** trong lần recheck (R3 = 88 gói, R1 = 0): trong ~90 s NIC NAT bật, tailscaled **không** gửi gói dò
+TCP 80 / UDP 1900 / 5351 nào → quiet drop **chưa được chứng minh bằng gói thật** (chỉ chứng minh: không còn dòng
+`[UFW EGRESS BLOCK]` tới 80/1900/5351, nhưng cũng không có gói để chặn). Quan sát ≥ 5 phút có NIC NAT bật để thu bộ đếm
+Q1/Q2 đưa vào T010 (đọc qua `sudo -n harden-egress.sh --status`, chỉ đọc; không mở luật nào).
+
+**Phân loại 33 dòng `[UFW EGRESS BLOCK] OUT=ens33`** (LOG của iptables không ghi tiến trình → suy theo cổng, đích,
+thời điểm, bước test và journal của tailscaled/timesyncd):
+
+| # dòng | PROTO / cổng | Đích | Tiến trình (suy luận) | Do test? | Đánh giá cho rule 100410 |
+|---|---|---|---|---|---|
+| 20 | ICMP echo (TYPE=8), 11:00:55 | 20 IP DERP của Tailscale (cùng dải với DST TCP 443 của tailscaled) | **tailscaled** — netcheck: journal `netcheck: UDP is blocked, trying ICMP` lặp mỗi ~5 s khi NIC NAT còn ngắt (11:00:31–:55); NIC cắm lúc 11:00:54 → loạt ping cuối bị chặn; 11:01:00 `NetInfo … udp=true` → dừng | Gián tiếp (xảy ra mỗi lần NIC NAT từ ngắt → cắm, tức **mỗi lần `lab-up`**) | **Nhiễu**. Đề xuất Q3 = DROP không log `icmp echo-request` của cgroup tailscaled (không mở gì) — chỉ bật sau khi quan sát lặp lại ở T010 |
+| 8 | UDP 123, 11:01:02 và 11:01:34 | `185.125.190.56/57/58`, `91.189.91.157` (= `ntp.ubuntu.com`) | **systemd-timesyncd** (`FallbackNTPServers=ntp.ubuntu.com`, không có `NTP=`) — chỉ phân giải được tên khi cửa sổ egress mở (DNS tới gateway được phép, bước 3), ngoài cửa sổ DNS hỏng nên im lặng | Gián tiếp (mỗi lần **mở cửa sổ egress**) | **Nhiễu, sửa tại gốc**: timesyncd chỉ dùng `fw01` (`NTP=10.10.40.254`, `FallbackNTPServers=` rỗng) hoặc thay bằng chrony (T037) và tắt timesyncd. Sau khi sửa, UDP 123 ra NIC NAT = **tín hiệu** |
+| 5 | TCP 443, 11:00:58–:59 | IP DERP/control (`5.161.218.233`, `65.109.143.62`, …) | **tailscaled** — kết nối DERP/control đang có, gói gửi trong ~2 s chain rỗng sau `ufw reload` (bước 2) cho tới refresh | **Có** (bước 2 cố ý) | **Kỳ vọng** khi `ufw reload`/`--apply` (chứng minh fail-closed). Đề xuất: `harden-egress.sh` ghi syslog (tag `soc-lab-harden`) lúc APPLY/reload để Wazuh hạ mức 100410 trong ±30 s quanh sự kiện đó; ngoài khoảng đó vẫn là tín hiệu |
+
+Đề xuất chung cho 100410 (T013/T035): thêm `--log-uid` vào luật LOG [E1] (UID chủ socket: 0 = tailscaled/root,
+`systemd-timesync`, user…) để Wazuh phân biệt tiến trình mà không phải suy luận; mọi dòng còn lại (curl, apt, wget, ping
+của tiến trình khác) giữ là **tín hiệu** level 10 như thiết kế.
+
+### 8.5 NIC NAT sau `vmrun reset soft`
 
 `host-run.txt`: sau reset, `carrier=1` (đã ghi "kỳ vọng 0"). Kỳ vọng ghi sai: `reset soft` là **khởi động lại guest
 trong cùng tiến trình VM** — trạng thái kết nối runtime của `ethernet1` (đã cắm từ trước) được giữ; `startConnected`

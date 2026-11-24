@@ -1,0 +1,39 @@
+2026-11-24T10:42:19Z APPLY bắt đầu (backup /var/backups/soc-lab/ufw/20261124-104219)
+2026-11-24T10:42:20Z DEADMAN gài 240s: host phải chạy qua SSH MỚI: touch /tmp/soc-lab-deadman-ok
+2026-11-24T10:42:20Z ufw: Status: active
+ufw-soc-tailscaled-out  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+DROP  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+tailscaled-egress-refresh: OK — ufw-soc-tailscaled-out = [R1 R3] DIAG=yes, cgroup system.slice/tailscaled.service inode 3503, ra ens33
+--- ts-* chains TRƯỚC (iptables-save | grep ts-)
+:ts-forward - [0:0]
+:ts-input - [0:0]
+-A INPUT -j ts-input
+-A FORWARD -j ts-forward
+-A ts-forward -i tailscale0 -j MARK --set-xmark 0x40000/0xff0000
+-A ts-forward -m mark --mark 0x40000/0xff0000 -j ACCEPT
+-A ts-forward -s 100.64.0.0/10 -o tailscale0 -j DROP
+-A ts-forward -o tailscale0 -j ACCEPT
+-A ts-input -s 100.XXX.XXX.XXX/32 -i lo -j ACCEPT
+-A ts-input -i tailscale0 -j ACCEPT
+-A ts-input -p udp -m udp --dport 41641 -j ACCEPT
+-A ts-input -s 100.115.92.0/23 ! -i tailscale0 -j RETURN
+-A ts-input -s 100.64.0.0/10 ! -i tailscale0 -j DROP
+:ts-postrouting - [0:0]
+-A POSTROUTING -j ts-postrouting
+-A ts-postrouting -m mark --mark 0x40000/0xff0000 -j MASQUERADE
+2026-11-24T10:42:21Z tailscale set --netfilter-mode=off (trước: NetfilterMode=2)
+--- ts-* chains SAU
+(không có)
+2026-11-24T10:42:22Z sshd nghe: 10.10.40.10:22 
+2026-11-24T10:42:22Z APPLY xong
+2026-11-24T10:46:34Z DEADMAN: đã xác nhận bằng SSH mới (owner=nguyen) → giữ cấu hình
+2026-11-24T11:00:48Z APPLY bắt đầu (backup /var/backups/soc-lab/ufw/20261124-110048)
+2026-11-24T11:00:48Z DEADMAN gài 240s: host phải chạy qua SSH MỚI: touch /tmp/soc-lab-deadman-ok
+2026-11-24T11:00:50Z ufw: Status: active
+tailscaled-egress-refresh: OK — ufw-soc-tailscaled-out = [R1 R3] DIAG=no, cgroup system.slice/tailscaled.service inode 3503, ra ens33
+--- ts-* chains TRƯỚC (iptables-save | grep ts-)
+(không có)
+--- ts-* chains SAU
+(không có)
+2026-11-24T11:00:51Z sshd nghe: 10.10.40.10:22 
+2026-11-24T11:00:51Z APPLY xong

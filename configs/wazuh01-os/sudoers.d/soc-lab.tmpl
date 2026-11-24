@@ -2,5 +2,5 @@
 # (thay ${WAZUH_ADMIN_USER} bằng giá trị trong /opt/soc-lab/.env.wazuh01, kiểm bằng visudo -cf trước khi cài).
 # Cho user quản trị chạy KHÔNG cần mật khẩu đúng các script root-owned trong /opt/soc-lab mà script trên host
 # gọi qua SSH ở chế độ BatchMode (lab-up.ps1 bước 6, T003). /opt/soc-lab thuộc root:root, user quản trị không
-# sửa được các file này. Mọi lệnh sudo khác vẫn hỏi mật khẩu.
-${WAZUH_ADMIN_USER} ALL=(root) NOPASSWD: /opt/soc-lab/tests/wazuh01/egress-check.sh, /opt/soc-lab/scripts/wazuh01/render-netplan.sh --check, /opt/soc-lab/scripts/wazuh01/render-netplan.sh --apply
+# sửa được các file này. harden-egress.sh --status chỉ đọc (bộ đếm iptables, T010). Mọi lệnh sudo khác vẫn hỏi mật khẩu.
+${WAZUH_ADMIN_USER} ALL=(root) NOPASSWD: /opt/soc-lab/tests/wazuh01/egress-check.sh, /opt/soc-lab/scripts/wazuh01/render-netplan.sh --check, /opt/soc-lab/scripts/wazuh01/render-netplan.sh --apply, /opt/soc-lab/scripts/wazuh01/harden-egress.sh --status

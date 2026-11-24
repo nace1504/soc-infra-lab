@@ -1,0 +1,6 @@
+2026-11-24T11:00:37Z STAGING xong (~/soc-lab-staging)
+2026-11-24T11:00:40Z NIC NAT trước apply: carrier=0 (kỳ vọng 0)
+2026-11-24T11:00:40Z APPLY + PROBE: phiên SSH tương tác (nhập mật khẩu sudo)
+2026-11-24T11:02:40Z JOB: 2026-11-24T11:00:54Z dead-man xác nhận bằng SSH mới (sshd nghe: 10.10.40.10:22); 2026-11-24T11:00:54Z NIC NAT KẾT NỐI (bộ lọc đã áp)
+2026-11-24T11:02:40Z apply+egress-recheck.sh exit=0
+2026-11-24T11:02:44Z NIC NAT NGẮT (cuối T008): carrier=0 qua SSH trên NIC mgmt

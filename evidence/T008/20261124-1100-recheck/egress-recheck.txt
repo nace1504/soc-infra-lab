@@ -1,0 +1,70 @@
+### egress-recheck — wazuh01 2026-11-24T11:00:51Z
+
+=== 0. chờ host xác nhận dead-man (SSH mới) + kết nối NIC NAT (11:00:51Z)
+deadman-ok: có ; carrier ens33=1
+
+=== 1. ufw.conf + /etc/default/ufw chỉ ASCII (ufw ghi lại bằng codec ascii) (11:00:57Z)
+ASCII OK: /etc/ufw/ufw.conf
+ASCII OK: /etc/default/ufw
+
+=== 2. ufw reload (T008: crash UnicodeEncodeError) → chain cgroup rỗng (fail-closed) → refresh → PASS (11:00:57Z)
+Firewall reloaded
+→ ufw reload exit=0
+CHECK FAIL: ufw-soc-tailscaled-out có 0 luật (mong đợi 4: [R1 R3] DIAG=no)
+→ check ngay sau reload exit=1 (kỳ vọng 1: chain rỗng)
+tailscaled-egress-refresh: OK — ufw-soc-tailscaled-out = [R1 R3] DIAG=no, cgroup system.slice/tailscaled.service inode 3503, ra ens33
+CHECK PASS: ufw-soc-tailscaled-out = [R1 R3] DIAG=no, cgroup system.slice/tailscaled.service inode 3503 khớp lúc nạp
+→ check sau refresh exit=0 (kỳ vọng 0)
+
+=== 3. cửa sổ tự đóng (1 phút) — phải có CLOSE reason=auto-timeout + xoá state (11:00:59Z)
+2026-11-24T11:00:59Z OPEN window minutes=1 deadline=2026-11-24T11:01:59Z by=nguyen reason=recheck-auto-close nat=ens33 allow=tcp80,443+dns:192.168.111.2
+FAIL C09-window-closed                  cửa sổ egress ĐANG MỞ (4 luật, hạn 2026-11-24T11:01:59Z)
+ufw: Status: active
+chain ufw-soc-tailscaled-out: 4 luật
+chain ufw-soc-egress-window: 0 luật
+cửa sổ: đóng
+Tue 2026-11-24 11:04:48 UTC 2min 28s left      n/a                         n/a       soc-lab-deadman.timer          soc-lab-deadman.service
+2026-11-24T11:00:59Z OPEN window minutes=1 deadline=2026-11-24T11:01:59Z by=nguyen reason=recheck-auto-close nat=ens33 allow=tcp80,443+dns:192.168.111.2
+2026-11-24T11:02:19Z CLOSE window reason=auto-timeout duration=80s nat=ens33
+
+=== 4. cửa sổ đóng tay (11:02:20Z)
+2026-11-24T11:02:20Z OPEN window minutes=5 deadline=2026-11-24T11:07:20Z by=nguyen reason=recheck-manual nat=ens33 allow=tcp80,443+dns:192.168.111.2
+2026-11-24T11:02:20Z CLOSE window reason=recheck-manual duration=0s nat=ens33
+chain ufw-soc-egress-window: 0 luật
+cửa sổ: đóng
+2026-11-24T11:02:20Z OPEN window minutes=5 deadline=2026-11-24T11:07:20Z by=nguyen reason=recheck-manual nat=ens33 allow=tcp80,443+dns:192.168.111.2
+2026-11-24T11:02:20Z CLOSE window reason=recheck-manual duration=0s nat=ens33
+
+=== 5. dò phụ của tailscaled bị DROP im lặng (Q1/Q2) — không còn [UFW EGRESS BLOCK] tới 80/1900/5351 từ lúc apply (11:02:20Z)
+Chain ufw-soc-tailscaled-out (1 references)
+    pkts      bytes target     prot opt in     out     source               destination         
+       0        0 ACCEPT     udp  --  *      *       0.0.0.0/0            0.0.0.0/0            cgroup system.slice/tailscaled.service udp spt:41641 /* SOC-LAB R1 tailscaled magicsock */
+      88   101712 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            cgroup system.slice/tailscaled.service tcp dpt:443 /* SOC-LAB R3 tailscaled control+derp */
+       0        0 DROP       udp  --  *      *       0.0.0.0/0            0.0.0.0/0            cgroup system.slice/tailscaled.service multiport dports 1900,5351 /* SOC-LAB Q1 tailscaled upnp/nat-pmp probe quiet drop */
+       0        0 DROP       tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            cgroup system.slice/tailscaled.service tcp dpt:80 /* SOC-LAB Q2 tailscaled captive-portal probe quiet drop */
+[UFW EGRESS BLOCK] OUT=ens33 tới DPT 80/1900/5351 từ lúc recheck: 0
+[UFW EGRESS BLOCK] OUT=ens33 tổng từ lúc recheck: 33
+
+=== 6. egress-check cuối (online ≤ 120 s) — kỳ vọng 17/17 PASS (11:02:40Z)
+### egress-check wazuh01 2026-11-24T11:02:40Z
+PASS C01-ufw-active                     ufw Status: active
+PASS C02-ufw-default                    deny incoming/outgoing
+PASS C03-before-rules                   /etc/ufw/before.rules == render
+PASS C04-before6-rules                  /etc/ufw/before6.rules == render
+PASS C05-ufw-conf                       /etc/ufw/ufw.conf == repo
+PASS C06-default-ufw                    /etc/default/ufw == repo
+PASS C07-nat-drop                       -o ens33 jump+LOG+DROP có
+PASS C08-tailscaled-chain               CHECK PASS: ufw-soc-tailscaled-out = [R1 R3] DIAG=no, cgroup system.slice/tailscaled.service inode 3503 khớp lúc nạp
+PASS C09-window-closed                  cửa sổ egress đóng (chain rỗng, không state)
+PASS C10-dropin-tailscaled              drop-in ExecStartPre == repo
+PASS C11-no-forward                     ip_forward=0, v6 forwarding=0
+PASS C12-tailscale-prefs                routes rỗng, RouteAll/RunSSH false, tag:wazuh, netfilter off
+PASS C13-tailscale0-input               không chain ts-*, tailscale0 chỉ accept 55000,9200
+PASS C14-antispoof                      [T0] 100.64/10 ! tailscale0 DROP
+PASS C15-sshd-listen                    sshd chỉ nghe 10.10.40.10:22
+PASS C16-tailscale-running              BackendState=Running (Online=True)
+PASS C17-tailscale-online               online sau 0s
+### KẾT QUẢ: PASS
+→ egress-check exit=0
+
+### xong sau 109s
