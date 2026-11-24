@@ -50,7 +50,7 @@ $cur = (Read-VmxFile -Path $vmx)['rtc.difffromutc']
 if ($cur -eq '0') {
     Write-Host "rtc.diffFromUTC đã = 0 — không đổi"
 } else {
-    $bak = $vmx + '.bak-' + (Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss')
+    $bak = $vmx + '.bak-' + (Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss-fff')
     Copy-Item -LiteralPath $vmx -Destination $bak
     Set-VmxSetting -Path $vmx -Key 'rtc.diffFromUTC' -Value '0'
     $after = (Read-VmxFile -Path $vmx)['rtc.difffromutc']

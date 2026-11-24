@@ -57,7 +57,7 @@ Write-Host ("guestOS = {0}; rtc.diffFromUTC = {1}" -f $v['guestos'], $(if ($v.Co
 
 if ($SetStaticMac) {
     if (Test-VmRunning -RunningPaths @(Get-RunningVmxPaths -Vmrun $vmrun) -VmxPath $vmxPath) { throw "$Vm đang chạy — tắt VM trước khi sửa .vmx." }
-    $bak = $vmxPath + '.bak-' + (Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss')
+    $bak = $vmxPath + '.bak-' + (Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss-fff')
     Copy-Item -LiteralPath $vmxPath -Destination $bak
     foreach ($r in Get-NicRows) {
         $num = if ($r.VMnet -match '^VMnet(\d+)') { [int]$Matches[1] } else { throw "$($r.NIC): không xác định được VMnet ($($r.VMnet))" }
@@ -77,7 +77,9 @@ if ($ExpectVnets) {
     for ($i = 0; $i -lt $exp.Count; $i++) {
         $r = $rows | Where-Object { $_.NIC -eq "ethernet$i" }
         if (-not $r) { Write-Host "FAIL ethernet${i}: không có (kỳ vọng $($exp[$i]))" -ForegroundColor Red; $fail++; continue }
-        if ($r.ConnType -ne 'custom' -or $r.VMnet -ne $exp[$i]) { Write-Host "FAIL ethernet${i}: $($r.ConnType)/$($r.VMnet) (kỳ vọng custom/$($exp[$i]))" -ForegroundColor Red; $fail++ }
+        # Token "NAT" = connectionType nat (VMnet8 mặc định); còn lại = custom + đúng VMnetN
+        $okNic = if ($exp[$i] -ieq 'NAT') { $r.ConnType -eq 'nat' } else { $r.ConnType -eq 'custom' -and $r.VMnet -eq $exp[$i] }
+        if (-not $okNic) { Write-Host "FAIL ethernet${i}: $($r.ConnType)/$($r.VMnet) (kỳ vọng $(if ($exp[$i] -ieq 'NAT') { 'nat' } else { "custom/$($exp[$i])" }))" -ForegroundColor Red; $fail++ }
         else { Write-Host "PASS ethernet$i = $($exp[$i])" -ForegroundColor Green }
     }
     if ($rows.Count -ne $exp.Count) { Write-Host "FAIL: có $($rows.Count) NIC, kỳ vọng $($exp.Count) (không NIC NAT/bridged thừa)" -ForegroundColor Red; $fail++ }

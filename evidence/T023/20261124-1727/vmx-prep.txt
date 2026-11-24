@@ -1,0 +1,25 @@
+### T023 chuẩn bị — 20261124-1727 UTC (web01 TẮT, chưa bật lần nào; wazuh01 chạy song song, không liên quan)
+Backup .vmx: web01.vmx.bak-20261124-172736
+rtc.diffFromUTC: '' → '0'
+ethernet0.startConnected: '' (trống = mặc định TRUE) → 'TRUE'
+ethernet1.startConnected: 'FALSE' → 'FALSE'
+
+vmx-nic-map.ps1 -Vm web01 -ExpectVnets VMnet3,NAT -SetStaticMac -NicType e1000:
+VM web01 — D:\VMs\soc-lab\web01\web01.vmx
+guestOS = ubuntu-64; rtc.diffFromUTC = 0
+Đã đặt MAC tĩnh + virtualDev=e1000 (backup: D:\VMs\soc-lab\web01\web01.vmx.bak-20261124-172736)
+
+NIC       ConnType VMnet        Dev   AddrType MAC               PciSlot StartConnected
+---       -------- -----        ---   -------- ---               ------- --------------
+ethernet0 custom   VMnet3       e1000 static   00:50:56:0A:03:03         TRUE          
+ethernet1 nat      VMnet8 (nat) e1000 static   00:50:56:0A:03:08         FALSE         
+
+
+
+PASS ethernet0 = VMnet3
+PASS ethernet1 = NAT
+
+Ghi chú: backup do bước trên tạo và backup của vmx-nic-map.ps1 trùng tên tới giây (web01.vmx.bak-20261124-172736) →
+file đó chứa .vmx SAU khi sửa rtc/startConnected, TRƯỚC khi đặt MAC. Giá trị gốc ghi ở đầu file này (rtc trống,
+ethernet0.startConnected trống = TRUE, ethernet1.startConnected FALSE, addressType = generated cho cả 2 NIC, chưa có MAC).
+Đã sửa vmx-nic-map.ps1 / vmx-set-rtc-utc.ps1: tên backup có mili-giây.
