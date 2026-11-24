@@ -1,0 +1,21 @@
+### T022 bước 3 — 2026-11-24 12:49Z (fw01 TẮT; wazuh01 chạy song song, không liên quan)
+Đã ghi: rtc.diffFromUTC = 0 (Set-VmxSetting trực tiếp — vmx-set-rtc-utc.ps1 từ chối khi có VM khác chạy) +
+vmx-nic-map.ps1 -SetStaticMac -NicType e1000. Backup .vmx: fw01.vmx.bak-20261124-124912, fw01.vmx.bak-20261124-124913
+Kiểm lại (chỉ đọc) — vmx-nic-map.ps1 -Vm fw01 -ExpectVnets VMnet2,VMnet3,VMnet4,VMnet5:
+VM fw01 — D:\VMs\soc-lab\fw01\fw01.vmx
+guestOS = freebsd-64; rtc.diffFromUTC = 0
+
+NIC       ConnType VMnet  Dev   AddrType MAC               PciSlot StartConnected 
+---       -------- -----  ---   -------- ---               ------- -------------- 
+ethernet0 custom   VMnet2 e1000 static   00:50:56:0A:01:02 32      TRUE (mặc định)
+ethernet1 custom   VMnet3 e1000 static   00:50:56:0A:01:03 33      TRUE (mặc định)
+ethernet2 custom   VMnet4 e1000 static   00:50:56:0A:01:04 34      TRUE (mặc định)
+ethernet3 custom   VMnet5 e1000 static   00:50:56:0A:01:05 35      TRUE (mặc định)
+
+
+
+PASS ethernet0 = VMnet2
+PASS ethernet1 = VMnet3
+PASS ethernet2 = VMnet4
+PASS ethernet3 = VMnet5
+exit=
