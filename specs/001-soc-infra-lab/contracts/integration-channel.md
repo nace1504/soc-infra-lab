@@ -69,6 +69,8 @@ route nào).
 }
 ```
 
+Bản dùng thật: `configs/tailscale/policy.hujson` (khối `tests` đầy đủ hơn ví dụ trên: thêm deny hướng ngược
+`tag:wazuh → tag:soar:55000,9200`, `tag:soar → tag:wazuh:${SOAR_WEBHOOK_PORT}` và thiết bị chưa gắn tag của quản trị viên).
 `${…}` được thay bằng giá trị thật từ `.env` khi `tailscale-policy-apply.ps1` đẩy policy; file trong repo
 không chứa bí mật. Không có `autoApprovers` vì không có route nào.
 
