@@ -322,6 +322,18 @@ Thuộc phương án host-router (lần 2). Không còn cần: `tailscaled` ch�
     Dự phòng: rule nftables thuần với `socket cgroupv2 level 2 "system.slice/tailscaled.service"`.
   - `tailscaled` kết nối được khi DNS hệ thống không ra ngoài. Dự phòng: cho phép UDP/TCP 53 từ cgroup
     `systemd-resolved.service` tới gateway VMnet8 và ghi rủi ro "kênh DNS" vào tài liệu.
+- **Cập nhật T007 (2026-11-24, chi tiết `docs/spikes/SP1-cgroup-egress.md`)**:
+  - Đã xác minh: cgroup v2, path `system.slice/tailscaled.service`, `iptables-nft` 1.8.7 nạp được `-m cgroup --path`.
+  - Luật cgroup **không** nằm trong `before.rules`: xt_cgroup gắn với cgroup lúc nạp (path chưa có → lỗi nạp →
+    ufw fail-open lúc boot; restart tailscaled → cgroup mới không khớp). `before.rules` chỉ có chain rỗng
+    `ufw-soc-tailscaled-out` + LOG/DROP (fail-closed); chain được nạp bởi `tailscaled-egress-refresh.sh` ở
+    `ExecStartPre` của tailscaled (drop-in, `Requires=ufw.service`) và sau `ufw reload`.
+  - Luật cgroup giới hạn thêm theo cổng: UDP sport 41641, UDP 3478, TCP 443, DNS 53 chỉ tới gateway VMnet8;
+    TCP 80/ICMP/NTP bị chặn. IPv6: DROP mọi egress v6 trên NIC NAT (+ netplan không có địa chỉ v6).
+  - `logging low` (không `medium`); log egress do luật riêng (prefix `[UFW EGRESS BLOCK] `, giới hạn 6/phút).
+  - NIC mgmt: tạm **accept vào/ra như trước ufw** (không khoá SSH/Wazuh); lọc chặt theo nguồn/cổng như mục trên
+    hoãn sang task riêng. Mặc định nằm ở `/etc/default/ufw` (không phải `ufw.conf`).
+  - Rủi ro mới: chain `ts-input` của tailscaled (netfilter mode) có thể accept mọi thứ trên `tailscale0` trước ufw.
 
 ## R-19. VMware chỉ có một mạng NAT (VMnet8)
 

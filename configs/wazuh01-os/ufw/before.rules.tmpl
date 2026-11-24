@@ -1,0 +1,105 @@
+#
+# /etc/ufw/before.rules — SINH TỪ configs/wazuh01-os/ufw/before.rules.tmpl (T007 bản nháp, áp ở T008/T014).
+# Gốc: /usr/share/ufw/iptables/before.rules của ufw 0.36.1-4ubuntu0.1 (Ubuntu 22.04) + các khối "SOC-LAB".
+# Biến render (từ /opt/soc-lab/.env.wazuh01): ${WAZUH_MGMT_IFACE} ${WAZUH_NAT_IFACE} ${SOAR_WEBHOOK_PORT}
+#
+# Mục tiêu (constitution I, research R-18, docs/spikes/SP1-cgroup-egress.md):
+#   - Trên ${WAZUH_NAT_IFACE} (VMnet8 NAT): CHỈ tiến trình trong cgroup system.slice/tailscaled.service được
+#     gửi ra; mọi thứ khác ghi log (giới hạn tốc độ) rồi DROP — kể cả luồng ESTABLISHED có từ trước.
+#   - ${WAZUH_MGMT_IFACE} (VMnet5 mgmt/SOC): hành vi KHÔNG đổi so với khi chưa bật ufw (accept in/out) →
+#     không khoá SSH từ host, không chặn đường Wazuh (agent/syslog/dashboard).
+#   - tailscale0: in chỉ TCP 55000, 9200 (contract T01/T02); out chỉ webhook ${SOAR_WEBHOOK_PORT} (T03) +
+#     DNS tới MagicDNS 100.100.100.100.
+#
+# Vì sao luật cgroup KHÔNG nằm trong file này: xt_cgroup (và nft "socket cgroupv2") gắn vào cgroup lúc NẠP
+# rule. Lúc boot ufw nạp trước tailscaled (cgroup chưa có → iptables-restore lỗi → ufw không nạp gì = mở);
+# sau `systemctl restart tailscaled` cgroup mới khác object → rule cũ không khớp nữa. Vì vậy file này chỉ khai
+# báo chain rỗng ufw-soc-tailscaled-out (fail-closed: rỗng = tailscaled cũng bị chặn); chain được nạp bởi
+# scripts/wazuh01/tailscaled-egress-refresh.sh chạy ở ExecStartPre của tailscaled (cgroup của unit đã tồn tại)
+# và sau mỗi lần `ufw reload` (harden-egress.sh).
+
+# Don't delete these required lines, otherwise there will be errors
+*filter
+:ufw-before-input - [0:0]
+:ufw-before-output - [0:0]
+:ufw-before-forward - [0:0]
+:ufw-not-local - [0:0]
+# End required lines
+
+# SOC-LAB: chain do tailscaled-egress-refresh.sh nạp (khai báo ở đây = bị flush mỗi lần ufw nạp lại file)
+:ufw-soc-tailscaled-out - [0:0]
+
+# allow all on loopback
+-A ufw-before-input -i lo -j ACCEPT
+-A ufw-before-output -o lo -j ACCEPT
+
+# SOC-LAB [E1] Egress trên NIC NAT — đặt TRƯỚC luật ESTABLISHED: mọi gói ra ${WAZUH_NAT_IFACE}, kể cả của
+# kết nối đã có, phải đến từ cgroup tailscaled (chain dưới đây ACCEPT); còn lại log (≤ 6/phút, burst 20) + DROP.
+-A ufw-before-output -o ${WAZUH_NAT_IFACE} -j ufw-soc-tailscaled-out
+-A ufw-before-output -o ${WAZUH_NAT_IFACE} -m limit --limit 6/min --limit-burst 20 -j LOG --log-prefix "[UFW EGRESS BLOCK] " --log-level 4
+-A ufw-before-output -o ${WAZUH_NAT_IFACE} -j DROP
+
+# SOC-LAB [M1] NIC mgmt: giữ nguyên hành vi trước ufw (SSH host, agent 1514/1515, syslog 514, dashboard 443, NTP/DNS fw01)
+-A ufw-before-input -i ${WAZUH_MGMT_IFACE} -j ACCEPT
+-A ufw-before-output -o ${WAZUH_MGMT_IFACE} -j ACCEPT
+
+# quickly process packets for which we already have a connection
+-A ufw-before-input -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A ufw-before-output -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A ufw-before-forward -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+
+# SOC-LAB [T1] tailscale0 vào: chỉ Wazuh API 55000 + Indexer 9200 (contract T01/T02). Lưu ý: chỉ có hiệu lực
+# nếu tailscaled không tự chèn ts-input accept-all (--netfilter-mode=off) — xem SP1 doc, mục "Rủi ro".
+-A ufw-before-input -i tailscale0 -p tcp -m multiport --dports 55000,9200 -j ACCEPT
+# SOC-LAB [T2] tailscale0 ra: webhook tới thiết bị SOAR (contract T03) + DNS tới MagicDNS
+-A ufw-before-output -o tailscale0 -p tcp --dport ${SOAR_WEBHOOK_PORT} -j ACCEPT
+-A ufw-before-output -o tailscale0 -d 100.100.100.100 -p udp --dport 53 -j ACCEPT
+-A ufw-before-output -o tailscale0 -d 100.100.100.100 -p tcp --dport 53 -j ACCEPT
+
+# drop INVALID packets (logs these in loglevel medium and higher)
+-A ufw-before-input -m conntrack --ctstate INVALID -j ufw-logging-deny
+-A ufw-before-input -m conntrack --ctstate INVALID -j DROP
+
+# ok icmp codes for INPUT
+-A ufw-before-input -p icmp --icmp-type destination-unreachable -j ACCEPT
+-A ufw-before-input -p icmp --icmp-type time-exceeded -j ACCEPT
+-A ufw-before-input -p icmp --icmp-type parameter-problem -j ACCEPT
+-A ufw-before-input -p icmp --icmp-type echo-request -j ACCEPT
+
+# ok icmp code for FORWARD
+-A ufw-before-forward -p icmp --icmp-type destination-unreachable -j ACCEPT
+-A ufw-before-forward -p icmp --icmp-type time-exceeded -j ACCEPT
+-A ufw-before-forward -p icmp --icmp-type parameter-problem -j ACCEPT
+-A ufw-before-forward -p icmp --icmp-type echo-request -j ACCEPT
+
+# allow dhcp client to work
+-A ufw-before-input -p udp --sport 67 --dport 68 -j ACCEPT
+
+#
+# ufw-not-local
+#
+-A ufw-before-input -j ufw-not-local
+
+# if LOCAL, RETURN
+-A ufw-not-local -m addrtype --dst-type LOCAL -j RETURN
+
+# if MULTICAST, RETURN
+-A ufw-not-local -m addrtype --dst-type MULTICAST -j RETURN
+
+# if BROADCAST, RETURN
+-A ufw-not-local -m addrtype --dst-type BROADCAST -j RETURN
+
+# all other non-local packets are dropped
+-A ufw-not-local -m limit --limit 3/min --limit-burst 10 -j ufw-logging-deny
+-A ufw-not-local -j DROP
+
+# allow MULTICAST mDNS for service discovery (be sure the MULTICAST line above
+# is uncommented)
+-A ufw-before-input -p udp -d 224.0.0.251 --dport 5353 -j ACCEPT
+
+# allow MULTICAST UPnP for service discovery (be sure the MULTICAST line above
+# is uncommented)
+-A ufw-before-input -p udp -d 239.255.255.250 --dport 1900 -j ACCEPT
+
+# don't delete the 'COMMIT' line or these rules won't be processed
+COMMIT

@@ -1,0 +1,82 @@
+### wazuh01 2026-11-24T10:24:06Z — T007 (không sudo)
+$ systemctl show -p ControlGroup -p Slice -p MainPID tailscaled
+MainPID=883
+Slice=system.slice
+ControlGroup=/system.slice/tailscaled.service
+
+$ stat -fc %T /sys/fs/cgroup; grep cgroup /proc/mounts
+cgroup2fs
+cgroup2 /sys/fs/cgroup cgroup2 rw,nosuid,nodev,noexec,relatime,nsdelegate,memory_recursiveprot 0 0
+
+$ cat /proc/$(systemctl show -p MainPID --value tailscaled)/cgroup (cần root?)
+0::/system.slice/tailscaled.service
+
+$ ls -d /sys/fs/cgroup/system.slice/tailscaled.service; stat inode
+/sys/fs/cgroup/system.slice/tailscaled.service
+inode=3503 (đổi mỗi lần unit khởi động lại → rule cgroup phải nạp lại)
+
+$ iptables --version; update-alternatives iptables
+iptables v1.8.7 (nf_tables)
+/usr/sbin/xtables-nft-multi
+
+$ kernel config / module
+5.15.0-119-generic
+CONFIG_SOCK_CGROUP_DATA=y
+CONFIG_NFT_COMPAT=m
+CONFIG_NFT_SOCKET=m
+CONFIG_NETFILTER_XT_MATCH_CGROUP=m
+CONFIG_CGROUP_NET_CLASSID=y
+/lib/modules/5.15.0-119-generic/kernel/net/netfilter/xt_cgroup.ko
+/lib/modules/5.15.0-119-generic/kernel/net/netfilter/nft_socket.ko
+/lib/modules/5.15.0-119-generic/kernel/net/netfilter/nft_compat.ko
+
+$ ls /usr/lib/x86_64-linux-gnu/xtables/libxt_cgroup.so
+-rw-r--r-- 1 root root 15160 Jan 16  2024 /usr/lib/x86_64-linux-gnu/xtables/libxt_cgroup.so
+
+$ iptables -m cgroup --help (không root)
+iptables v1.8.7 (nf_tables): Couldn't load match `cgroup':No such file or directory
+
+→ không root thì iptables-nft không hỏi được kernel (cần CAP_NET_ADMIN) — đã kiểm lại bằng unshare -rn ở cuối file: HỖ TRỢ
+
+$ nft --version; ufw
+nftables v1.0.2 (Lester Gooch)
+ufw	0.36.1-4ubuntu0.1
+ENABLED=no
+LOGLEVEL=low
+enabled
+
+$ systemctl cat tailscaled (ExecStart/Type/After) + /etc/default/tailscaled PORT
+After=network-pre.target NetworkManager.service systemd-resolved.service
+ExecStart=/usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=${PORT} $FLAGS
+ExecStopPost=/usr/sbin/tailscaled --cleanup
+Type=notify
+PORT="41641"
+
+$ systemctl cat ufw (thứ tự boot)
+DefaultDependencies=no
+Before=network-pre.target
+After=local-fs.target
+
+$ resolv.conf → stub resolved (tailscaled không tự gửi DNS ra ens33)
+../run/systemd/resolve/stub-resolv.conf
+nameserver 127.0.0.53
+### wazuh01 2026-11-24T10:27:01Z — kiểm -m cgroup --path KHÔNG cần sudo: unshare -rn (user+net namespace tạm, không đụng firewall thật)
+$ lsmod | grep -E xt_cgroup|nft_compat (trước)
+xt_cgroup
+nft_compat
+$ iptables-restore chain ufw-soc-tailscaled-out → OK
+-N ufw-soc-tailscaled-out
+-A ufw-soc-tailscaled-out -p udp -m cgroup --path "system.slice/tailscaled.service" -m udp --sport 41641 -m comment --comment "SOC-LAB R1 tailscaled wireguard/disco/stun" -j ACCEPT
+-A ufw-soc-tailscaled-out -p udp -m cgroup --path "system.slice/tailscaled.service" -m udp --dport 3478 -m comment --comment "SOC-LAB R2 tailscaled stun" -j ACCEPT
+-A ufw-soc-tailscaled-out -p tcp -m cgroup --path "system.slice/tailscaled.service" -m tcp --dport 443 -m comment --comment "SOC-LAB R3 tailscaled control+derp" -j ACCEPT
+-A ufw-soc-tailscaled-out -d 192.168.111.2/32 -p udp -m cgroup --path "system.slice/tailscaled.service" -m udp --dport 53 -m comment --comment "SOC-LAB R4 tailscaled dns gw" -j ACCEPT
+-A ufw-soc-tailscaled-out -d 192.168.111.2/32 -p tcp -m cgroup --path "system.slice/tailscaled.service" -m tcp --dport 53 -m comment --comment "SOC-LAB R5 tailscaled dns gw" -j ACCEPT
+
+$ thử path KHÔNG tồn tại (phải lỗi):
+iptables v1.8.7 (nf_tables):  RULE_APPEND failed (Invalid argument): rule in chain ufw-soc-tailscaled-out
+
+$ lsmod | grep -E xt_cgroup|nft_compat (sau)
+xt_cgroup
+nft_compat
+→ KẾT LUẬN T007: iptables v1.8.7 (nf_tables) + kernel 5.15 chấp nhận -m cgroup --path (v2); kernel kiểm path lúc nạp luật.
+   Chưa chứng minh: luật KHỚP gói thật của tailscaled (T008 a/b), hành vi sau restart/reboot (T008).

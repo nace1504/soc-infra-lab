@@ -1,0 +1,24 @@
+# /etc/default/ufw — từ configs/wazuh01-os/default/ufw (T007 bản nháp; cài ở T008/T014 bằng harden-egress.sh)
+# Gốc: ufw 0.36.1-4ubuntu0.1 (Ubuntu 22.04). Đổi so với gốc: DEFAULT_OUTPUT_POLICY="DROP".
+# (Chính sách mặc định nằm ở file này, không phải /etc/ufw/ufw.conf.)
+
+# Giữ IPv6=yes để before6.rules được nạp (chặn egress v6 trên NIC NAT, lọc tailscale0 v6).
+IPV6=yes
+
+DEFAULT_INPUT_POLICY="DROP"
+
+# SOC-LAB: DROP — mọi giao diện không có luật cho phép rõ trong before*.rules đều không gửi ra được
+# (NIC mgmt: [M1] accept; tailscale0: [T2] chỉ webhook + MagicDNS; NIC NAT: chỉ cgroup tailscaled [E1]).
+DEFAULT_OUTPUT_POLICY="DROP"
+
+DEFAULT_FORWARD_POLICY="DROP"
+
+DEFAULT_APPLICATION_POLICY="SKIP"
+
+# Không để ufw quản lý chain built-in (tailscaled có thể có chain riêng; xem SP1 doc).
+MANAGE_BUILTINS=no
+
+# /etc/ufw/sysctl.conf gốc không bật ip_forward (giữ net.ipv4.ip_forward=0; T014 thêm sysctl riêng).
+IPT_SYSCTL=/etc/ufw/sysctl.conf
+
+IPT_MODULES=""

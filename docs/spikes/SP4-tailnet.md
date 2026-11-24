@@ -84,6 +84,21 @@ kết nối mới (carrier 0 suốt từ 10:09:42Z).
 **Chưa làm của T005**: nối thiết bị thử `tag:soar` (chờ nhóm SOAR / auth key `tag:soar`, D2) → nghiệm thu
 "`tailscale status` trên cả hai đầu" làm cùng T006.
 
+## T006 — việc còn lại trước khi chạy được (cập nhật 2026-11-24, sau T007)
+
+| # | Việc | Ai | Chặn T006? | Ghi chú |
+|---|---|---|---|---|
+| B1 | Tạo auth key `tag:soar` (single-use, pre-approved, 7 ngày) | chủ dự án (console) | **CHẶN** | runbook T004 bước (d); chỉ tạo khi thiết bị sẵn sàng để key không nằm chờ |
+| B2 | Thiết bị thử `tag:soar` (máy nhóm SOAR hoặc laptop riêng) cài Tailscale, join bằng B1, online cùng lúc với `wazuh01` | nhóm SOAR / chủ dự án | **CHẶN** | cũng là phần còn thiếu của T005 ("`tailscale status` cả hai đầu") |
+| B3 | Quyết định thứ tự: `wazuh01` phải online suốt T006 (NIC NAT kết nối 15–30 phút). Trước T008 = cửa sổ **không có egress filter** dài; sau T008 = có bộ lọc | chủ dự án | **quyết định** | khuyến nghị: làm T006 **sau T008** (đổi thứ tự SP4 → SP1 trong tasks.md) |
+| B4 | Listener tạm trên `wazuh01`: 55000/9200 (python, không cần root), 22 (sshd sẵn có), 443/1514 (cần root) | chủ dự án (sudo) | có | nếu ufw đã bật: [T1] chỉ cho 55000/9200 vào → deny 22/443/1514 bị chặn ở **cả** ACL lẫn ufw (và K2: ts-input có thể bỏ qua ufw) — ghi cả hai lớp vào kết quả |
+| B5 | Listener webhook `${SOAR_WEBHOOK_PORT}` (8443 **tạm**) trên thiết bị `tag:soar` để thử luồng `tag:wazuh → tag:soar` | nhóm SOAR | có | xác nhận cổng (D3) trước; đổi cổng → render + Save policy |
+| B6 | Script dò: `tests/wazuh01/acl-probe.sh` (phía wazuh01) + lệnh phía SOAR, ghi `evidence/SPIKE-SP4/<ts>/acl-probe.txt` | Claude | không (viết được ngay) | chưa viết |
+| B7 | Giới hạn gói từ **trang giá công khai** (node sharing, tagged device có tính seat không) | chủ dự án | không | T006 yêu cầu; hiện chỉ có trang Billing |
+| B8 | R-T004-1 xoay vòng API token | chủ dự án | không | trước khi chia sẻ repo/nộp báo cáo |
+
+**T006 đang chặn ở B1 + B2** (cần thiết bị/khoá `tag:soar` — phụ thuộc bên ngoài), sau đó là quyết định B3.
+
 ## Kết quả T006
 
 (chưa làm)
