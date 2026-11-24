@@ -41,6 +41,22 @@ nguồn**. Vì vậy **không** phải bằng chứng `startConnected` hỏng, v
 Hệ quả vận hành: reboot guest (kể cả `sudo reboot` trong VM) **không** ngắt kênh — chỉ `disconnectNamedDevice` hoặc
 tắt nguồn mới ngắt.
 
+## Cách chạy T010 (chuẩn bị 2026-11-24)
+
+```powershell
+.\scripts\host\wazuh01-t010.ps1          # mật khẩu sudo MỘT lần (bước 0); ~15–20 phút, 3 lần tắt/bật VM
+```
+
+| Bước | Việc | Kỳ vọng |
+|---|---|---|
+| 0 | bootstrap (harden-egress mới + sudoers NOPASSWD `--status`); cửa sổ egress 1 phút tự đóng (NIC NAT ngắt) | `duration` ≈ 60 s (trước: 80 s) |
+| 1 | VM chạy: 3 vòng `connectNamedDevice`/`disconnectNamedDevice`; mỗi lần đọc carrier (SSH) + `readVariable runtimeConfig ethernet1.{startConnected,connected,present}` | carrier 1/0 theo thao tác; xem biến nào (nếu có) đổi theo |
+| 2 | NIC cắm → `stop soft` → `start`, `.vmx` `startConnected=FALSE` | carrier 0 |
+| 3 | `stop soft` → `.vmx` `startConnected=TRUE` → `start`; giữ NIC NAT bật ≥ 5 phút → bộ đếm Q1/Q2, `[UFW EGRESS BLOCK]` gom nhóm (`tests/wazuh01/egress-block-summary.sh`), số lần netcheck "trying ICMP", egress-check | carrier 1; Q1/Q2 > 0 nếu tailscaled có dò |
+| 4 | khôi phục `startConnected=FALSE` (power cycle) | carrier 0; `finally` luôn ngắt NIC + đảm bảo `.vmx` FALSE |
+
+Bằng chứng: `evidence/SPIKE-SP5/<ts>/` (`nic-state-table.md`, `q-counters-observe.txt`, `window-accuracy.txt`, `host-run.txt`).
+
 ## Còn phải làm (T010)
 
 - Chạy đủ 3 lần connect/disconnect theo T010, thử thêm biến khác (vd. `readVariable runtimeConfig

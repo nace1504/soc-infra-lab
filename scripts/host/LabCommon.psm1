@@ -219,6 +219,52 @@ function Add-LabUtf8Line {
     [IO.File]::AppendAllText($Path, (ConvertTo-LabLf $Text) + "`n", $script:Utf8NoBom)
 }
 
+function Invoke-LabSsh {
+    <# Chạy lệnh trên wazuh01 qua SSH BatchMode (không tty); trả text đã Trim, $LASTEXITCODE giữ nguyên #>
+    param([hashtable]$Ssh, [string]$Command)
+    $o = & ssh @($Ssh.Args) $Ssh.Target $Command 2>&1
+    return (($o | Out-String).Trim())
+}
+
+function Wait-LabSsh {
+    <# Chờ SSH vào được (sau boot); trả $true/$false #>
+    param([hashtable]$Ssh, [int]$TimeoutSec = 300)
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        & ssh @($Ssh.Args) $Ssh.Target 'true' 2>$null
+        if ($LASTEXITCODE -eq 0) { return $true }
+        Start-Sleep -Seconds 5
+    }
+    return $false
+}
+
+function Publish-Wazuh01Staging {
+    <#
+      Đưa configs/wazuh01-os, scripts/wazuh01, tests/wazuh01 + .env.wazuh01 (sinh từ .env, CHỈ khoá không bí mật)
+      lên ~/soc-lab-staging của user quản trị (để bootstrap-opt.sh cài vào /opt/soc-lab root:root).
+    #>
+    param([hashtable]$LabEnv, [hashtable]$Ssh, [string]$Tag)
+    $keys = @('WAZUH_MGMT_IFACE', 'WAZUH_NAT_IFACE', 'WAZUH_NAT_IP', 'NAT_VMNET_CIDR', 'NAT_VMNET_GW', 'SOAR_WEBHOOK_PORT')
+    foreach ($k in $keys) { if (-not $LabEnv[$k]) { throw "Thiếu $k trong .env." } }
+    $stage = Join-Path $env:TEMP "soc-lab-stage-$Tag"
+    if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    foreach ($d in @('configs\wazuh01-os', 'scripts\wazuh01', 'tests\wazuh01')) {
+        $dst = Join-Path $stage $d
+        New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
+        Copy-Item -Recurse -Force (Join-Path $script:RepoRoot $d) $dst
+    }
+    $lines = @("# .env.wazuh01 — sinh từ .env (chỉ khoá không bí mật) $Tag")
+    foreach ($k in $keys) { $lines += "$k=$($LabEnv[$k])" }
+    $lines += "WAZUH_ADMIN_USER=$($Ssh.Target.Split('@')[0])"
+    Set-LabUtf8File -Path (Join-Path $stage '.env.wazuh01') -Text (($lines -join "`n") + "`n")
+    Invoke-LabSsh -Ssh $Ssh -Command 'rm -rf ~/soc-lab-staging' | Out-Null
+    & scp @($Ssh.Args) -r -q $stage "$($Ssh.Target):soc-lab-staging"
+    if ($LASTEXITCODE -ne 0) { throw 'scp staging thất bại.' }
+    Invoke-LabSsh -Ssh $Ssh -Command 'chmod 700 ~/soc-lab-staging && chmod 600 ~/soc-lab-staging/.env.wazuh01' | Out-Null
+    Remove-Item -Recurse -Force $stage
+}
+
 function Add-SnapshotNote {
     <# Ghi một dòng vào docs/snapshots/<vm>.md (constitution II: snapshot notes) #>
     param([string]$Vm, [string]$Text)
