@@ -1,0 +1,25 @@
+### T022 buoc 10 - kiem tu host 2026-11-24T17:08:22Z (fw01 dang chay)
+$ ping -n 3 10.10.40.254
+Reply from 10.10.40.254: bytes=32 time<1ms TTL=64
+Reply from 10.10.40.254: bytes=32 time<1ms TTL=64
+Reply from 10.10.40.254: bytes=32 time<1ms TTL=64
+    Packets: Sent = 3, Received = 3, Lost = 0 (0% loss),
+
+$ TCP connect 10.10.40.254
+  tcp/443: OPEN
+  tcp/80: OPEN
+  tcp/22: closed/no response
+
+$ curl -sk https://10.10.40.254/ (HTTP code) ; http://10.10.40.254/
+  https: HTTP 200
+  http: HTTP 301 -> https://10.10.40.254/
+
+$ clock skew via HTTPS Date header (1 s resolution), 5 samples
+  fw01 Date: Tue, 24 Nov 2026 17:08:27 GMT | host mid 1795540107.90 | skew fw01-host -0.90 s
+  fw01 Date: Tue, 24 Nov 2026 17:08:29 GMT | host mid 1795540109.48 | skew fw01-host -0.48 s
+  fw01 Date: Tue, 24 Nov 2026 17:08:30 GMT | host mid 1795540111.06 | skew fw01-host -1.06 s
+  fw01 Date: Tue, 24 Nov 2026 17:08:32 GMT | host mid 1795540112.61 | skew fw01-host -0.61 s
+  fw01 Date: Tue, 24 Nov 2026 17:08:33 GMT | host mid 1795540114.15 | skew fw01-host -1.15 s
+
+$ arp -a (host, VMnet5) — MAC của LAN fw01 (em3) phải là 00-50-56-0a-01-05
+  10.10.40.254          00-50-56-0a-01-05     dynamic   

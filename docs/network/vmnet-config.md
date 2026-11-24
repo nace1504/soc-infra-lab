@@ -58,3 +58,18 @@ Ghi chú:
 - Virtual Network Editor hiển thị VMnet2–4 là **Custom** (host-only không có host adapter) — đúng ý đồ thiết kế.
 - Host vẫn có adapter VMnet1 (`192.168.75.1`) và VMnet8 (`192.168.111.1`) của cài đặt mặc định; VM lab không
   được gắn vào VMnet1 (sẽ kiểm trong `lab-netcheck.ps1`, T043).
+
+## MAC tĩnh của các VM (quy ước `00:50:56:0A:<VM>:<VMnet>`, đặt bằng `scripts/host/vmx-nic-map.ps1 -SetStaticMac`)
+
+Byte `<VM>`: fw01=`01`, wazuh01=`02`, web01=`03`, dc01=`04`, kali01=`05`; byte cuối = số VMnet. Dải MAC tĩnh của VMware
+(`00:50:56:00:00:00`–`00:50:56:3F:FF:FF`). Lab cô lập — MAC không phải bí mật; bằng chứng thô vẫn che MAC tự sinh theo quy ước.
+
+| VM | .vmx | VMnet | MAC | NIC guest | Vai trò | IP | Xác minh |
+|---|---|---|---|---|---|---|---|
+| fw01 | ethernet0 | VMnet2 | `00:50:56:0A:01:02` | `em0` | WAN | `10.10.10.254/24` | GUI Interfaces Overview (T022) |
+| fw01 | ethernet1 | VMnet3 | `00:50:56:0A:01:03` | `em1` | OPT1 = DMZ | `10.10.20.254/24` | GUI Interfaces Overview (T022) |
+| fw01 | ethernet2 | VMnet4 | `00:50:56:0A:01:04` | `em2` | OPT2 = INT | `10.10.30.254/24` | GUI Interfaces Overview (T022) |
+| fw01 | ethernet3 | VMnet5 | `00:50:56:0A:01:05` | `em3` | LAN (SOC) | `10.10.40.254/24` | **ARP từ host**: `10.10.40.254 → 00-50-56-0a-01-05` |
+
+wazuh01 vẫn dùng MAC tự sinh (T003, chưa đổi — đổi sẽ đổi tên/khớp netplan; không cần).
+Bằng chứng: `evidence/T022/20261124-1249/vmx-nic-map.txt`, `evidence/T022/20261124-1650/host-checks.txt`.
