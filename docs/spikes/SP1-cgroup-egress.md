@@ -1,6 +1,6 @@
 # SP1 — Egress theo cgroup: chỉ `tailscaled` ra ngoài trên NIC NAT
 
-**Task**: T007 (bản nháp) · T008 (áp + kiểm) · **Trạng thái**: ⏳ T007 xong (2026-11-24) — **chưa áp lên VM**, chưa kết luận SP1
+**Task**: T007 (bản nháp) · T008 (áp + kiểm) · **Trạng thái**: ⏳ T007 xong; T008 đã chuẩn bị script (§7), **chưa chạy** — chưa kết luận SP1
 **Bằng chứng T007**: `evidence/SPIKE-SP1/20261124-1024/cgroup.txt`
 
 ## 1. Kết quả kiểm môi trường (T007, không cần sudo)
@@ -48,9 +48,11 @@ không có bộ lọc. `--check` phát hiện cả trường hợp cgroup cũ (i
 |---|---|---|
 | E1a | `-o NAT -j ufw-soc-tailscaled-out` | đưa mọi gói ra NIC NAT qua chain cgroup |
 | R1 | cgroup tailscaled, `udp --sport 41641` | socket magicsock: WireGuard tới peer (cổng đích bất kỳ), disco, STUN |
-| R2 | cgroup tailscaled, `udp --dport 3478` | STUN tới DERP khi magicsock rebind sang cổng nguồn khác |
+| R2 | cgroup tailscaled, `udp --dport 3478` | STUN tới DERP khi magicsock rebind sang cổng nguồn khác — **T008: tắt ban đầu, đo bằng DIAG** (§7) |
 | R3 | cgroup tailscaled, `tcp --dport 443` | control plane (Noise/HTTPS) + DERP relay (HTTPS) |
-| R4/R5 | cgroup tailscaled, `-d ${NAT_VMNET_GW}` `udp/tcp --dport 53` | chỉ khi **chính** tailscaled gửi DNS; tên hệ thống đi qua systemd-resolved (cgroup khác) → vẫn chặn (SP2) |
+| R4/R5 | cgroup tailscaled, `-d ${NAT_VMNET_GW}` `udp/tcp --dport 53` | chỉ khi **chính** tailscaled gửi DNS; tên hệ thống đi qua systemd-resolved (cgroup khác) → vẫn chặn (SP2) — **T008: tắt ban đầu, đo bằng DIAG** (§7) |
+| R6 | cgroup tailscaled, `tcp --dport 80` | control/captive-portal fallback — **không có trong T007; T008: tắt, đo bằng DIAG** |
+| DIAG | cgroup tailscaled, LOG `[TS EGRESS DIAG] ` ≤ 30/phút (cuối chain) | đo gói tailscaled không khớp luật nào — chỉ bật trong SP1 |
 | E1b | `-o NAT -m limit --limit 6/min --limit-burst 20 -j LOG --log-prefix "[UFW EGRESS BLOCK] "` | log có giới hạn tốc độ cho rule 100410 |
 | E1c | `-o NAT -j DROP` | còn lại: curl, apt, wget, ping, NTP, ICMP, **TCP 80 của cả tailscaled** |
 
@@ -98,8 +100,19 @@ log egress NIC NAT do E1b/E6 tự ghi). Ghi chú: chính sách mặc định n�
   sudo systemctl restart tailscaled                  # chỉ khi cần tailscaled chạy lại không có bộ lọc
   ```
 
-  Ngắt NIC NAT trên host trước khi gỡ: `vmrun disconnectNamedDevice <vmx> ethernet1`. Snapshot trở về:
-  `03-tailscale-joined` (trước ufw).
+  Ngắt NIC NAT trên host trước khi gỡ: `vmrun disconnectNamedDevice <vmx> ethernet1`.
+- **Rollback chuẩn = snapshot `03-tailscale-joined`** (trước ufw; không tạo snapshot mới trước T018):
+
+  ```powershell
+  & $vmrun -T ws stop  D:\VMs\soc-lab\wazuh01\wazuh01.vmx soft
+  & $vmrun -T ws revertToSnapshot D:\VMs\soc-lab\wazuh01\wazuh01.vmx 03-tailscale-joined
+  & $vmrun -T ws start D:\VMs\soc-lab\wazuh01\wazuh01.vmx nogui     # ethernet1 startConnected=FALSE
+  ```
+
+- **Dead-man switch** (`harden-egress.sh --apply`): gài timer 240 s; host phải mở một kết nối SSH **mới** sau khi
+  ufw + sshd `ListenAddress` đã áp (tín hiệu `/run/soc-lab/apply.done`) và tạo `/tmp/soc-lab-deadman-ok`. Không có
+  → tự `ufw disable` + gỡ `ListenAddress` + restart ssh. Host chỉ kết nối NIC NAT **sau** khi xác nhận.
+- **Gỡ sshd ListenAddress qua console**: `sudo rm /etc/ssh/sshd_config.d/10-soc-listen.conf && sudo systemctl restart ssh`.
 
 ## 5. Rủi ro / cần xác minh ở T008
 
@@ -110,7 +123,7 @@ log egress NIC NAT do E1b/E6 tự ghi). Ghi chú: chính sách mặc định n�
 | K3 | Control plane cần TCP 80 (thử 80 trước 443) | T008: join vẫn được khi 80 bị chặn; xem log `[UFW EGRESS BLOCK] ... DPT=80` — nếu join hỏng thì thêm R6 tcp 80 cho cgroup tailscaled (ghi lý do) |
 | K4 | `ufw reload` flush chain → tailscaled bị chặn tới khi refresh | fail-closed, chấp nhận; harden-egress gọi refresh sau reload; egress-check `--check` |
 | K5 | DNS: tailscaled phân giải qua systemd-resolved (bị chặn trên NIC NAT) | SP2 (T009) — dựa vào DialPlan/bootstrap DNS của tailscaled |
-| K6 | `sshd` nghe `0.0.0.0` → cũng nghe trên IP tailnet | ACL chặn 22 (tests), [T1] chặn 22 (nếu K2 xử lý xong); đề xuất `ListenAddress 10.10.40.10` ở T014 |
+| K6 | `sshd` nghe `0.0.0.0` → cũng nghe trên IP tailnet | ACL chặn 22 (tests), [T1] chặn 22 (nếu K2 xử lý xong); **đưa vào T008**: `ListenAddress 10.10.40.10` (`sshd -t` trước reload, phiên hiện tại giữ, dead-man, ssh chờ network-online) |
 
 ## 6. Test plan T008
 
@@ -135,3 +148,63 @@ Chạy trong cửa sổ có ghi log (giống T005: `wazuh01` là VM duy nhất t
 
 **Đạt**: (a)–(c), SSH, restart/reload/reboot như bảng. **Không đạt** (match không khớp): chuyển nftables
 `socket cgroupv2` + cùng cơ chế refresh; cả hai hỏng → dừng, `/speckit-plan`.
+
+Bổ sung (yêu cầu 2026-11-24): kiểm **ts-input** — sau `--apply` (đặt `--netfilter-mode=off`) không còn chain `ts-*`
+và không có luật `-i tailscale0 … -j ACCEPT` nào ngoài `--dports 55000,9200` (egress-check C13). Kiểm *chức năng*
+(gói từ peer tới cổng khác bị chặn) cần thiết bị `tag:soar` → làm ở T006 (sau T008).
+
+## 7. Thực thi T008 (chuẩn bị 2026-11-24)
+
+Một lệnh trên host, người dùng nhập mật khẩu sudo **một lần**:
+
+```powershell
+.\scripts\host\wazuh01-t008.ps1
+```
+
+| Pha | Ai/đâu | Việc |
+|---|---|---|
+| Staging | host | chỉ wazuh01 chạy, có `03-tailscale-joined`; NIC NAT ngắt; đẩy `configs/wazuh01-os`, `scripts/wazuh01`, `tests/wazuh01`, `.env.wazuh01` (sinh từ `.env`, chỉ khoá không bí mật + `SOAR_WEBHOOK_PORT`) |
+| A — apply | VM (sudo) | `bootstrap-opt.sh` → `harden-egress.sh --apply`: nạp thử rules trong netns, backup, cài ufw/`/etc/default/ufw`/sysctl/drop-in tailscaled + ssh, gài dead-man, `ufw enable`, nạp chain cgroup, ghi `ts-*` trước/sau rồi `tailscale set --netfilter-mode=off`, `sshd -t` → `ListenAddress 10.10.40.10` → `systemctl reload ssh` (phiên hiện tại giữ nguyên) |
+| Xác nhận | host (job nền) | SSH **mới** → `touch /tmp/soc-lab-deadman-ok` → **rồi** mới `connectNamedDevice ethernet1` |
+| B — probe | VM (sudo) | `t008-probe.sh`: bước 0–14 (= 13 bước §6 + ts-input + đo DIAG) → `~/t008-probe.txt` |
+| C — reboot | host | `vmrun reset soft` → SSH lên lại → nối NIC NAT → `t008-postboot.sh` (BatchMode, `sudo -n egress-check.sh`) |
+| Kết thúc | host | **luôn** ngắt NIC NAT, xác nhận carrier=0 qua SSH NIC mgmt; lấy `harden.log`, `egress-window.log` → `evidence/T008/<ts>/` |
+
+### Đo TCP 80 / UDP 3478 / DNS trước khi kết luận
+
+`configs/wazuh01-os/ufw/tailscaled-egress.conf`: bắt đầu **`RULES="R1 R3"`** (chỉ magicsock + 443) và `DIAG=yes`
+(luật LOG cuối chain: mọi gói của tailscaled không khớp R1/R3 → `[TS EGRESS DIAG] `, rồi bị DROP). Probe bước 12 và
+postboot R3 đếm theo `PROTO/DPT` và đọc `netcheck: report:` của tailscaled.
+
+| Luật | Bật nếu (đã chứng minh cần) | Không bật nếu |
+|---|---|---|
+| R2 UDP 3478 | netcheck `udp=false` / không có DERP home và DIAG có `UDP 3478` | `udp=true` qua R1 (STUN đi từ socket 41641) |
+| R6 TCP 80 | tailscaled không online được hoặc online chậm bất thường (> 2 phút) và DIAG có `TCP 80` | online ≤ 2 phút dù TCP 80 bị chặn (control/DERP dùng 443) |
+| R4/R5 DNS | DIAG có `UDP/TCP 53` tới gateway **và** online thất bại | DIAG không có 53 (tên đi qua systemd-resolved — SP2) |
+
+Kết luận ghi vào §8; sửa `RULES`, tắt `DIAG` khi xong SP1.
+
+### Cửa sổ egress (provisioning sau này: cài Wazuh, apt upgrade)
+
+```bash
+sudo /opt/soc-lab/scripts/wazuh01/harden-egress.sh --open-apt --minutes 45 --reason "T032 cài Wazuh"
+# ... apt / cài đặt ...
+sudo /opt/soc-lab/scripts/wazuh01/harden-egress.sh --close --reason "T032 xong"   # hoặc tự đóng khi hết giờ
+```
+
+- Mở: chain `ufw-soc-egress-window` cho **mọi tiến trình** TCP 80/443 + DNS tới gateway VMnet8 (cho systemd-resolved),
+  `resolvectl dns <NAT> <gw>` tạm; log mỗi kết nối mới `[EGRESS WINDOW] ` (≤ 60/phút); timer systemd
+  `soc-lab-egress-window-close` **tự đóng** sau N phút (1–120). Từ chối mở khi ufw chưa active hoặc cửa sổ đang mở.
+- Đóng (tay/hết giờ/`ufw reload`/`--apply`): flush chain, revert DNS, xoá state; ghi `CLOSE reason=… duration=…`.
+- Log mở/đóng: `/var/log/soc-lab/egress-window.log` (0644) → chép vào `evidence/<task>/<ts>/` của task dùng cửa sổ;
+  `egress-check.sh` C09 FAIL khi cửa sổ mở → `lab-up.ps1` không bật kênh trong lúc provisioning.
+- Host vẫn phải kết nối NIC NAT trong lúc mở (và ghi `docs/snapshots/wazuh01.md`); cửa sổ chỉ nới bộ lọc, không cắm NIC.
+
+**Thứ tự với cài Wazuh**: tasks.md xếp Phase 1 (T012–T018: bộ lọc egress + snapshot `05-egress-hardened`) **trước**
+Phase 3 (T031–T034: cert, `install.sh` Wazuh). T032 đã quy định cài trong `harden-egress.sh --open-apt … --close`,
+nên bộ lọc áp từ T008 không làm kẹt: cửa sổ mở 80/443 + DNS cho mọi tiến trình trong thời gian có hạn, có log, tự
+đóng. Agent/syslog/dashboard của Wazuh đi trên NIC mgmt (`[M1]` không đổi), API/Indexer qua tailscale0 (`[T1]`).
+
+## 8. Kết quả T008
+
+(chưa chạy)

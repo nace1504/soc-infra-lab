@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+# harden-egress.sh — áp và vận hành bộ lọc egress của wazuh01 (T008; lõi của T014).
+#
+#   sudo harden-egress.sh --apply [--no-deadman]   cài ufw/sysctl/drop-in/sshd từ /opt/soc-lab/configs/wazuh01-os,
+#                                                  bật/reload ufw, nạp chain tailscaled, netfilter-mode=off.
+#                                                  Mặc định gài DEAD-MAN 240 s: nếu host không tạo được
+#                                                  /tmp/soc-lab-deadman-ok bằng một kết nối SSH MỚI → tự hoàn tác.
+#   sudo harden-egress.sh --open-apt [--minutes N] [--reason TEXT]
+#                                                  mở cửa sổ provisioning: mọi tiến trình được TCP 80/443 + DNS tới
+#                                                  gateway VMnet8 trên NIC NAT, TỰ ĐÓNG sau N phút (mặc định 30, tối đa 120)
+#   sudo harden-egress.sh --close [--reason TEXT]  đóng cửa sổ ngay
+#   sudo harden-egress.sh --status                 trạng thái ufw, chain, cửa sổ
+#   harden-egress.sh --render before.rules|before6.rules   in bản render (không cần root; egress-check dùng)
+#
+# Log (không bí mật, 0644): /var/log/soc-lab/egress-window.log (mở/đóng cửa sổ), /var/log/soc-lab/harden.log.
+# Gỡ nhanh qua console VMware khi mất SSH: xem docs/spikes/SP1-cgroup-egress.md §4.
+set -euo pipefail
+
+BASE="/opt/soc-lab"
+CFG="$BASE/configs/wazuh01-os"
+ENV_FILE="$BASE/.env.wazuh01"
+SELF="$BASE/scripts/wazuh01/harden-egress.sh"
+REFRESH="$BASE/scripts/wazuh01/tailscaled-egress-refresh.sh"
+LOGDIR="/var/log/soc-lab"
+WINLOG="$LOGDIR/egress-window.log"
+HLOG="$LOGDIR/harden.log"
+RUNDIR="/run/soc-lab"
+WIN_STATE="$RUNDIR/egress-window.state"
+WIN_CHAIN="ufw-soc-egress-window"
+WIN_UNIT="soc-lab-egress-window-close"
+DM_ARMED="$RUNDIR/deadman.armed"
+DM_OK="/tmp/soc-lab-deadman-ok"
+DM_UNIT="soc-lab-deadman"
+DM_SECONDS=240
+
+die() { echo "harden-egress: $*" >&2; exit 1; }
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+get_env() { grep -E "^$1=" "$ENV_FILE" | tail -n1 | cut -d= -f2- | tr -d '\r"'; }
+hlog() { install -d -m 755 "$LOGDIR"; echo "$(now) $*" | tee -a "$HLOG"; chmod 644 "$HLOG"; }
+wlog() { install -d -m 755 "$LOGDIR"; echo "$(now) $*" | tee -a "$WINLOG"; chmod 644 "$WINLOG"; }
+
+load_env() {
+  [[ -r "$ENV_FILE" ]] || die "không đọc được $ENV_FILE"
+  MGMT_IF="$(get_env WAZUH_MGMT_IFACE)"; NAT_IF="$(get_env WAZUH_NAT_IFACE)"; NAT_GW="$(get_env NAT_VMNET_GW)"
+  WEBHOOK_PORT="$(get_env SOAR_WEBHOOK_PORT)"; ADMIN_USER="$(get_env WAZUH_ADMIN_USER)"
+  [[ "$MGMT_IF" =~ ^[a-zA-Z0-9_.-]{1,15}$ && "$NAT_IF" =~ ^[a-zA-Z0-9_.-]{1,15}$ ]] || die "tên NIC không hợp lệ"
+  [[ "$NAT_GW" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "NAT_VMNET_GW không hợp lệ"
+  [[ "$WEBHOOK_PORT" =~ ^[0-9]{4,5}$ ]] || die "SOAR_WEBHOOK_PORT thiếu/không hợp lệ trong $ENV_FILE"
+  [[ "$ADMIN_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "WAZUH_ADMIN_USER không hợp lệ"
+}
+
+render() {  # $1 = before.rules | before6.rules
+  local t="$CFG/ufw/$1.tmpl" out
+  [[ -r "$t" ]] || die "thiếu template $t"
+  out="$(sed -e "s|\${WAZUH_MGMT_IFACE}|$MGMT_IF|g" -e "s|\${WAZUH_NAT_IFACE}|$NAT_IF|g" \
+             -e "s|\${SOAR_WEBHOOK_PORT}|$WEBHOOK_PORT|g" -e 's/\r$//' "$t")"
+  if grep -q '\${' <<<"$out"; then die "còn biến chưa render trong $1"; fi
+  printf '%s\n' "$out"
+}
+
+ufw_active() { ufw status 2>/dev/null | grep -q '^Status: active'; }
+
+window_close() {  # $1 = lý do
+  local reason="$1" opened="" dur=""
+  if [[ -r "$WIN_STATE" ]]; then opened="$(grep '^opened_epoch=' "$WIN_STATE" | cut -d= -f2)"; fi
+  printf '*filter\n:%s - [0:0]\nCOMMIT\n' "$WIN_CHAIN" | iptables-restore -w --noflush 2>/dev/null || true
+  resolvectl revert "$NAT_IF" 2>/dev/null || true
+  systemctl stop "$WIN_UNIT.timer" "$WIN_UNIT.service" 2>/dev/null || true
+  if [[ -n "$opened" ]]; then dur="$(( $(date +%s) - opened ))s"; fi
+  if [[ -e "$WIN_STATE" || "$reason" != "noop" ]]; then
+    [[ -e "$WIN_STATE" ]] && wlog "CLOSE window reason=$reason duration=${dur:-n/a} nat=$NAT_IF"
+    rm -f "$WIN_STATE"
+  fi
+}
+
+deadman_revert() {
+  hlog "DEADMAN: không có xác nhận SSH mới → HOÀN TÁC (ufw disable, gỡ sshd ListenAddress)"
+  ufw --force disable || true
+  rm -f /etc/ssh/sshd_config.d/10-soc-listen.conf /etc/systemd/system/ssh.service.d/10-soc-wait-online.conf
+  systemctl daemon-reload || true
+  systemctl restart ssh || true
+  rm -f "$DM_ARMED"
+}
+
+mode="${1:-}"; shift || true
+MINUTES=30; REASON=""; DEADMAN=1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --minutes) MINUTES="$2"; shift 2 ;;
+    --reason) REASON="$2"; shift 2 ;;
+    --no-deadman) DEADMAN=0; shift ;;
+    before.rules|before6.rules) RENDER_WHAT="$1"; shift ;;
+    *) die "tham số không hợp lệ: $1" ;;
+  esac
+done
+REASON="$(tr -cd 'A-Za-z0-9 ._:/-' <<<"$REASON" | cut -c1-80)"
+
+case "$mode" in
+  --render)
+    load_env; render "${RENDER_WHAT:?cần before.rules hoặc before6.rules}" ;;
+
+  --apply)
+    [[ $EUID -eq 0 ]] || die "cần root"
+    load_env
+    ts="$(date -u +%Y%m%d-%H%M%S)"; bk="/var/backups/soc-lab/ufw/$ts"
+    tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+    render before.rules > "$tmp/before.rules"; render before6.rules > "$tmp/before6.rules"
+    # Nạp thử trong network namespace tạm (không đụng firewall thật) — sai cú pháp thì dừng trước khi cài
+    unshare -n bash -c "
+      printf '*filter\n:ufw-logging-deny - [0:0]\nCOMMIT\n' | iptables-restore -w &&
+      iptables-restore -w --noflush '$tmp/before.rules' &&
+      printf '*filter\n:ufw6-logging-deny - [0:0]\nCOMMIT\n' | ip6tables-restore -w &&
+      ip6tables-restore -w --noflush '$tmp/before6.rules'" || die "rules render ra không nạp được (netns thử) — KHÔNG cài"
+    sed 's/\r$//' "$CFG/ssh/sshd_config.d/10-soc-listen.conf" > "$tmp/10-soc-listen.conf"
+    install -d -m 700 "$bk"
+    for f in /etc/ufw/before.rules /etc/ufw/before6.rules /etc/ufw/ufw.conf /etc/default/ufw; do [[ -e "$f" ]] && cp -a "$f" "$bk/"; done
+    rm -f "$RUNDIR/apply.done"
+    hlog "APPLY bắt đầu (backup $bk)"
+
+    install -o root -g root -m 640 "$tmp/before.rules" /etc/ufw/before.rules
+    install -o root -g root -m 640 "$tmp/before6.rules" /etc/ufw/before6.rules
+    sed 's/\r$//' "$CFG/ufw/ufw.conf" > "$tmp/ufw.conf";    install -o root -g root -m 644 "$tmp/ufw.conf" /etc/ufw/ufw.conf
+    sed 's/\r$//' "$CFG/default/ufw" > "$tmp/default-ufw"; install -o root -g root -m 644 "$tmp/default-ufw" /etc/default/ufw
+    sed 's/\r$//' "$CFG/sysctl.d/90-no-forward.conf" > "$tmp/sysctl"; install -o root -g root -m 644 "$tmp/sysctl" /etc/sysctl.d/90-no-forward.conf
+    sysctl -q -p /etc/sysctl.d/90-no-forward.conf
+    install -d -m 755 /etc/systemd/system/tailscaled.service.d /etc/systemd/system/ssh.service.d
+    sed 's/\r$//' "$CFG/systemd/tailscaled.service.d/10-soc-egress.conf" > "$tmp/ts-dropin"
+    install -o root -g root -m 644 "$tmp/ts-dropin" /etc/systemd/system/tailscaled.service.d/10-soc-egress.conf
+    sed 's/\r$//' "$CFG/systemd/ssh.service.d/10-soc-wait-online.conf" > "$tmp/ssh-dropin"
+    install -o root -g root -m 644 "$tmp/ssh-dropin" /etc/systemd/system/ssh.service.d/10-soc-wait-online.conf
+    systemctl daemon-reload
+
+    if (( DEADMAN )); then
+      install -d -m 755 "$RUNDIR"; rm -f "$DM_OK"; date +%s > "$DM_ARMED"; chmod 644 "$DM_ARMED"
+      systemctl stop "$DM_UNIT.timer" 2>/dev/null || true
+      systemd-run --quiet --unit="$DM_UNIT" --on-active="${DM_SECONDS}s" "$SELF" --deadman-fire
+      hlog "DEADMAN gài ${DM_SECONDS}s: host phải chạy qua SSH MỚI: touch $DM_OK"
+    fi
+
+    if ufw_active; then ufw reload >/dev/null; else ufw --force enable >/dev/null; fi
+    hlog "ufw: $(ufw status | head -1)"
+    window_close "apply"          # ufw reload đã flush chain cửa sổ; dọn state + DNS tạm nếu có
+    if systemctl is-active --quiet tailscaled; then "$REFRESH" | tee -a "$HLOG"; fi
+
+    # Tailscale netfilter: ghi lại chain ts-* trước khi tắt (bằng chứng K2), rồi --netfilter-mode=off
+    { echo "--- ts-* chains TRƯỚC (iptables-save | grep ts-)"; iptables-save 2>/dev/null | grep -E '(^:ts-|-j ts-|-A ts-)' || echo "(không có)"; } >> "$HLOG"
+    if systemctl is-active --quiet tailscaled; then
+      nf="$(tailscale debug prefs 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("NetfilterMode"))' || echo unknown)"
+      if [[ "$nf" != "0" ]]; then tailscale set --netfilter-mode=off; hlog "tailscale set --netfilter-mode=off (trước: NetfilterMode=$nf)"; fi
+    else
+      hlog "CẢNH BÁO: tailscaled không chạy — chưa đặt --netfilter-mode=off (egress-check sẽ FAIL mục này)"
+    fi
+    { echo "--- ts-* chains SAU"; iptables-save 2>/dev/null | grep -E '(^:ts-|-j ts-|-A ts-)' || echo "(không có)"; } >> "$HLOG"
+
+    # sshd chỉ nghe NIC mgmt: kiểm cú pháp TRƯỚC khi cài/reload; phiên SSH hiện tại không bị cắt khi HUP
+    install -o root -g root -m 644 "$tmp/10-soc-listen.conf" /etc/ssh/sshd_config.d/10-soc-listen.conf
+    if ! sshd -t; then rm -f /etc/ssh/sshd_config.d/10-soc-listen.conf; die "sshd -t FAIL — đã gỡ 10-soc-listen.conf, không reload"; fi
+    systemctl reload ssh
+    sleep 1
+    hlog "sshd nghe: $(ss -ltnH 'sport = :22' | awk '{print $4}' | tr '\n' ' ')"
+    # Tín hiệu cho host: CHỈ ghi sau khi ufw + sshd đã áp → xác nhận dead-man lúc này mới có nghĩa
+    install -d -m 755 "$RUNDIR"; date +%s > "$RUNDIR/apply.done"; chmod 644 "$RUNDIR/apply.done"
+    hlog "APPLY xong"
+    ;;
+
+  --deadman-fire)
+    [[ $EUID -eq 0 ]] || die "cần root"
+    armed="$(cat "$DM_ARMED" 2>/dev/null || echo 0)"
+    ok_owner="$(stat -c %U "$DM_OK" 2>/dev/null || echo none)"; ok_mtime="$(stat -c %Y "$DM_OK" 2>/dev/null || echo 0)"
+    load_env
+    if [[ "$ok_owner" == "$ADMIN_USER" && "$ok_mtime" -ge "$armed" && "$armed" -gt 0 ]]; then
+      hlog "DEADMAN: đã xác nhận bằng SSH mới (owner=$ok_owner) → giữ cấu hình"; rm -f "$DM_ARMED"
+    else
+      deadman_revert
+    fi
+    ;;
+
+  --open-apt)
+    [[ $EUID -eq 0 ]] || die "cần root"
+    load_env
+    [[ "$MINUTES" =~ ^[0-9]+$ && "$MINUTES" -ge 1 && "$MINUTES" -le 120 ]] || die "--minutes 1..120"
+    ufw_active || die "ufw không active — không mở cửa sổ trên bộ lọc chưa áp"
+    [[ -e "$WIN_STATE" ]] && die "cửa sổ đang mở (xem --status); --close trước"
+    cat <<EOF | iptables-restore -w --noflush
+*filter
+:${WIN_CHAIN} - [0:0]
+-A ${WIN_CHAIN} -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -m limit --limit 60/min --limit-burst 100 -j LOG --log-prefix "[EGRESS WINDOW] " --log-level 4
+-A ${WIN_CHAIN} -p tcp -m multiport --dports 80,443 -m comment --comment "SOC-LAB WINDOW http/https" -j ACCEPT
+-A ${WIN_CHAIN} -d ${NAT_GW}/32 -p udp --dport 53 -m comment --comment "SOC-LAB WINDOW dns gw" -j ACCEPT
+-A ${WIN_CHAIN} -d ${NAT_GW}/32 -p tcp --dport 53 -m comment --comment "SOC-LAB WINDOW dns gw" -j ACCEPT
+COMMIT
+EOF
+    resolvectl dns "$NAT_IF" "$NAT_GW"; resolvectl domain "$NAT_IF" '~.'
+    install -d -m 755 "$RUNDIR"
+    deadline="$(date -u -d "+${MINUTES} min" +%Y-%m-%dT%H:%M:%SZ)"
+    printf 'opened_epoch=%s\nopened_utc=%s\ndeadline_utc=%s\nby=%s\nreason=%s\n' \
+      "$(date +%s)" "$(now)" "$deadline" "${SUDO_USER:-root}" "${REASON:-n/a}" > "$WIN_STATE"; chmod 644 "$WIN_STATE"
+    systemctl stop "$WIN_UNIT.timer" 2>/dev/null || true
+    systemd-run --quiet --unit="$WIN_UNIT" --on-active="${MINUTES}min" "$SELF" --close --reason auto-timeout
+    wlog "OPEN window minutes=$MINUTES deadline=$deadline by=${SUDO_USER:-root} reason=${REASON:-n/a} nat=$NAT_IF allow=tcp80,443+dns:$NAT_GW"
+    ;;
+
+  --close)
+    [[ $EUID -eq 0 ]] || die "cần root"
+    load_env
+    window_close "${REASON:-manual}"
+    ;;
+
+  --status)
+    load_env
+    echo "ufw: $(ufw status 2>/dev/null | head -1)"
+    echo "chain ufw-soc-tailscaled-out: $(iptables -w -S ufw-soc-tailscaled-out 2>/dev/null | grep -c '^-A' || true) luật"
+    echo "chain $WIN_CHAIN: $(iptables -w -S "$WIN_CHAIN" 2>/dev/null | grep -c '^-A' || true) luật"
+    if [[ -e "$WIN_STATE" ]]; then echo "cửa sổ: MỞ"; sed 's/^/  /' "$WIN_STATE"; else echo "cửa sổ: đóng"; fi
+    systemctl list-timers --all --no-pager 2>/dev/null | grep -E "$WIN_UNIT|$DM_UNIT" || true
+    ;;
+
+  *) sed -n '2,17p' "$0"; exit 2 ;;
+esac

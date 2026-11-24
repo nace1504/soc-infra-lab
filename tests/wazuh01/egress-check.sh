@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# egress-check.sh — kiểm (CHỈ ĐỌC) các biện pháp bù của wazuh01 (T015 lõi; dùng ở T008 và lab-up.ps1 bước 6).
+# Chạy: sudo /opt/soc-lab/tests/wazuh01/egress-check.sh [--require-online SECONDS]
+# NOPASSWD trong /etc/sudoers.d/soc-lab. Exit 0 = PASS, 1 = FAIL. In từng mục PASS/FAIL. Không in bí mật.
+# Không tạo lưu lượng ra ngoài (thử chặn thật nằm ở tests/wazuh01/t008-probe.sh).
+set -uo pipefail
+
+BASE="/opt/soc-lab"; CFG="$BASE/configs/wazuh01-os"
+HE="$BASE/scripts/wazuh01/harden-egress.sh"; REFRESH="$BASE/scripts/wazuh01/tailscaled-egress-refresh.sh"
+ENV_FILE="$BASE/.env.wazuh01"
+REQ_ONLINE=0
+[[ "${1:-}" == "--require-online" ]] && REQ_ONLINE="${2:-60}"
+[[ $EUID -eq 0 ]] || { echo "cần root (sudo -n)"; exit 1; }
+get_env() { grep -E "^$1=" "$ENV_FILE" | tail -n1 | cut -d= -f2- | tr -d '\r"'; }
+NAT_IF="$(get_env WAZUH_NAT_IFACE)"; MGMT_IP="10.10.40.10"
+
+fails=0
+ok()  { printf 'PASS %-34s %s\n' "$1" "${2:-}"; }
+bad() { printf 'FAIL %-34s %s\n' "$1" "${2:-}"; fails=$((fails+1)); }
+chk() { local id="$1" msg="$2"; shift 2; if "$@" >/dev/null 2>&1; then ok "$id" "$msg"; else bad "$id" "$msg"; fi; }
+same() { cmp -s <(sed 's/\r$//' "$1") "$2"; }
+
+echo "### egress-check wazuh01 $(date -u +%FT%TZ)"
+st="$(ufw status verbose 2>/dev/null)"
+chk C01-ufw-active          "ufw Status: active"                 grep -q '^Status: active' <<<"$st"
+chk C02-ufw-default         "deny incoming/outgoing"             grep -qE 'Default: deny \(incoming\), deny \(outgoing\), (deny|disabled) \(routed\)' <<<"$st"
+chk C03-before-rules        "/etc/ufw/before.rules == render"    cmp -s /etc/ufw/before.rules <("$HE" --render before.rules)
+chk C04-before6-rules       "/etc/ufw/before6.rules == render"   cmp -s /etc/ufw/before6.rules <("$HE" --render before6.rules)
+chk C05-ufw-conf            "/etc/ufw/ufw.conf == repo"          same "$CFG/ufw/ufw.conf" /etc/ufw/ufw.conf
+chk C06-default-ufw         "/etc/default/ufw == repo"           same "$CFG/default/ufw" /etc/default/ufw
+chk C07-nat-drop            "-o $NAT_IF jump+LOG+DROP có"        bash -c "iptables -w -C ufw-before-output -o $NAT_IF -j ufw-soc-tailscaled-out && iptables -w -C ufw-before-output -o $NAT_IF -j DROP"
+if out="$("$REFRESH" --check 2>&1)"; then ok C08-tailscaled-chain "$out"; else bad C08-tailscaled-chain "$out"; fi
+win_n="$(iptables -w -S ufw-soc-egress-window 2>/dev/null | grep -c '^-A' || true)"
+if [[ "$win_n" == 0 && ! -e /run/soc-lab/egress-window.state ]]; then ok C09-window-closed "cửa sổ egress đóng"; else bad C09-window-closed "cửa sổ egress ĐANG MỞ ($win_n luật)"; fi
+chk C10-dropin-tailscaled   "drop-in ExecStartPre == repo"       same "$CFG/systemd/tailscaled.service.d/10-soc-egress.conf" /etc/systemd/system/tailscaled.service.d/10-soc-egress.conf
+f4="$(sysctl -n net.ipv4.ip_forward)"; f6="$(sysctl -n net.ipv6.conf.all.forwarding)"
+if [[ "$f4" == 0 && "$f6" == 0 ]]; then ok C11-no-forward "ip_forward=0, v6 forwarding=0"; else bad C11-no-forward "ip_forward=$f4 v6=$f6"; fi
+
+prefs="$(tailscale debug prefs 2>/dev/null || true)"
+pchk="$(python3 - "$prefs" <<'PY'
+import json, sys
+try: p = json.loads(sys.argv[1])
+except Exception: print("FAIL không đọc được prefs"); sys.exit()
+errs = []
+if p.get("AdvertiseRoutes") not in (None, []): errs.append(f"AdvertiseRoutes={p.get('AdvertiseRoutes')}")
+if p.get("RouteAll") is not False: errs.append(f"RouteAll={p.get('RouteAll')}")
+if p.get("RunSSH") is not False: errs.append(f"RunSSH={p.get('RunSSH')}")
+if p.get("AdvertiseTags") != ["tag:wazuh"]: errs.append(f"AdvertiseTags={p.get('AdvertiseTags')}")
+if p.get("ExitNodeID") or p.get("ExitNodeIP"): errs.append("có exit node")
+if p.get("NetfilterMode") != 0: errs.append(f"NetfilterMode={p.get('NetfilterMode')} (cần 0=off)")
+print("PASS" if not errs else "FAIL " + "; ".join(errs))
+PY
+)"
+if [[ "$pchk" == PASS ]]; then ok C12-tailscale-prefs "routes rỗng, RouteAll/RunSSH false, tag:wazuh, netfilter off"; else bad C12-tailscale-prefs "${pchk#FAIL }"; fi
+
+acc="$( { iptables-save; ip6tables-save; } 2>/dev/null | grep -E -- '-i tailscale0 .*-j ACCEPT' | grep -vE -- '--dports 55000,9200' || true)"
+tsch="$( { iptables-save; ip6tables-save; } 2>/dev/null | grep -cE '^:ts-' || true)"
+if [[ -z "$acc" && "$tsch" == 0 ]]; then ok C13-tailscale0-input "không chain ts-*, tailscale0 chỉ accept 55000,9200"; else bad C13-tailscale0-input "ts-* chains=$tsch; accept khác: $(head -c 200 <<<"$acc")"; fi
+chk C14-antispoof           "[T0] 100.64/10 ! tailscale0 DROP"   iptables -w -C ufw-before-input -s 100.64.0.0/10 ! -i tailscale0 -j DROP
+
+listen="$(ss -ltnH 'sport = :22' | awk '{print $4}' | sort -u | tr '\n' ' ')"
+if [[ "$listen" == "$MGMT_IP:22 " ]]; then ok C15-sshd-listen "sshd chỉ nghe $MGMT_IP:22"; else bad C15-sshd-listen "sshd nghe: $listen"; fi
+
+state="$(tailscale status --json 2>/dev/null | python3 -c 'import json,sys; s=json.load(sys.stdin); print(s.get("BackendState"), s["Self"].get("Online"))' 2>/dev/null || echo "unknown unknown")"
+if [[ "${state%% *}" == Running ]]; then ok C16-tailscale-running "BackendState=Running (Online=${state##* })"; else bad C16-tailscale-running "BackendState=${state%% *}"; fi
+if (( REQ_ONLINE > 0 )); then
+  t=0; while (( t < REQ_ONLINE )); do
+    on="$(tailscale status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"].get("Online"))' 2>/dev/null || echo False)"
+    [[ "$on" == True ]] && break; sleep 5; t=$((t+5)); done
+  if [[ "$on" == True ]]; then ok C17-tailscale-online "online sau ${t}s"; else bad C17-tailscale-online "chưa online sau ${REQ_ONLINE}s"; fi
+fi
+
+echo "### KẾT QUẢ: $([[ $fails -eq 0 ]] && echo PASS || echo "FAIL ($fails mục)")"
+exit $(( fails > 0 ))

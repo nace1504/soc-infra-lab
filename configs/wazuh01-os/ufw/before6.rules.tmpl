@@ -19,6 +19,9 @@
 -A ufw6-before-input -i lo -j ACCEPT
 -A ufw6-before-output -o lo -j ACCEPT
 
+# SOC-LAB [T0] chống giả mạo dải tailnet v6 (thay ts-input khi --netfilter-mode=off)
+-A ufw6-before-input -s fd7a:115c:a1e0::/48 ! -i tailscale0 -j DROP
+
 # SOC-LAB [E6] NIC NAT: không gửi gì bằng IPv6 (đặt TRƯỚC ICMPv6/ND/ESTABLISHED); log giới hạn rồi DROP
 -A ufw6-before-output -o ${WAZUH_NAT_IFACE} -m limit --limit 6/min --limit-burst 20 -j LOG --log-prefix "[UFW EGRESS6 BLOCK] " --log-level 4
 -A ufw6-before-output -o ${WAZUH_NAT_IFACE} -j DROP

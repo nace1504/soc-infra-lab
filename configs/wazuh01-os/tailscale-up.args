@@ -1,0 +1,8 @@
+--hostname=wazuh01
+--advertise-tags=tag:wazuh
+--advertise-routes=
+--advertise-exit-node=false
+--accept-routes=false
+--ssh=false
+--accept-dns=true
+--netfilter-mode=off
