@@ -368,12 +368,10 @@ Khuyến nghị: **A** (giữ nguyên các bảo đảm fail-closed và đóng c
 về cú pháp, và khi đó phải giới hạn `-p tcp --dport 443 -m cgroup … ` không được (gói không có socket) → B thực tế không thu hẹp
 được về tailscaled. Chốt ở T013.
 
-**Đính chính logtail (sau T010, trước T009)**: journal tailscaled ghi `logtail: dial "log.tailscale.com:443" failed: dial tcp:
-lookup log.tailscale.com on 127.0.0.53:53: … i/o timeout` → logtail tra tên bằng **DNS hệ thống** (đang hỏng) nên rất có thể
-**chưa từng** tải được log lên; các dòng JSON `{"logtail":{"client_time"…}` trong syslog là tailscaled in lại bộ đệm log khi
-upload thất bại. Nhận định "tailscaled tải log lên log.tailscale.com" ở trên **chưa được chứng minh** → T009 đo mốc bằng bộ
-đếm gói tới dải IP của `log.tailscale.com`. Dù kết quả thế nào vẫn tắt logtail (`TS_NO_LOGS_NO_SUPPORT=true`, drop-in
-`20-soc-nologs.conf`): nếu DNS hệ thống có lúc hoạt động (cửa sổ egress mở DNS) thì log — gồm IP công khai — sẽ được tải lên.
+**Logtail (đo ở T009, SP2 D8)**: logtail **đã gửi thật** dù DNS hệ thống hỏng — mốc khi bật: **6 gói/120 s** tới
+`199.165.136.0/24:443` (`log.tailscale.com`); journal có lúc báo `logtail: dial … lookup log.tailscale.com on 127.0.0.53 … timeout`
+nhưng tailscaled vẫn kết nối được (cơ chế tra tên dự phòng của chính nó). Đã tắt bằng `TS_NO_LOGS_NO_SUPPORT=true` (drop-in
+`20-soc-nologs.conf`, egress-check C18): sau khi tắt 0 gói (restart #2/#3) và 0 socket sau reboot.
 
 **Q3 (ICMP echo của tailscaled) — giữ nguyên, CHƯA bật.** Lần này 0 dòng ICMP bị chặn (UDP hoạt động từ đầu). Tiêu chí bật:
 (1) quan sát ≥ 2 lần `lab-up`/cắm NIC NAT có loạt `[UFW EGRESS BLOCK] PROTO=ICMP TYPE=8` tới IP thuộc DERP map, **và**
@@ -381,6 +379,6 @@ upload thất bại. Nhận định "tailscaled tải log lên log.tailscale.com
 kiểm `client_time`), **và** (3) không có ICMP tới đích ngoài DERP map. Khi bật: DROP không log, giới hạn
 `-m cgroup --path system.slice/tailscaled.service -p icmp --icmp-type echo-request`.
 
-**Quan sát thêm** (xem đính chính logtail ở trên — chưa chứng minh có upload thật): tailscaled cố tải log lên `log.tailscale.com` qua 443 (logtail, R3 cho phép nếu tra được tên); nội dung gồm
+**Quan sát thêm** (đã xử lý ở T009 — xem mục Logtail ở trên): tailscaled tải log lên `log.tailscale.com` qua 443 (logtail, R3 cho phép); nội dung gồm
 endpoint STUN (IP công khai của mạng host). Đề xuất cân nhắc `--no-logs-no-support` (`TS_NO_LOGS_NO_SUPPORT=true`) ở T012/T017
 nếu nhóm không cần hỗ trợ từ Tailscale — ghi quyết định vào research R-14.

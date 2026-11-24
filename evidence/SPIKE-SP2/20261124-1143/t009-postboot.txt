@@ -1,0 +1,44 @@
+### T009 sau reboot — wazuh01 2026-11-24T11:51:45Z
+
+=== R1. thời gian tới online (không DNS hệ thống) (11:51:45Z)
+online=True; boot 2026-11-24 11:51:08; tailscaled active Tue 2026-11-24 11:51:24 UTC
+→ đo lúc 11:51:45Z: 37s từ boot, 21s từ lúc tailscaled active (cận trên — gồm thời gian host chờ SSH)
+TS_NO_LOGS_NO_SUPPORT trong unit: TS_NO_LOGS_NO_SUPPORT=true
+
+=== R2. DNS ra ngoài bị chặn / MagicDNS (11:51:45Z)
+$ dig example.com
+;; communications error to 127.0.0.53#53: timed out
+;; no servers could be reached
+$ dig @100.100.100.100 example.com
+;; ->>HEADER<<- opcode: QUERY, status: SERVFAIL, id: 8354
+$ dig @100.100.100.100 wazuh01.tailXXXXXX.ts.net
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 42565
+wazuh01.tailXXXXXX.ts.net. 5	IN	A	100.XXX.XXX.XXX
+wazuh01.tailXXXXXX.ts.net: 100.XXX.XXX.XXX                   -- link: tailscale0
+
+=== R3. kết nối tới log.tailscale.com (199.165.136.0/24) — ss mỗi 5 s trong 60 s (11:51:47Z)
+tổng số lần thấy socket TCP tới 199.165.136.0/24: 0 (kỳ vọng 0)
+dòng JSON logtail phát lại từ boot: 0
+
+=== R4. egress-check (online ≤ 120 s) — kỳ vọng 18/18 (11:52:47Z)
+### egress-check wazuh01 2026-11-24T11:52:47Z
+PASS C01-ufw-active                     ufw Status: active
+PASS C02-ufw-default                    deny incoming/outgoing
+PASS C03-before-rules                   /etc/ufw/before.rules == render
+PASS C04-before6-rules                  /etc/ufw/before6.rules == render
+PASS C05-ufw-conf                       /etc/ufw/ufw.conf == repo
+PASS C06-default-ufw                    /etc/default/ufw == repo
+PASS C07-nat-drop                       -o ens33 jump+LOG+DROP có
+PASS C08-tailscaled-chain               CHECK PASS: ufw-soc-tailscaled-out = [R1 R3] DIAG=no, cgroup system.slice/tailscaled.service inode 3503 khớp lúc nạp
+PASS C09-window-closed                  cửa sổ egress đóng (chain rỗng, không state)
+PASS C10-dropin-tailscaled              drop-in ExecStartPre == repo
+PASS C18-tailscaled-nologs              drop-in == repo, tiến trình có TS_NO_LOGS_NO_SUPPORT=true
+PASS C11-no-forward                     ip_forward=0, v6 forwarding=0
+PASS C12-tailscale-prefs                routes rỗng, RouteAll/RunSSH false, tag:wazuh, netfilter off
+PASS C13-tailscale0-input               không chain ts-*, tailscale0 chỉ accept 55000,9200
+PASS C14-antispoof                      [T0] 100.64/10 ! tailscale0 DROP
+PASS C15-sshd-listen                    sshd chỉ nghe 10.10.40.10:22
+PASS C16-tailscale-running              BackendState=Running (Online=True)
+PASS C17-tailscale-online               online sau 0s
+### KẾT QUẢ: PASS
+→ egress-check exit=0

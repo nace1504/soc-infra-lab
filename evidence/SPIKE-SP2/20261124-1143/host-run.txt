@@ -1,0 +1,8 @@
+2026-11-24T11:43:18Z log.tailscale.com (host DNS): 199.165.136.101 → đếm dải 199.165.136.0/24
+2026-11-24T11:43:19Z STAGING xong
+2026-11-24T11:43:22Z NIC NAT CẮM (bộ lọc egress đã áp): carrier ens33=1 (SSH nguyen@10.10.40.10)
+2026-11-24T11:50:53Z probe exit=0 → t009-probe.txt
+2026-11-24T11:50:53Z REBOOT (vmrun reset soft — NIC NAT giữ trạng thái cắm)
+2026-11-24T11:51:45Z SSH lên lại; carrier ens33=1 (SSH nguyen@10.10.40.10)
+2026-11-24T11:52:48Z postboot xong → t009-postboot.txt
+2026-11-24T11:52:51Z NIC NAT NGẮT (cuối T009): carrier ens33=0 (SSH nguyen@10.10.40.10)

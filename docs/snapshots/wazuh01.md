@@ -59,3 +59,5 @@ egress filter → **không** kết nối `ethernet1` từ snapshot này ngoài m
 - 2026-11-24 11:11 UTC — T010: NIC NAT cắm/ngắt 3 vòng (bộ lọc egress đã áp)
 - 2026-11-24 11:14 UTC — T010: bật VM với ethernet1.startConnected=TRUE (NIC NAT cắm lúc boot, bộ lọc đã áp) — quan sát Q1/Q2
 - 2026-11-24 11:20 UTC — T010: kết thúc — NIC NAT ngắt, ethernet1.startConnected=FALSE
+- 2026-11-24 11:43 UTC — T009: NIC NAT cắm (bộ lọc egress đã áp) — đo SP2
+- 2026-11-24 11:52 UTC — T009: NIC NAT ngắt sau đo (carrier ens33=0 (SSH nguyen@10.10.40.10))

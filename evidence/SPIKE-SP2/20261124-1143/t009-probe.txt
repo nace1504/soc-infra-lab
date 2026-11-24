@@ -1,0 +1,102 @@
+### T009 probe (SP2) — wazuh01 2026-11-24T11:44:23Z; dải log.tailscale.com đếm: 199.165.136.0/24
+
+=== 0. NIC NAT + trạng thái DNS hệ thống (11:44:23Z)
+carrier ens33=1
+tailscaled lúc bắt đầu probe: Running Online=True (boot khi NIC NAT ngắt → NoState/logged out tới khi tới được control)
+online lúc 11:44:23Z (chờ 0s tính từ đầu probe; so với giờ cắm NIC trong host-run.txt = kịch bản lab-up sau boot với NIC ngắt)
+Link 2 (ens32)
+Current DNS Server: 10.10.40.254
+       DNS Servers: 10.10.40.254
+Link 3 (ens33)
+Link 4 (tailscale0)
+Current DNS Server: 100.100.100.100
+       DNS Servers: 100.100.100.100 fd7a:115c:a1e0::53
+        DNS Domain: tailXXXXXX.ts.net ~0.e.1.a.c.5.1.1.a.7.d.f.ip6.arpa
+
+=== 1. DNS ra ngoài KHÔNG được (kỳ vọng thất bại tất cả) (11:44:23Z)
+$ dig example.com
+;; communications error to 127.0.0.53#53: timed out
+;; no servers could be reached
+$ dig @10.10.40.254 example.com
+;; communications error to 10.10.40.254#53: timed out
+;; no servers could be reached
+$ dig @192.168.111.2 example.com
+;; communications error to 192.168.111.2#53: timed out
+;; no servers could be reached
+$ dig @1.1.1.1 example.com
+;; communications error to 1.1.1.1#53: timed out
+;; no servers could be reached
+# MagicDNS forwarder của tailscaled (100.100.100.100) với tên NGOÀI tailnet — nếu trả lời được = kênh DNS qua tailscaled:
+$ dig @100.100.100.100 example.com
+;; ->>HEADER<<- opcode: QUERY, status: SERVFAIL, id: 65216
+
+=== 2. Mốc: logtail ĐANG BẬT — đếm gói tới log.tailscale.com trong 120 s (11:44:31Z)
+Environment tailscaled: 
+gói tới 199.165.136.0/24:443 trong 120 s (logtail bật): 6
+
+=== 3. Cài drop-in 20-soc-nologs (TS_NO_LOGS_NO_SUPPORT=true) + restart (11:46:31Z)
+2026-11-24T11:46:31Z INSTALL drop-in tailscaled: 10-soc-egress.conf, 20-soc-nologs.conf (cần restart tailscaled để áp)
+restart #1 → online sau 15s; env: 1 (1 = có TS_NO_LOGS_NO_SUPPORT)
+  gói tới 199.165.136.0/24:443 từ restart (≈ 55s): 7
+restart #2 → online sau 9s; env: 1 (1 = có TS_NO_LOGS_NO_SUPPORT)
+  gói tới 199.165.136.0/24:443 từ restart (≈ 49s): 0
+restart #3 → online sau 11s; env: 1 (1 = có TS_NO_LOGS_NO_SUPPORT)
+  gói tới 199.165.136.0/24:443 từ restart (≈ 51s): 0
+kill -9 #1 → active lại + online sau 12s (Restart=on-failure)
+  gói tới 199.165.136.0/24:443 từ kill (≈ 52s): n/a
+kill -9 #2 → active lại + online sau 14s (Restart=on-failure)
+  gói tới 199.165.136.0/24:443 từ kill (≈ 54s): n/a
+TÓM TẮT thời gian online: restart#1=15s restart#2=9s restart#3=11s kill9#1=12s kill9#2=14s
+
+=== 4. Thông điệp logtail/DNS của tailscaled từ lần restart đầu (che IP công khai) (11:50:52Z)
+logpolicy: using $STATE_DIRECTORY, "/var/lib/tailscale"
+control: netmap: got new dial plan from control
+logpolicy: using $STATE_DIRECTORY, "/var/lib/tailscale"
+logpolicy: using $STATE_DIRECTORY, "/var/lib/tailscale"
+envknob: TS_NO_LOGS_NO_SUPPORT="true"
+logpolicy: using $STATE_DIRECTORY, "/var/lib/tailscale"
+control: netmap: got new dial plan from control
+logpolicy: using $STATE_DIRECTORY, "/var/lib/tailscale"
+logpolicy: using $STATE_DIRECTORY, "/var/lib/tailscale"
+envknob: TS_NO_LOGS_NO_SUPPORT="true"
+logpolicy: using $STATE_DIRECTORY, "/var/lib/tailscale"
+control: netmap: got new dial plan from control
+dòng JSON logtail phát lại trong 6 phút: 0
+
+=== 5. MagicDNS cho tên của chính wazuh01 (11:50:52Z)
+wazuh01.tailXXXXXX.ts.net: 100.XXX.XXX.XXX                   -- link: tailscale0
+
+$ dig @100.100.100.100 wazuh01.tailXXXXXX.ts.net
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 20447
+wazuh01.tailXXXXXX.ts.net. 5	IN	A	100.XXX.XXX.XXX
+127.0.1.1       wazuh01
+$ dig @100.100.100.100 -x 100.XXX.XXX.XXX
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 20684
+37.229.113.100.in-addr.arpa. 5	IN	PTR	wazuh01.tailXXXXXX.ts.net.
+# Tên thiết bị tag:soar: chưa có thiết bị → để T006 (dig @100.100.100.100 <soar>.tailXXXXXX.ts.net)
+$ dig @100.100.100.100 soar-test.tailXXXXXX.ts.net
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 2706
+tailXXXXXX.ts.net.	10	IN	SOA	tailXXXXXX.ts.net. tailXXXXXX.ts.net. 1795521052 10 10 10 10
+
+=== 6. egress-check (online ≤ 60 s) — kỳ vọng 18/18 PASS (11:50:52Z)
+### egress-check wazuh01 2026-11-24T11:50:52Z
+PASS C01-ufw-active                     ufw Status: active
+PASS C02-ufw-default                    deny incoming/outgoing
+PASS C03-before-rules                   /etc/ufw/before.rules == render
+PASS C04-before6-rules                  /etc/ufw/before6.rules == render
+PASS C05-ufw-conf                       /etc/ufw/ufw.conf == repo
+PASS C06-default-ufw                    /etc/default/ufw == repo
+PASS C07-nat-drop                       -o ens33 jump+LOG+DROP có
+PASS C08-tailscaled-chain               CHECK PASS: ufw-soc-tailscaled-out = [R1 R3] DIAG=no, cgroup system.slice/tailscaled.service inode 7732 khớp lúc nạp
+PASS C09-window-closed                  cửa sổ egress đóng (chain rỗng, không state)
+PASS C10-dropin-tailscaled              drop-in ExecStartPre == repo
+PASS C18-tailscaled-nologs              drop-in == repo, tiến trình có TS_NO_LOGS_NO_SUPPORT=true
+PASS C11-no-forward                     ip_forward=0, v6 forwarding=0
+PASS C12-tailscale-prefs                routes rỗng, RouteAll/RunSSH false, tag:wazuh, netfilter off
+PASS C13-tailscale0-input               không chain ts-*, tailscale0 chỉ accept 55000,9200
+PASS C14-antispoof                      [T0] 100.64/10 ! tailscale0 DROP
+PASS C15-sshd-listen                    sshd chỉ nghe 10.10.40.10:22
+PASS C16-tailscale-running              BackendState=Running (Online=True)
+PASS C17-tailscale-online               online sau 0s
+### KẾT QUẢ: PASS
+→ egress-check exit=0

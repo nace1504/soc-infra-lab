@@ -74,7 +74,14 @@ if [[ "$pchk" == PASS ]]; then ok C12-tailscale-prefs "routes rỗng, RouteAll/R
 acc="$( { iptables-save; ip6tables-save; } 2>/dev/null | grep -E -- '-i tailscale0 .*-j ACCEPT' | grep -vE -- '--dports 55000,9200' || true)"
 tsch="$( { iptables-save; ip6tables-save; } 2>/dev/null | grep -cE '^:ts-' || true)"
 if [[ -z "$acc" && "$tsch" == 0 ]]; then ok C13-tailscale0-input "không chain ts-*, tailscale0 chỉ accept 55000,9200"; else bad C13-tailscale0-input "ts-* chains=$tsch; accept khác: $(head -c 200 <<<"$acc")"; fi
-chk C14-antispoof           "[T0] 100.64/10 ! tailscale0 DROP"   iptables -w -C ufw-before-input -s 100.64.0.0/10 ! -i tailscale0 -j DROP
+# C19 (T009): tailscale0 KHÔNG phải DNS mặc định của hệ thống — chỉ tên tailnet đi tới 100.100.100.100. Nếu bật
+# "Override local DNS"/global nameservers trên Admin console, tailscale0 nhận +DefaultRoute hoặc domain "~." → mọi tên
+# ngoài đi qua tailscaled (kênh DNS, trái constitution I) và lấn át DNS tạm của cửa sổ egress.
+ts0="$(resolvectl status tailscale0 --no-pager 2>/dev/null)"
+if [[ -z "$ts0" ]]; then ok C19-tailscale0-dns "tailscale0 chưa có cấu hình DNS (tailscaled chưa lên)"
+elif grep -q -- '-DefaultRoute' <<<"$ts0" && ! grep -qE 'DNS Domain:.*(^| )~\.( |$)' <<<"$ts0"; then ok C19-tailscale0-dns "tailscale0 -DefaultRoute, không có domain ~. (chỉ tên tailnet)"
+else bad C19-tailscale0-dns "tailscale0 là DNS mặc định ($(grep -oE '[+-]DefaultRoute' <<<"$ts0"); $(grep 'DNS Domain' <<<"$ts0" | xargs)) — tắt Override local DNS"; fi
+chk C14-antispoof          "[T0] 100.64/10 ! tailscale0 DROP"   iptables -w -C ufw-before-input -s 100.64.0.0/10 ! -i tailscale0 -j DROP
 
 listen="$(ss -ltnH 'sport = :22' | awk '{print $4}' | sort -u | tr '\n' ' ')"
 if [[ "$listen" == "$MGMT_IP:22 " ]]; then ok C15-sshd-listen "sshd chỉ nghe $MGMT_IP:22"; else bad C15-sshd-listen "sshd nghe: $listen"; fi
