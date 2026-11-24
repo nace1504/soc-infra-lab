@@ -7,3 +7,4 @@ scripts/wazuh01/** text eol=lf
 evidence/**/*.txt text eol=lf
 evidence/**/*.log text eol=lf
 evidence/**/*.conf text eol=lf
+scripts/web01/** text eol=lf

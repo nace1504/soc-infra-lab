@@ -7,6 +7,7 @@ cửa sổ provisioning và cập nhật bảng này (constitution: không dùng
 |---|---|---|---|---|---|---|
 | VMware Workstation Pro | host | 17.6.4 build-24832109 | — | — | T001 | `evidence/SPIKE-SP3/20261124-0412/vmware-version.txt` |
 | Ubuntu Server | `wazuh01` | 22.04 LTS (jammy), kernel 5.15.0-119-generic | ISO | — | T003 | `evidence/ISO/20261124-0440/sha256.txt`, `evidence/T005/20261124-1008/machines-wazuh01.png` |
+| Ubuntu Server | `web01` | 22.04.5 LTS, kernel 5.15.0-119-generic; snap nền có sẵn: core20 20240416, lxd 5.0.3-80aeff7, snapd 2.63 (không chọn thêm) | ISO `ubuntu-22.04.5-live-server-amd64.iso` (cài offline) | — (chưa apt update — không có mạng lúc cài) | T023 | `evidence/T023/20261124-1727/console-facts.png`, `docs/snapshots/web01.md` |
 | OPNsense | `fw01` | **26.7** (amd64), base **FreeBSD 15.1-RELEASE-p1** | ISO `OPNsense-26.7-dvd-amd64.iso` (SHA-256 `evidence/ISO/20261124-0440/sha256.txt`) | chưa cập nhật (không có đường ra Internet; cập nhật = gói tải trên host, T011/SP6) | T022 | `evidence/T022/20261124-1650/shell-checks.png` (`uname -r` = `15.1-RELEASE-p1`), `assign-interfaces.png` (`OPNsense 26.7 (amd64)`) |
 | Tailscale | `wazuh01` | **1.104.7** (long `1.104.7-tfb3b9b296-g0651cc45e`, go1.27.4) | apt `https://pkgs.tailscale.com/stable/ubuntu jammy/main` | `apt-mark hold tailscale` | T005 | `evidence/T005/20261124-1008/t005-verify.txt` |
 

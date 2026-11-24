@@ -31,3 +31,20 @@ cách làm, cách kiểm.
   `grep rtc.diffFromUTC <vm>.vmx` = `"0"`.
 - **Hệ quả phụ**: file tạo khi đồng hồ còn lệch có mtime ở tương lai cho tới khi giờ thật vượt qua; vô hại,
   nhưng nên áp sửa **trước khi cài OS** để tránh hẳn.
+
+## 2. web01 (T023, 2026-11-24) — ghi chú khi dựng
+
+| Mục | Giá trị / ghi chú |
+|---|---|
+| Hostname / user | `web01` / `nguyen` (đăng nhập SSH chỉ bằng khoá `soc-lab_ed25519`; mật khẩu user chỉ trong trình quản lý mật khẩu) |
+| NIC | `ens32` = ethernet0 VMnet3 (MAC `00:50:56:0a:03:03`) `10.10.20.10/24`, gw `10.10.20.254`; `ens33` = ethernet1 NAT (MAC `00:50:56:0a:03:08`), `startConnected=FALSE` |
+| Fingerprint host key ed25519 | `SHA256:b4lg41PvQT8/SKQWm3jsYtKCU0nY3LQu3u05E8nDCTM` (lấy từ máy; ký tự sau `KCU` là số **0**) |
+| Kernel / OS | 5.15.0-119-generic / Ubuntu 22.04.5 LTS |
+| Snap | `core20`, `lxd`, `snapd` có sẵn trong bản cài mặc định (không chọn thêm ở "Featured Server Snaps"); gỡ hay giữ quyết định ở task hardening web01 |
+| Bộ cài báo `apt update` / mirror lỗi | **Bình thường**: cài offline, VM không có Internet (NIC NAT ngắt) — gói cập nhật làm trong cửa sổ provisioning |
+| Ổ đĩa | LVM, `ubuntu-lv` 18.2 GB (đã chỉnh Max; mặc định bộ cài chỉ ~10 GB) |
+| SSH mật khẩu | **tắt** bằng `/etc/ssh/sshd_config.d/10-soc-nopass.conf` (đứng trước `50-cloud-init.conf` do bộ cài tạo — với sshd, giá trị đầu tiên thắng) — `scripts/web01/t023-finish.sh` |
+| `ens33` admin-down | bộ cài chọn *Disabled* → link không UP → không đọc được `carrier` (`Invalid argument`) → lab-netcheck FAIL `nat-state-readable`. Sửa: `/etc/netplan/60-soc-web01-nat.yaml` bật link **không địa chỉ, không DHCP** (giống wazuh01). Áp dụng cho kali01: NIC NAT phải UP-không-địa-chỉ |
+| Đường SSH từ host | route host `10.10.20.0/24 via 10.10.40.254` (admin, `-p`) + luật mặc định "LAN → any" của fw01 (T028 sẽ thay bằng luật cụ thể cho `10.10.40.1 → 10.10.20.10:22`) |
+| Đồng hồ | `rtc.diffFromUTC=0` trước khi cài; lệch so với host +0.58…+0.71 s (sai số ≤ RTT/2 ≈ 0.27 s); NTP chưa đồng bộ (chặn — chrony tới fw01 ở T037) |
+| CD/DVD | `sata0:1.startConnected = FALSE`; đã `vmrun disconnectNamedDevice sata0:1` lúc chạy (`sr0` báo 2097151 sector = giá trị giữ chỗ khi không có đĩa) |
