@@ -1,0 +1,8 @@
+﻿
+Name                Status
+----                ------
+VMnetDHCP          Running
+VMware NAT Service Running
+
+
+

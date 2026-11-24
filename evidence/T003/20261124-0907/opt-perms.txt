@@ -1,0 +1,18 @@
+$ stat /opt /opt/soc-lab /opt/soc-lab/.env.wazuh01 /etc/sudoers.d/soc-lab
+drwxr-xr-x root:root /opt
+drwxr-xr-x root:root /opt/soc-lab
+-rw------- root:root /opt/soc-lab/.env.wazuh01
+-r--r----- root:root /etc/sudoers.d/soc-lab
+
+$ find /opt/soc-lab \( -perm -g+w -o -perm -o+w -o ! -user root -o ! -group root \) -print
+(hết danh sách)
+
+$ find /opt/soc-lab -type f
+-rw------- root:root /opt/soc-lab/.env.wazuh01
+-rw-r--r-- root:root /opt/soc-lab/configs/wazuh01-os/sudoers.d/soc-lab.tmpl
+-rw-r--r-- root:root /opt/soc-lab/configs/wazuh01-os/netplan/50-lab.yaml.tmpl
+-rwxr-xr-x root:root /opt/soc-lab/scripts/wazuh01/bootstrap-opt.sh
+-rwxr-xr-x root:root /opt/soc-lab/scripts/wazuh01/render-netplan.sh
+
+$ sudo -n -l (NOPASSWD)
+    (root) NOPASSWD: /opt/soc-lab/tests/wazuh01/egress-check.sh, /opt/soc-lab/scripts/wazuh01/render-netplan.sh --check, /opt/soc-lab/scripts/wazuh01/render-netplan.sh --apply

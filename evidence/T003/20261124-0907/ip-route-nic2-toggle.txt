@@ -1,0 +1,120 @@
+### 0. sau netplan apply, NIC2 ngắt — host 2026-11-24T09:07:27Z
+$ vmrun readVariable runtimeConfig ethernet1.startConnected → FALSE
+$ ip -br link
+lo               UNKNOWN        XX:XX:XX:XX:XX:XX <LOOPBACK,UP,LOWER_UP> 
+ens32            UP             XX:XX:XX:XX:XX:XX <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens33            DOWN           XX:XX:XX:XX:XX:XX <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+$ ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+ens32            UP             10.10.40.10/24 
+ens33            DOWN           
+$ ip route
+10.10.10.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.20.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.30.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.40.0/24 dev ens32 proto kernel scope link src 10.10.40.10 
+$ ip route | grep -c ^default → 0
+$ networkctl status ens33 (DHCP lines)
+                         State: no-carrier (configuring)
+                  Online state: unknown
+                    HW Address: XX:XX:XX:XX:XX:XX (VMware, Inc.)
+  IPv6 Address Generation Mode: none
+
+$ vmrun connectNamedDevice ethernet1
+### 1. NIC2 kết nối — host 2026-11-24T09:07:36Z
+$ vmrun readVariable runtimeConfig ethernet1.startConnected → FALSE
+$ ip -br link
+lo               UNKNOWN        XX:XX:XX:XX:XX:XX <LOOPBACK,UP,LOWER_UP> 
+ens32            UP             XX:XX:XX:XX:XX:XX <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens33            UP             XX:XX:XX:XX:XX:XX <BROADCAST,MULTICAST,UP,LOWER_UP> 
+$ ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+ens32            UP             10.10.40.10/24 
+ens33            UP             192.168.111.10/24 
+$ ip route
+default via 192.168.111.2 dev ens33 proto static 
+10.10.10.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.20.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.30.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.40.0/24 dev ens32 proto kernel scope link src 10.10.40.10 
+192.168.111.0/24 dev ens33 proto kernel scope link src 192.168.111.10 
+$ ip route | grep -c ^default → 1
+$ networkctl status ens33 (DHCP lines)
+                         State: routable (configured)
+                  Online state: unknown
+                    HW Address: XX:XX:XX:XX:XX:XX (VMware, Inc.)
+  IPv6 Address Generation Mode: none
+                       Address: 192.168.111.10
+
+$ vmrun disconnectNamedDevice ethernet1
+### 2. NIC2 ngắt — host 2026-11-24T09:07:45Z
+$ vmrun readVariable runtimeConfig ethernet1.startConnected → FALSE
+$ ip -br link
+lo               UNKNOWN        XX:XX:XX:XX:XX:XX <LOOPBACK,UP,LOWER_UP> 
+ens32            UP             XX:XX:XX:XX:XX:XX <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens33            DOWN           XX:XX:XX:XX:XX:XX <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+$ ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+ens32            UP             10.10.40.10/24 
+ens33            DOWN           
+$ ip route
+10.10.10.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.20.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.30.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.40.0/24 dev ens32 proto kernel scope link src 10.10.40.10 
+$ ip route | grep -c ^default → 0
+$ networkctl status ens33 (DHCP lines)
+                         State: no-carrier (configured)
+                  Online state: unknown
+                    HW Address: XX:XX:XX:XX:XX:XX (VMware, Inc.)
+  IPv6 Address Generation Mode: none
+
+$ vmrun connectNamedDevice ethernet1
+### 3. NIC2 kết nối lại — host 2026-11-24T09:07:54Z
+$ vmrun readVariable runtimeConfig ethernet1.startConnected → FALSE
+$ ip -br link
+lo               UNKNOWN        XX:XX:XX:XX:XX:XX <LOOPBACK,UP,LOWER_UP> 
+ens32            UP             XX:XX:XX:XX:XX:XX <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens33            UP             XX:XX:XX:XX:XX:XX <BROADCAST,MULTICAST,UP,LOWER_UP> 
+$ ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+ens32            UP             10.10.40.10/24 
+ens33            UP             192.168.111.10/24 
+$ ip route
+default via 192.168.111.2 dev ens33 proto static 
+10.10.10.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.20.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.30.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.40.0/24 dev ens32 proto kernel scope link src 10.10.40.10 
+192.168.111.0/24 dev ens33 proto kernel scope link src 192.168.111.10 
+$ ip route | grep -c ^default → 1
+$ networkctl status ens33 (DHCP lines)
+                         State: routable (configured)
+                  Online state: unknown
+                    HW Address: XX:XX:XX:XX:XX:XX (VMware, Inc.)
+  IPv6 Address Generation Mode: none
+                       Address: 192.168.111.10
+
+$ vmrun disconnectNamedDevice ethernet1 (trạng thái cuối: ngắt)
+### 4. trạng thái cuối — host 2026-11-24T09:08:00Z
+$ vmrun readVariable runtimeConfig ethernet1.startConnected → FALSE
+$ ip -br link
+lo               UNKNOWN        XX:XX:XX:XX:XX:XX <LOOPBACK,UP,LOWER_UP> 
+ens32            UP             XX:XX:XX:XX:XX:XX <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens33            DOWN           XX:XX:XX:XX:XX:XX <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+$ ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+ens32            UP             10.10.40.10/24 
+ens33            DOWN           
+$ ip route
+10.10.10.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.20.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.30.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.40.0/24 dev ens32 proto kernel scope link src 10.10.40.10 
+$ ip route | grep -c ^default → 0
+$ networkctl status ens33 (DHCP lines)
+                         State: no-carrier (configured)
+                  Online state: unknown
+                    HW Address: XX:XX:XX:XX:XX:XX (VMware, Inc.)
+  IPv6 Address Generation Mode: none
+

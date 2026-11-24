@@ -1,0 +1,40 @@
+# /etc/netplan/50-lab.yaml — SINH TỪ configs/wazuh01-os/netplan/50-lab.yaml.tmpl
+# bằng scripts/wazuh01/render-netplan.sh. KHÔNG sửa tay trên VM (constitution II).
+#
+# Định tuyến (research R-14, T003):
+#   - NIC1 (${WAZUH_MGMT_IFACE}, VMnet5, SOC): KHÔNG default route; chỉ route tới 3 vùng lab qua fw01.
+#   - NIC2 (${WAZUH_NAT_IFACE}, VMnet8, NAT): IP tĩnh ngoài dải DHCP, default route DUY NHẤT.
+#     Khi NIC2 bị ngắt (vmrun disconnectNamedDevice) phải không còn default route — kiểm bằng `ip route`.
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    ${WAZUH_MGMT_IFACE}:
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      link-local: []
+      addresses:
+        - 10.10.40.10/24
+      routes:
+        - to: 10.10.10.0/24
+          via: 10.10.40.254
+        - to: 10.10.20.0/24
+          via: 10.10.40.254
+        - to: 10.10.30.0/24
+          via: 10.10.40.254
+      nameservers:
+        addresses:
+          - 10.10.40.254
+    ${WAZUH_NAT_IFACE}:
+      # optional: khởi động không chờ NIC này (nó bị ngắt trong cửa sổ provisioning của VM khác)
+      optional: true
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      link-local: []
+      addresses:
+        - ${WAZUH_NAT_IP}/${NAT_VMNET_PREFIX}
+      routes:
+        - to: default
+          via: ${NAT_VMNET_GW}

@@ -1,0 +1,15 @@
+### VM 2026-11-24T16:08:23Z (đồng hồ VM chưa đồng bộ)
+$ sudo -n render-netplan.sh --check
+CHECK PASS: /etc/netplan/50-lab.yaml khớp template + env
+exit=0
+
+$ ls -la /etc/netplan
+total 12
+drwxr-xr-x  2 root root 4096 Nov 24 16:07 .
+drwxr-xr-x 96 root root 4096 Nov 24 15:52 ..
+-rw-------  1 root root 1297 Nov 24 16:07 50-lab.yaml
+
+$ cat /etc/cloud/cloud.cfg.d/99-soc-lab-disable-network-config.cfg
+# soc-lab (render-netplan.sh): mạng do /etc/netplan/50-lab.yaml quản lý
+network: {config: disabled}
+

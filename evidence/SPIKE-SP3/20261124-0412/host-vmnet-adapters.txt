@@ -1,0 +1,8 @@
+﻿
+InterfaceAlias                IPAddress     PrefixLength
+--------------                ---------     ------------
+VMware Network Adapter VMnet8 192.168.111.1           24
+VMware Network Adapter VMnet1 192.168.75.1            24
+
+
+

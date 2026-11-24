@@ -1,0 +1,42 @@
+$ cat /run/systemd/network/10-netplan-ens33.network
+(file .network chỉ root đọc được; Network File ở dưới cho thấy ens33 dùng file do netplan sinh)
+
+$ networkctl status ens33
+● 3: ens33                      
+                     Link File: /usr/lib/systemd/network/99-default.link
+                  Network File: /run/systemd/network/10-netplan-ens33.network
+                          Type: ether
+                         State: no-carrier (configured)
+                  Online state: unknown
+             Alternative Names: enp2s1
+                          Path: pci-0000:02:01.0
+                        Driver: e1000
+                        Vendor: Intel Corporation
+                         Model: 82545EM Gigabit Ethernet Controller (Copper) (PRO/1000 MT Single Port Adapter)
+                    HW Address: XX:XX:XX:XX:XX:XX (VMware, Inc.)
+                           MTU: 1500 (min: 46, max: 16110)
+                         QDisc: fq_codel
+  IPv6 Address Generation Mode: none
+          Queue Length (Tx/Rx): 1/1
+              Auto negotiation: yes
+                         Speed: n/a
+                          Port: tp
+             Activation Policy: up
+           Required For Online: no
+
+Nov 24 16:07:02 wazuh01 systemd-networkd[849]: ens33: Re-configuring with /run/systemd/network/10-netplan-ens33.network
+Nov 24 16:07:02 wazuh01 systemd-networkd[849]: ens33: Link UP
+Nov 24 16:07:02 wazuh01 systemd-networkd[849]: ens33: Re-configuring with /run/systemd/network/10-netplan-ens33.network
+Nov 24 16:07:28 wazuh01 systemd-networkd[849]: ens33: Gained carrier
+Nov 24 16:07:38 wazuh01 systemd-networkd[849]: ens33: Lost carrier
+Nov 24 16:07:46 wazuh01 systemd-networkd[849]: ens33: Gained carrier
+Nov 24 16:07:56 wazuh01 systemd-networkd[849]: ens33: Lost carrier
+
+$ pgrep -a dhclient; pgrep -a dhcpcd
+(không có dhclient)
+(không có dhcpcd)
+
+$ journalctl -u systemd-networkd -b | grep -ci dhcp
+1
+(dòng duy nhất: "ens32: DHCPv6 lease lost" lúc 16:07:02 giờ VM = thời điểm netplan apply gỡ cấu hình
+ 50-cloud-init.yaml cũ; ens33 không có dòng DHCP nào)

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://soc-infra-lab.local/contracts/alert.schema.json",
+  "title": "SOC lab alert (Wazuh alert, contract v0.3.0)",
+  "description": "Định dạng alert chung cho pull (Indexer _source) và push (webhook body). Đây là alert Wazuh nguyên văn; schema chỉ cam kết các trường liệt kê, các trường khác có thể xuất hiện thêm.",
+  "type": "object",
+  "required": ["timestamp", "id", "rule", "agent", "manager"],
+  "properties": {
+    "timestamp": { "type": "string", "description": "Thời điểm alert, ISO 8601 có offset, UTC", "examples": ["2026-12-04T08:00:00.123+0000"] },
+    "id": { "type": "string", "description": "ID alert duy nhất; dùng để khử trùng lặp" },
+    "rule": {
+      "type": "object",
+      "required": ["id", "level", "description", "groups"],
+      "properties": {
+        "id": { "type": "string", "description": "Rule ID; tuỳ chỉnh của lab nằm trong 100100–100499 (data-model §6)" },
+        "level": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "description": { "type": "string" },
+        "groups": { "type": "array", "items": { "type": "string" } },
+        "firedtimes": { "type": "integer" },
+        "mitre": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "array", "items": { "type": "string" } },
+            "tactic": { "type": "array", "items": { "type": "string" } },
+            "technique": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "description": "\"000\" = chính manager (nguồn syslog firewall, log nội bộ wazuh01: api.log, audit Indexer, tailscaled, ufw, FIM)" },
+        "name": { "type": "string", "enum": ["wazuh01", "web01", "dc01"] },
+        "ip": { "type": "string" }
+      }
+    },
+    "manager": { "type": "object", "properties": { "name": { "type": "string" } } },
+    "location": { "type": "string", "description": "File log hoặc kênh nguồn, ví dụ /var/log/nginx/error.log, EventChannel, 10.10.40.254" },
+    "full_log": { "type": "string", "description": "Dòng log gốc (không có với alert eventchannel của Windows)" },
+    "data": {
+      "type": "object",
+      "description": "Trường đã decode; tuỳ nguồn",
+      "properties": {
+        "srcip": { "type": "string" },
+        "dstip": { "type": "string" },
+        "srcport": { "type": "string" },
+        "dstport": { "type": "string" },
+        "protocol": { "type": "string" },
+        "action": { "type": "string" },
+        "url": { "type": "string" },
+        "modsec": {
+          "type": "object",
+          "properties": {
+            "rule_id": { "type": "string" },
+            "action": { "type": "string", "enum": ["denied", "warning"] },
+            "status": { "type": "string" },
+            "msg": { "type": "string" }
+          }
+        },
+        "win": {
+          "type": "object",
+          "description": "Có với alert từ dc01",
+          "properties": {
+            "system": { "type": "object", "properties": { "eventID": { "type": "string" }, "computer": { "type": "string" } } },
+            "eventdata": {
+              "type": "object",
+              "properties": {
+                "targetUserName": { "type": "string" },
+                "subjectUserName": { "type": "string" },
+                "ipAddress": { "type": "string" },
+                "targetSid": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

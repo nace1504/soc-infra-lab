@@ -1,0 +1,4 @@
+configs/vmware/*.reg binary
+*.sh text eol=lf
+*.tmpl text eol=lf
+configs/wazuh01-os/sudoers.d/* text eol=lf

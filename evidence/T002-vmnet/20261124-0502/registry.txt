@@ -1,0 +1,7 @@
+﻿vmnet1: IPSubnetAddress=192.168.75.0; JumboPacket=1514 Adapter{UseAdapter=1} DHCP{UseDHCP=1}
+vmnet2: IPSubnetAddress=10.10.10.0; IPSubnetMask=255.255.255.0 
+vmnet3: IPSubnetAddress=10.10.20.0; IPSubnetMask=255.255.255.0 
+vmnet4: IPSubnetAddress=10.10.30.0; IPSubnetMask=255.255.255.0 
+vmnet5: IPSubnetAddress=10.10.40.0; IPSubnetMask=255.255.255.0; JumboPacket=1514 Adapter{UseAdapter=1}
+vmnet6:  
+vmnet8: IPSubnetAddress=192.168.111.0; JumboPacket=1514 Adapter{UseAdapter=1} DHCP{UseDHCP=1} NAT{UseNAT=1}

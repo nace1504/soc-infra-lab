@@ -1,0 +1,78 @@
+### Sửa RTC (scripts/host/vmx-set-rtc-utc.ps1 -Vm wazuh01 -Start)
+(console output của script, chép lại từ phiên chạy lúc host 2026-11-24T09:11Z)
+stop wazuh01 (soft)
+wazuh01 đã tắt
+rtc.diffFromUTC: '' → '0' (backup: D:\VMs\soc-lab\wazuh01\wazuh01.vmx.bak-20261124-091100)
+start wazuh01 nogui
+
+$ grep rtc|ethernet1.startConnected wazuh01.vmx
+ethernet1.startConnected = "FALSE"
+rtc.diffFromUTC = "0"
+
+### So giờ host ↔ VM (UTC, epoch)
+host_before=1795511567 vm=1795511567 host_after=1795511567 → lệch ≈ 0 s (2026-11-24T09:12:47Z)
+host_before=1795511567 vm=1795511567 host_after=1795511567 → lệch ≈ 0 s (2026-11-24T09:12:47Z)
+host_before=1795511568 vm=1795511568 host_after=1795511568 → lệch ≈ 0 s (2026-11-24T09:12:48Z)
+
+$ timedatectl
+               Local time: Tue 2026-11-24 09:12:48 UTC
+           Universal time: Tue 2026-11-24 09:12:48 UTC
+                 RTC time: Tue 2026-11-24 09:12:48
+                Time zone: Etc/UTC (UTC, +0000)
+System clock synchronized: no
+              NTP service: active
+          RTC in local TZ: no
+
+$ uptime -s; who -b
+2026-11-24 09:11:12
+         system boot  2026-11-24 09:11
+
+### Mạng sau reboot
+$ vmrun list
+Total running VMs: 1
+D:\VMs\soc-lab\wazuh01\wazuh01.vmx
+$ vmrun readVariable runtimeConfig ethernet1.startConnected → FALSE
+$ ip -br link
+lo               UNKNOWN        XX:XX:XX:XX:XX:XX <LOOPBACK,UP,LOWER_UP> 
+ens32            UP             XX:XX:XX:XX:XX:XX <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens33            DOWN           XX:XX:XX:XX:XX:XX <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+$ ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+ens32            UP             10.10.40.10/24 
+ens33            DOWN           
+$ ip route
+10.10.10.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.20.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.30.0/24 via 10.10.40.254 dev ens32 proto static 
+10.10.40.0/24 dev ens32 proto kernel scope link src 10.10.40.10 
+$ ip route | grep -c ^default → 0
+$ networkctl list
+IDX LINK  TYPE     OPERATIONAL SETUP
+  1 lo    loopback carrier     unmanaged
+  2 ens32 ether    routable    configured
+  3 ens33 ether    no-carrier  configuring
+
+3 links listed.
+$ ls /etc/netplan
+total 12
+drwxr-xr-x  2 root root 4096 Nov 24  2026 .
+drwxr-xr-x 96 root root 4096 Nov 24  2026 ..
+-rw-------  1 root root 1297 Nov 24  2026 50-lab.yaml
+$ sudo -n render-netplan.sh --check
+CHECK PASS: /etc/netplan/50-lab.yaml khớp template + env
+exit=0
+$ pgrep -a dhclient
+(không có)
+$ journalctl -u systemd-networkd -b | grep -i dhcp
+(không có dòng DHCP)
+$ cloud-init status
+2026-11-24 09:12:49,729 - util.py[WARNING]: REDACTED config part /etc/cloud/cloud.cfg.d/99-installer.cfg, insufficient permissions
+2026-11-24 09:12:49,730 - util.py[WARNING]: REDACTED config part /etc/cloud/cloud.cfg.d/90-installer-network.cfg, insufficient permissions
+status: done
+
+### Ghi chú
+- Trước khi sửa (netplan-check.txt cùng thư mục): VM báo 16:08Z khi host 09:08Z → lệch +7 h = múi giờ host.
+- Sau khi sửa: lệch 0 s. "System clock synchronized: no" vì chưa có NTP nội bộ (fw01, T022) — NTP cấu hình sau.
+- File tạo lúc đồng hồ còn +7 h (cài OS, /opt/soc-lab, /etc/netplan/50-lab.yaml) có mtime ở tương lai → `ls`
+  hiện năm thay vì giờ; tự hết sau ~7 h, không ảnh hưởng --check.
+- cloud-init WARNING "insufficient permissions" do `cloud-init status` chạy không root; status: done.
