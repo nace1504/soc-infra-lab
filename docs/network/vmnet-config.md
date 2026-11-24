@@ -66,10 +66,10 @@ Byte `<VM>`: fw01=`01`, wazuh01=`02`, web01=`03`, dc01=`04`, kali01=`05`; byte c
 
 | VM | .vmx | VMnet | MAC | NIC guest | Vai trò | IP | Xác minh |
 |---|---|---|---|---|---|---|---|
-| fw01 | ethernet0 | VMnet2 | `00:50:56:0A:01:02` | `em0` | WAN | `10.10.10.254/24` | GUI Interfaces Overview (T022) |
-| fw01 | ethernet1 | VMnet3 | `00:50:56:0A:01:03` | `em1` | OPT1 = DMZ | `10.10.20.254/24` | GUI Interfaces Overview (T022) |
-| fw01 | ethernet2 | VMnet4 | `00:50:56:0A:01:04` | `em2` | OPT2 = INT | `10.10.30.254/24` | GUI Interfaces Overview (T022) |
-| fw01 | ethernet3 | VMnet5 | `00:50:56:0A:01:05` | `em3` | LAN (SOC) | `10.10.40.254/24` | **ARP từ host**: `10.10.40.254 → 00-50-56-0a-01-05` |
+| fw01 | ethernet0 | VMnet2 | `00:50:56:0A:01:02` | `em0` | WAN | `10.10.10.254/24` | console `ifconfig` (`ifconfig-em-mac.png`) + GUI Overview |
+| fw01 | ethernet1 | VMnet3 | `00:50:56:0A:01:03` | `em1` | OPT1 = DMZ | `10.10.20.254/24` | console `ifconfig` (`ifconfig-em-mac.png`) + GUI Overview |
+| fw01 | ethernet2 | VMnet4 | `00:50:56:0A:01:04` | `em2` | OPT2 = INT | `10.10.30.254/24` | console `ifconfig` (`ifconfig-em-mac.png`) + GUI Overview |
+| fw01 | ethernet3 | VMnet5 | `00:50:56:0A:01:05` | `em3` | LAN (SOC) | `10.10.40.254/24` | console `ifconfig` + **ARP từ host** `10.10.40.254 → 00-50-56-0a-01-05` |
 
 wazuh01 vẫn dùng MAC tự sinh (T003, chưa đổi — đổi sẽ đổi tên/khớp netplan; không cần).
 Bằng chứng: `evidence/T022/20261124-1249/vmx-nic-map.txt`, `evidence/T022/20261124-1650/host-checks.txt`.
