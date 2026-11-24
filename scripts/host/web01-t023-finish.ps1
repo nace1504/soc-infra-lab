@@ -44,8 +44,17 @@ W "phiên mới (job): $jr"
 W "t023-finish exit=$code"
 
 # Kiểm từ host: mật khẩu bị từ chối (chỉ còn publickey), khoá vẫn vào được, carrier ens33
-$pw = & ssh -o BatchMode=yes -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive -o StrictHostKeyChecking=yes -o ConnectTimeout=10 $ssh.Target 'true' 2>&1
-W "thử đăng nhập KHÔNG khoá (BatchMode, không gõ mật khẩu): $((($pw | Out-String).Trim()) -replace '\s+', ' ')"
+# Lần thử này CỐ Ý thất bại: ssh in "Permission denied (publickey)" ra stderr. PS 5.1 bọc stderr của exe khi 2>&1
+# thành NativeCommandError (dòng đỏ) — tạm Continue + đổi ErrorRecord thành chuỗi; chấm điểm theo EXIT CODE.
+$eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+$pw = & ssh -o BatchMode=yes -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive -o StrictHostKeyChecking=yes -o ConnectTimeout=10 $ssh.Target 'true' 2>&1 | ForEach-Object { "$_" }
+$pwCode = $LASTEXITCODE
+$ErrorActionPreference = $eap
+$pwText = (($pw | Out-String).Trim()) -replace '\s+', ' '
+# 255 = ssh không xác thực được; "(publickey)" = server chỉ còn mời phương thức khoá (mật khẩu đã tắt)
+$pwPass = ($pwCode -eq 255) -and ($pwText -match 'Permission denied \(publickey\)')
+W ("{0} từ chối đăng nhập không khoá: exit={1} (kỳ vọng 255), server chỉ mời publickey={2} — '{3}'" -f $(if ($pwPass) { 'PASS' } else { 'FAIL' }), $pwCode, ($pwText -match '\(publickey\)'), $pwText)
+if (-not $pwPass) { $code = 1 }
 W "SSH bằng khoá: $(Invoke-LabSsh -Ssh $ssh -Command 'echo KEY_OK $(hostname)')"
 W "carrier: $((Get-LabNicCarrier -LabEnv $labEnv -Vm 'web01').Detail)"
 Write-Host "`nXong. Bằng chứng: $log" -ForegroundColor Green

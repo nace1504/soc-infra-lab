@@ -1,0 +1,44 @@
+2026-11-24T18:28:22Z đã chép t023-finish.sh lên nguyen@10.10.20.10
+=== 0. Hiện trạng (không bí mật)
+  KbdInteractiveAuthentication no
+  PasswordAuthentication yes
+  sshd -T: passwordauthentication yes
+  netplan hiện có:
+    total 4
+    -rw------- 1 root root 610 Nov 24 18:17 50-cloud-init.yaml
+    # This file is generated from information provided by the datasource.  Changes
+    # to it will not persist across an instance reboot.  To disable cloud-init's
+    # network configuration capabilities, write a file
+    # /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg with the following:
+    # network: {config: disabled}
+    network:
+        ethernets:
+            ens32:
+                addresses:
+                - 10.10.20.10/24
+                nameservers:
+                    addresses:
+                    - 10.10.20.254
+                    search: []
+                routes:
+                -   to: default
+                    via: 10.10.20.254
+        version: 2
+=== 1. Tắt PasswordAuthentication
+  sshd -T sau reload: pubkeyauthentication yes passwordauthentication no kbdinteractiveauthentication no 
+  chờ host mở phiên MỚI bằng khoá (tạo /tmp/soc-t023-ok), tối đa 120 s — phiên này vẫn mở…
+  XÁC NHẬN: phiên mới bằng khoá vào được → giữ cấu hình
+=== 2. Bật link ens33 (không địa chỉ, không DHCP) để đọc carrier
+WARNING:root:Cannot call Open vSwitch: ovsdb-server.service is not running.
+  ens33            DOWN           <mac> <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+  carrier ens33 = 0 (kỳ vọng 0: ethernet1 ngắt)
+  ip -br addr:
+    lo               UNKNOWN        127.0.0.1/8 ::1/128 
+    ens32            UP             10.10.20.10/24 fe80::250:56ff:fe0a:303/64 
+    ens33            DOWN           
+  ip route:
+    default via 10.10.20.254 dev ens32 proto static 
+    10.10.20.0/24 dev ens32 proto kernel scope link src 10.10.20.10 
+=== XONG (backup: /var/backups/soc-lab/t023-20261124-182827)
+2026-11-24T18:28:33Z phiên mới (job): NEW_SESSION_KEY_OK
+2026-11-24T18:28:33Z t023-finish exit=0

@@ -1,0 +1,19 @@
+### lab-netcheck -Mode Run -Vms wazuh01,web01 — 20261124-1829 UTC (lab chưa bật: kênh wazuh01 ngắt là đúng)
+
+Check                                      Result Detail                                  
+-----                                      ------ ------                                  
+no-bridged:wazuh01                         PASS   bridged:                                
+vmx-startConnected-false:wazuh01/ethernet1 PASS                                           
+nat-state-readable:wazuh01/ethernet1       PASS   carrier ens33=0 (SSH nguyen@10.10.40.10)
+no-bridged:web01                           PASS   bridged:                                
+vmx-startConnected-false:web01/ethernet1   PASS                                           
+nat-state-readable:web01/ethernet1         PASS   carrier ens33=0 (SSH nguyen@10.10.20.10)
+no-open-provision-window                   PASS                                           
+wazuh01-running                            PASS                                           
+wazuh01/ethernet1-connected                FAIL   kênh Tailscale phải kết nối khi lab chạy
+only-wazuh01-on-nat:web01                  PASS   NIC NAT kết nối:                        
+
+
+
+lab-netcheck (Run): FAIL (1 mục)
+exit=1
