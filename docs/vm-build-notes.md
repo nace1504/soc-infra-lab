@@ -24,7 +24,7 @@ cách làm, cách kiểm.
   | `wazuh01` | ✅ đã áp (T003) | lệch sau khi sửa: 0 s |
   | `web01` (Ubuntu) | ✅ ngay sau khi tạo VM, **trước** khi cài OS | |
   | `kali01` (Kali) | ✅ ngay sau khi tạo VM | Linux coi RTC là UTC |
-  | `fw01` (OPNsense/FreeBSD) | ✅ nếu kiểm thấy lệch | FreeBSD mặc định coi RTC là UTC (không có `/etc/wall_cmos_clock`) → nhiều khả năng cần; kiểm `date -u` sau khi cài rồi quyết định |
+  | `fw01` (OPNsense 26.7 = FreeBSD 15.1) | ✅ **áp trước khi cài** (chốt 2026-11-24) | FreeBSD coi RTC là UTC (không có `/etc/wall_cmos_clock`); kiểm `date -u` sau khi cài (runbook T022) |
   | `dc01` (Windows) | ❌ không áp | Windows mặc định coi RTC là giờ địa phương → giữ mặc định của VMware; kiểm `w32tm /stripchart` / giờ UTC sau khi cài |
 
 - **Kiểm** (ghi vào evidence của task tạo VM): so epoch `date -u +%s` trong guest với host, lệch ≤ 2 s;
