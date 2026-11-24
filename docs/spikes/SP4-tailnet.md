@@ -97,6 +97,8 @@ kết nối mới (carrier 0 suốt từ 10:09:42Z).
 | B7 | Giới hạn gói từ **trang giá công khai** (node sharing, tagged device có tính seat không) | chủ dự án | không | T006 yêu cầu; hiện chỉ có trang Billing |
 | B8 | R-T004-1 xoay vòng API token | chủ dự án | không | trước khi chia sẻ repo/nộp báo cáo |
 
+| B9 | Đo độ trễ + đường đi `tag:soar` ↔ `wazuh01`: `tailscale ping <peer>` (≥ 10 lần, ghi "via DERP(...)" hay "via <ip:port>" trực tiếp), `tailscale status` cột relay/direct, thời gian phản hồi API 55000 qua tailnet | Claude (script) + nhóm SOAR | không | T010 (SP1 §8.6): STUN **hoạt động** (`udp=true`, endpoint STUN tìm được, R1 cho qua 80 gói) → kỳ vọng có đường trực tiếp; DERP (TCP 443) là dự phòng. Con số "25 lần UDP is blocked" từng ghi là logtail phát lại của tiến trình trước (lúc NIC NAT ngắt), không phải trạng thái thật |
+
 **T006 đang chặn ở B1 + B2** (cần thiết bị/khoá `tag:soar` — phụ thuộc bên ngoài), sau đó là quyết định B3.
 
 ## Kết quả T006

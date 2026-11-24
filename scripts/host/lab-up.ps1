@@ -112,6 +112,11 @@ function Disconnect-Channel {
     param([string]$Reason)
     Write-Host "NGẮT $channelVm/${channelNic}: $Reason" -ForegroundColor Red
     Invoke-Vmrun -Vmrun $vmrun -Arguments @('disconnectNamedDevice', $wVmx, $channelNic) -AllowFail | Out-Null
+    # Xác nhận bằng carrier trong guest (SP5: vmrun readVariable không phản ánh trạng thái kết nối)
+    Start-Sleep -Seconds 3
+    $c = Get-LabNicCarrier -LabEnv $labEnv -Vm $channelVm
+    if ($c.Carrier -eq $false) { Write-Host "xác nhận đã ngắt: $($c.Detail)" }
+    else { Write-Host "CẢNH BÁO: chưa xác nhận được kênh đã ngắt — $($c.Detail). Ngắt tay: vmrun disconnectNamedDevice." -ForegroundColor Red }
 }
 
 # 6. Biện pháp bù trong wazuh01 (cgroup egress, ip_forward=0, prefs Tailscale, ufw khớp repo)

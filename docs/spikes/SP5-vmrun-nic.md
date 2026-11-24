@@ -1,6 +1,8 @@
 # SP5 — `vmrun` đọc trạng thái NIC khi VM đang chạy
 
-**Task**: T010 · **Trạng thái**: ⏳ CHƯA KẾT LUẬN (chưa chạy đủ 3 lần đo theo T010)
+**Task**: T010 · **Trạng thái**: ❌ **KHÔNG ĐẠT** (2026-11-24) → đã áp nhánh dự phòng: carrier qua SSH
+**Bằng chứng**: `evidence/SPIKE-SP5/20261124-1110/` (`nic-state-table.md`, `host-run.txt`, `q-counters-observe.txt`,
+`window-accuracy.txt`), `evidence/T010/20261124-1129/lab-netcheck-selftest.txt`
 
 ## Giả định cần kiểm (research R-20)
 
@@ -57,7 +59,40 @@ tắt nguồn mới ngắt.
 
 Bằng chứng: `evidence/SPIKE-SP5/<ts>/` (`nic-state-table.md`, `q-counters-observe.txt`, `window-accuracy.txt`, `host-run.txt`).
 
-## Còn phải làm (T010)
+## Kết luận (T010, 2026-11-24)
+
+| Câu hỏi | Kết luận | Bằng chứng (`nic-state-table.md`) |
+|---|---|---|
+| `readVariable runtimeConfig ethernet1.startConnected` phản ánh kết nối lúc chạy? | **Không** — trả **giá trị `.vmx` tĩnh** | dòng 1, 3, 5, 7: `connectNamedDevice` → carrier **1** nhưng readVariable **FALSE**; dòng 9–10 (`.vmx` TRUE) → TRUE |
+| Biến khác (`ethernet1.connected`, `ethernet1.present`) | `connected` luôn **rỗng**; `present` luôn TRUE (chỉ nói NIC có trong cấu hình) | cả 11 dòng |
+| Nguồn sự thật | **carrier trong guest** đọc qua SSH trên NIC mgmt (`/sys/class/net/<NAT>/carrier`) | đổi đúng 1/0 theo mọi thao tác |
+| Power cycle (`stop soft` → `start`) | **tuân theo `.vmx` `startConnected`**: FALSE → carrier 0 (kể cả khi NIC đang cắm trước khi tắt), TRUE → carrier 1 | dòng 7→8 (1→0), 9 (1), 11 (0) |
+| `reset soft` / reboot guest | **giữ** trạng thái kết nối đang có (T008) | `evidence/T008/20261124-1042/host-run.txt` |
+| suspend/resume | **chưa thử — không tin cậy**; không dùng suspend trong vận hành lab | — |
+
+Hệ quả (nhánh "Không đạt" của T010, đã làm):
+
+- `LabCommon.psm1`: bỏ `Get-NicRuntimeConnected` (readVariable); thêm `Get-LabNicCarrier` (SSH BatchMode, timeout 10 s),
+  `Get-LabVmSsh` (`WAZUH_SSH_TARGET` cho wazuh01; `SSH_TARGET_<VM>`/`SSH_KEY_<VM>` cho VM khác),
+  `Get-LabVmNatIface` (`WAZUH_NAT_IFACE`; `NAT_IFACE_<VM>`). Không đọc được carrier → `$null` → người gọi coi là **đang
+  kết nối** (an toàn).
+- `tests/host/lab-netcheck.ps1`: VM đang chạy → carrier qua SSH (mục `nat-state-readable:<vm>/<nic>`, FAIL nếu không đọc
+  được); VM tắt → `.vmx`; **mục riêng** `vmx-startConnected-false:<vm>/<nic>` (mọi NIC NAT phải FALSE); `one-nat-nic`;
+  thêm `-Vms` (phạm vi khi lab chưa đủ VM) và `-EnvOverride` (chỉ cho test). readVariable không còn quyết định PASS/FAIL.
+- `lab-up.ps1` (`Disconnect-Channel`) và `lab-provision.ps1 -Close`: sau `disconnectNamedDevice` xác nhận carrier = 0 qua
+  SSH, cảnh báo đỏ nếu không xác nhận được. Không script nào còn dùng readVariable để quyết định.
+- `.env` cần thêm cho VM sau này: `SSH_TARGET_WEB01`, `NAT_IFACE_WEB01`, `SSH_TARGET_KALI01`, `NAT_IFACE_KALI01` (T023,
+  T025) — thiếu thì lab-netcheck FAIL `nat-state-readable` khi VM đó chạy (an toàn, không PASS sai).
+- Self-test `tests/host/lab-netcheck-selftest.ps1` (không cần sudo, phạm vi wazuh01): **6/6 ĐẠT** — A cắm→PASS; B ngắt→FAIL
+  `connected`; C SSH sai→FAIL `nat-state-readable` + coi là kết nối; D `.vmx` TRUE→FAIL `vmx-startConnected-false`;
+  E Provision web01 + kênh cắm→FAIL `disconnected`; F kênh ngắt→PASS.
+
+## Phụ: bộ đếm Q1/Q2 + log chặn khi NIC NAT bật từ boot (T010 bước 3, 330 s)
+
+Xem SP1 §8.6 (Q1 = 13 gói, Q2 = 13 gói — quiet drop đã chứng minh bằng gói thật; 36 dòng `[UFW EGRESS BLOCK]` TCP 443 là gói
+kết thúc kết nối của tailscaled). Cửa sổ egress 1 phút sau `AccuracySec=1s`: **61 s** (`window-accuracy.txt`; trước: 80 s).
+
+## Đã làm (T010) — giữ lại để đối chiếu
 
 - Chạy đủ 3 lần connect/disconnect theo T010, thử thêm biến khác (vd. `readVariable runtimeConfig
   ethernet1.connectionType`, `guestVar`, `vmrun getGuestIPAddress`) trước khi kết luận.

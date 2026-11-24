@@ -163,15 +163,50 @@ function Test-VmRunning {
     return $false
 }
 
-function Get-NicRuntimeConnected {
+# SP5 (T010, 2026-11-24): `vmrun readVariable runtimeConfig <nic>.startConnected` chỉ trả giá trị .vmx TĨNH, không
+# đổi theo connect/disconnectNamedDevice (biến <nic>.connected luôn rỗng) → KHÔNG dùng vmrun để biết NIC có kết nối.
+# Nguồn sự thật cho VM đang chạy = carrier trong guest, đọc qua SSH trên NIC mgmt (docs/spikes/SP5-vmrun-nic.md).
+
+function Get-LabVmSsh {
     <#
-      Trạng thái kết nối lúc chạy của một NIC. connect/disconnectNamedDevice cập nhật biến runtime
-      "<nic>.startConnected" — cần xác minh trên bản VMware đang dùng (research R-20). Trả $null nếu không đọc được.
+      Tham số SSH tới một VM: wazuh01 dùng WAZUH_SSH_TARGET/WAZUH_SSH_KEY; VM khác dùng SSH_TARGET_<VM> và
+      SSH_KEY_<VM> (mặc định WAZUH_SSH_KEY). Trả $null nếu .env chưa khai báo đích SSH cho VM đó.
     #>
-    param([string]$Vmrun, [string]$VmxPath, [string]$Nic)
-    $r = Invoke-Vmrun -Vmrun $Vmrun -Arguments @('readVariable', $VmxPath, 'runtimeConfig', "$Nic.startConnected") -AllowFail
-    if ($r.ExitCode -ne 0 -or $r.Output -eq '') { return $null }
-    return ($r.Output.Trim().ToUpper() -eq 'TRUE')
+    param([hashtable]$LabEnv, [string]$Vm)
+    if ($Vm -eq $script:ChannelVm) { return (Get-LabSshArgs -LabEnv $LabEnv) }
+    $u = $Vm.ToUpper()
+    if (-not $LabEnv["SSH_TARGET_$u"]) { return $null }
+    $e = @{ 'WAZUH_SSH_TARGET' = $LabEnv["SSH_TARGET_$u"] }
+    $key = if ($LabEnv["SSH_KEY_$u"]) { $LabEnv["SSH_KEY_$u"] } else { $LabEnv['WAZUH_SSH_KEY'] }
+    if ($key) { $e['WAZUH_SSH_KEY'] = $key }
+    return (Get-LabSshArgs -LabEnv $e)
+}
+
+function Get-LabVmNatIface {
+    <# Tên NIC NAT TRONG guest: wazuh01 = WAZUH_NAT_IFACE; VM khác = NAT_IFACE_<VM>. $null nếu chưa khai báo. #>
+    param([hashtable]$LabEnv, [string]$Vm)
+    if ($Vm -eq $script:ChannelVm) { return $LabEnv['WAZUH_NAT_IFACE'] }
+    return $LabEnv["NAT_IFACE_$($Vm.ToUpper())"]
+}
+
+function Get-LabNicCarrier {
+    <#
+      Carrier của NIC NAT trong guest qua SSH (BatchMode, timeout 10 s).
+      Trả @{ Carrier = $true|$false|$null; Detail = '...' } — $null = KHÔNG xác định (thiếu cấu hình, SSH lỗi,
+      NIC không tồn tại / admin-down); người gọi phải coi $null là "đang kết nối" (an toàn).
+    #>
+    param([hashtable]$LabEnv, [string]$Vm)
+    $iface = Get-LabVmNatIface -LabEnv $LabEnv -Vm $Vm
+    if (-not $iface) { return @{ Carrier = $null; Detail = "thiếu NAT_IFACE_$($Vm.ToUpper()) trong .env" } }
+    if ($iface -notmatch '^[a-zA-Z0-9_.-]{1,15}$') { return @{ Carrier = $null; Detail = "tên NIC không hợp lệ: $iface" } }
+    try { $ssh = Get-LabVmSsh -LabEnv $LabEnv -Vm $Vm } catch { return @{ Carrier = $null; Detail = "cấu hình SSH lỗi: $($_.Exception.Message)" } }
+    if ($null -eq $ssh) { return @{ Carrier = $null; Detail = "thiếu SSH_TARGET_$($Vm.ToUpper()) trong .env" } }
+    $o = & ssh @($ssh.Args) $ssh.Target "cat /sys/class/net/$iface/carrier" 2>&1
+    $code = $LASTEXITCODE
+    $t = (($o | Out-String).Trim())
+    if ($code -eq 0 -and $t -eq '1') { return @{ Carrier = $true; Detail = "carrier $iface=1 (SSH $($ssh.Target))" } }
+    if ($code -eq 0 -and $t -eq '0') { return @{ Carrier = $false; Detail = "carrier $iface=0 (SSH $($ssh.Target))" } }
+    return @{ Carrier = $null; Detail = "không đọc được carrier $iface qua SSH (exit $code): $($t -replace '\s+', ' ')" }
 }
 
 function Get-ProvisionState {

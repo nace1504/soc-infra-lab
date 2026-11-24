@@ -15,16 +15,29 @@
                        kết nối, kali01 tắt (trừ khi -Vm là kali01);
                      * nếu -Vm là wazuh01: chỉ wazuh01 có NIC trên VMnet NAT (NIC của nó dùng cho apt, xem R-02).
 
+  Trạng thái NIC NAT (SP5, T010):
+    * VM đang chạy → carrier trong guest đọc qua SSH trên NIC mgmt (Get-LabNicCarrier). KHÔNG dùng
+      `vmrun readVariable` (chỉ trả giá trị .vmx tĩnh). Không đọc được carrier → FAIL mục nat-state-readable và
+      coi NIC là ĐANG KẾT NỐI (an toàn).
+    * VM đang tắt → `startConnected` trong .vmx (power cycle tuân theo giá trị này — T010).
+    * Mục riêng vmx-startConnected-false: MỌI NIC NAT phải có startConnected = FALSE trong .vmx (chỉ
+      lab-up/lab-provision cắm NIC bằng connectNamedDevice; reset/reboot guest giữ trạng thái đang có).
+
   Trả exit code 0 khi PASS, 1 khi FAIL. Không thay đổi gì trên VM.
 
 .EXAMPLE
   .\tests\host\lab-netcheck.ps1 -Mode Run
   .\tests\host\lab-netcheck.ps1 -Mode Provision -Vm web01
+  .\tests\host\lab-netcheck.ps1 -Mode Run -Vms wazuh01        # chỉ kiểm VM đã dựng (khi lab chưa đủ 5 VM)
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][ValidateSet('Run', 'Provision')][string]$Mode,
-    [ValidateSet('fw01', 'wazuh01', 'web01', 'dc01', 'kali01')][string]$Vm
+    [ValidateSet('fw01', 'wazuh01', 'web01', 'dc01', 'kali01')][string]$Vm,
+    # Giới hạn phạm vi kiểm (mặc định cả 5 VM). Chỉ dùng khi lab chưa dựng đủ hoặc khi tự kiểm.
+    [ValidateSet('fw01', 'wazuh01', 'web01', 'dc01', 'kali01')][string[]]$Vms,
+    # CHỈ DÙNG CHO TEST (tests/host/lab-netcheck-selftest.ps1): ghi đè khoá .env, vd. @{ WAZUH_SSH_TARGET = '...' }
+    [hashtable]$EnvOverride
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,6 +47,8 @@ Initialize-LabConsole   # giải mã output ssh.exe/vmrun bằng UTF-8 (PS 5.1)
 if ($Mode -eq 'Provision' -and -not $Vm) { throw "-Mode Provision cần -Vm." }
 
 $labEnv = Read-LabEnv
+if ($EnvOverride) { foreach ($k in $EnvOverride.Keys) { $labEnv[$k] = $EnvOverride[$k] }; Write-Host "CẢNH BÁO: -EnvOverride (chế độ test): $($EnvOverride.Keys -join ', ')" -ForegroundColor Yellow }
+$scope = if ($Vms) { @($Vms) } else { @(Get-LabVmNames) }
 $vmrun = Get-LabVmrunPath -LabEnv $labEnv
 $running = Get-RunningVmxPaths -Vmrun $vmrun
 $channelVm = Get-LabChannelVm
@@ -45,9 +60,9 @@ function Add-Check {
     [void]$results.Add([pscustomobject]@{ Check = $Name; Result = $(if ($Pass) { 'PASS' } else { 'FAIL' }); Detail = $Detail })
 }
 
-# Kết nối hiệu lực của NIC NAT trên từng VM: đang chạy → trạng thái runtime; đang tắt → startConnected trong .vmx
+# Kết nối hiệu lực của NIC NAT trên từng VM: đang chạy → carrier qua SSH; đang tắt → startConnected trong .vmx
 $natConnected = @{}
-foreach ($name in Get-LabVmNames) {
+foreach ($name in $scope) {
     $vmxPath = Get-LabVmxPath -LabEnv $labEnv -Vm $name
     if (-not (Test-Path $vmxPath)) { Add-Check "vmx:$name" $false "không tìm thấy $vmxPath"; continue }
     $vmx = Read-VmxFile -Path $vmxPath
@@ -58,13 +73,20 @@ foreach ($name in Get-LabVmNames) {
     Add-Check "no-bridged:$name" ($bridged.Count -eq 0) ("bridged: " + (($bridged | ForEach-Object { $_.Nic }) -join ','))
 
     $connectedNat = @()
-    foreach ($n in @($nics | Where-Object { $_.IsNat })) {
+    $natNics = @($nics | Where-Object { $_.IsNat })
+    if ($natNics.Count -gt 1) { Add-Check "one-nat-nic:$name" $false "có $($natNics.Count) NIC NAT ($(($natNics | ForEach-Object { $_.Nic }) -join ',')) — mỗi VM tối đa 1 (carrier chỉ đo được 1 NIC/VM)" }
+    foreach ($n in $natNics) {
+        # Mục riêng: .vmx phải để FALSE (power cycle tuân theo giá trị này — T010)
+        Add-Check "vmx-startConnected-false:$name/$($n.Nic)" (-not $n.StartConnected) $(if ($n.StartConnected) { '.vmx startConnected = TRUE → NIC tự cắm khi bật VM' } else { '' })
         if ($isRunning) {
-            $rt = Get-NicRuntimeConnected -Vmrun $vmrun -VmxPath $vmxPath -Nic $n.Nic
-            if ($null -eq $rt) {
-                Add-Check "nat-state-readable:$name/$($n.Nic)" $false "không đọc được trạng thái runtime (research R-20)"
+            $c = Get-LabNicCarrier -LabEnv $labEnv -Vm $name
+            if ($null -eq $c.Carrier) {
+                Add-Check "nat-state-readable:$name/$($n.Nic)" $false "$($c.Detail) → coi là ĐANG KẾT NỐI"
                 $connectedNat += $n.Nic   # không xác định được → coi là kết nối (an toàn)
-            } elseif ($rt) { $connectedNat += $n.Nic }
+            } else {
+                Add-Check "nat-state-readable:$name/$($n.Nic)" $true $c.Detail
+                if ($c.Carrier) { $connectedNat += $n.Nic }
+            }
         } elseif ($n.StartConnected) {
             $connectedNat += $n.Nic       # tắt nhưng sẽ tự gắn vào VMnet NAT khi khởi động
         }
@@ -72,7 +94,7 @@ foreach ($name in Get-LabVmNames) {
     $natConnected[$name] = [pscustomobject]@{ Running = $isRunning; Nics = $connectedNat }
 }
 
-$others = @(Get-LabVmNames | Where-Object { $_ -ne $channelVm })
+$others = @($scope | Where-Object { $_ -ne $channelVm })
 $prov = Get-ProvisionState
 
 if ($Mode -eq 'Run') {
@@ -91,7 +113,7 @@ if ($Mode -eq 'Run') {
     if ($Vm -ne $channelVm) {
         $w = $natConnected[$channelVm]
         Add-Check "$channelVm/$channelNic-disconnected" ($null -eq $w -or -not ($w.Nics -contains $channelNic)) 'kênh phải ngắt khi provisioning VM khác'
-        foreach ($o in @(Get-LabVmNames | Where-Object { $_ -ne $Vm -and $_ -ne $channelVm })) {
+        foreach ($o in @($scope | Where-Object { $_ -ne $Vm -and $_ -ne $channelVm })) {
             if ($natConnected.ContainsKey($o)) {
                 Add-Check "only-$Vm-on-nat:$o" ($natConnected[$o].Nics.Count -eq 0) ("NIC NAT kết nối: " + ($natConnected[$o].Nics -join ','))
             }

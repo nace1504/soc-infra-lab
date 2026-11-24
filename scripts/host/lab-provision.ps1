@@ -98,6 +98,11 @@ if ($Vm -ne $channelVm) {
     if (Test-VmRunning -RunningPaths $running -VmxPath $targetVmx) {
         Write-Host "ngắt $Vm/$provNic"
         Invoke-Vmrun -Vmrun $vmrun -Arguments @('disconnectNamedDevice', $targetVmx, $provNic) -AllowFail | Out-Null
+        # Xác nhận bằng carrier trong guest (SP5: vmrun không phản ánh trạng thái kết nối)
+        Start-Sleep -Seconds 3
+        $c = Get-LabNicCarrier -LabEnv $labEnv -Vm $Vm
+        if ($c.Carrier -eq $false) { Write-Host "xác nhận: $($c.Detail)" }
+        else { Write-Host "CẢNH BÁO: chưa xác nhận được $Vm/$provNic đã ngắt — $($c.Detail). Kiểm tay (lab-netcheck)!" -ForegroundColor Red }
     }
     # Đảm bảo lần khởi động sau NIC provisioning không tự gắn vào VMnet NAT
     if (-not (Test-VmRunning -RunningPaths $running -VmxPath $targetVmx)) {

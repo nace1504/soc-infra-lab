@@ -1,0 +1,39 @@
+### T010 bước 3 — NIC NAT bật từ boot (ethernet1.startConnected=TRUE), quan sát 330 s
+
+--- harden-egress.sh --status (bộ đếm từ lần nạp lúc boot)
+ufw: Status: active
+chain ufw-soc-tailscaled-out: 4 luật
+chain ufw-soc-egress-window: 0 luật
+cửa sổ: đóng
+--- bộ đếm ufw-soc-tailscaled-out (từ lần nạp gần nhất: cgroup inode 3503)
+        80 pkts         5440 bytes  SOC-LAB R1 tailscaled magicsock
+       161 pkts       106302 bytes  SOC-LAB R3 tailscaled control+derp
+        13 pkts         1072 bytes  SOC-LAB Q1 tailscaled upnp/nat-pmp probe quiet drop
+        13 pkts          780 bytes  SOC-LAB Q2 tailscaled captive-portal probe quiet drop
+
+--- [UFW EGRESS BLOCK] từ boot, gom theo PROTO/cổng (LOG không ghi tiến trình)
+36  TỔNG
+   36  ens33 TCP dpt 443             192.200.0.102,172.237.61.190,192.200.0.108,192.200.0.113,192.200.0.116
+
+--- tailscaled journal: số lần 'UDP is blocked, trying ICMP' từ boot: 25
+
+--- egress-check --require-online 60
+### egress-check wazuh01 2026-11-24T11:19:44Z
+PASS C01-ufw-active                     ufw Status: active
+PASS C02-ufw-default                    deny incoming/outgoing
+PASS C03-before-rules                   /etc/ufw/before.rules == render
+PASS C04-before6-rules                  /etc/ufw/before6.rules == render
+PASS C05-ufw-conf                       /etc/ufw/ufw.conf == repo
+PASS C06-default-ufw                    /etc/default/ufw == repo
+PASS C07-nat-drop                       -o ens33 jump+LOG+DROP có
+PASS C08-tailscaled-chain               CHECK PASS: ufw-soc-tailscaled-out = [R1 R3] DIAG=no, cgroup system.slice/tailscaled.service inode 3503 khớp lúc nạp
+PASS C09-window-closed                  cửa sổ egress đóng (chain rỗng, không state)
+PASS C10-dropin-tailscaled              drop-in ExecStartPre == repo
+PASS C11-no-forward                     ip_forward=0, v6 forwarding=0
+PASS C12-tailscale-prefs                routes rỗng, RouteAll/RunSSH false, tag:wazuh, netfilter off
+PASS C13-tailscale0-input               không chain ts-*, tailscale0 chỉ accept 55000,9200
+PASS C14-antispoof                      [T0] 100.64/10 ! tailscale0 DROP
+PASS C15-sshd-listen                    sshd chỉ nghe 10.10.40.10:22
+PASS C16-tailscale-running              BackendState=Running (Online=True)
+PASS C17-tailscale-online               online sau 0s
+### KẾT QUẢ: PASS

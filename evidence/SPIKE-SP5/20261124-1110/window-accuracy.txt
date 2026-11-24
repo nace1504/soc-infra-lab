@@ -1,0 +1,2 @@
+2026-11-24T11:10:13Z OPEN window minutes=1 deadline=2026-11-24T11:11:13Z by=nguyen reason=t010-accuracy nat=ens33 allow=tcp80,443+dns:192.168.111.2
+2026-11-24T11:11:14Z CLOSE window reason=auto-timeout duration=61s nat=ens33

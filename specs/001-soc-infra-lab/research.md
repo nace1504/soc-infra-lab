@@ -358,6 +358,12 @@ Thuộc phương án host-router (lần 2). Không còn cần: `tailscaled` ch�
   `ip -br link show ${WAZUH_NAT_IFACE}` (trạng thái carrier) trong guest. Dự phòng: `lab-netcheck.ps1` hỏi trạng thái
   carrier của `${WAZUH_NAT_IFACE}` qua SSH (cùng kênh `lab-up.ps1` đã dùng cho `egress-check.sh`).
 
+- **Cập nhật T010 (SP5, 2026-11-24 — KHÔNG ĐẠT, đã áp dự phòng)**: `readVariable runtimeConfig ethernetN.startConnected`
+  chỉ trả giá trị `.vmx` tĩnh (connect → carrier 1 nhưng vẫn FALSE; `ethernetN.connected` luôn rỗng). Nguồn sự thật = carrier
+  trong guest qua SSH (`Get-LabNicCarrier`); `lab-netcheck.ps1` dùng carrier cho VM đang chạy, `.vmx` cho VM tắt, và kiểm riêng
+  `startConnected = FALSE` cho mọi NIC NAT. Power cycle tuân theo `.vmx`; reset/reboot guest giữ trạng thái; suspend chưa thử
+  (không dùng). Chi tiết `docs/spikes/SP5-vmrun-nic.md`.
+
 ## R-21. NIC NAT của `wazuh01` kết nối suốt lúc lab chạy (constitution v4.0.0)
 
 - **Decision**: NIC kênh tích hợp kết nối trong mọi profile (`web`, `ad`, `integration`), kể cả lúc chạy

@@ -313,3 +313,50 @@ của tiến trình khác) giữ là **tín hiệu** level 10 như thiết kế.
 trong cùng tiến trình VM** — trạng thái kết nối runtime của `ethernet1` (đã cắm từ trước) được giữ; `startConnected`
 chỉ áp dụng khi **bật nguồn** VM. Đây **không** phải bằng chứng `startConnected = FALSE` hỏng. Kiểm đúng: power
 cycle (`vmrun stop soft` → `start`) rồi đọc carrier qua SSH — đưa vào T010 (SP5).
+
+**Kết quả T010 (power cycle)**: `stop soft` → `start` tuân theo `.vmx` `startConnected` (FALSE → carrier 0, TRUE → 1);
+`reset soft`/reboot guest giữ trạng thái. Xem SP5.
+
+### 8.6 Quan sát NIC NAT bật từ boot ≥ 5 phút (T010 bước 3, 11:14–11:19:44Z)
+
+Bằng chứng: `evidence/SPIKE-SP5/20261124-1110/q-counters-observe.txt` (+ `/var/log/syslog`, `/var/log/kern.log` trên VM —
+journal không giữ được ranh giới các lần boot gần đây nên dùng log rsyslog).
+
+**Q1/Q2 đã chứng minh bằng gói thật**: Q1 (UDP 1900/5351) = **13 gói**, Q2 (TCP 80) = **13 gói**; không có dòng
+`[UFW EGRESS BLOCK]` nào tới 80/1900/5351. R1 = 80 gói, R3 = 161 gói. egress-check 17/17 PASS.
+
+**STUN / UDP — đính chính**: trong lần boot này STUN **hoạt động**: 11:13:59 `magicsock: endpoints changed: <IP công khai>:<cổng>
+(stun) …` và `NetInfo{… udp=true … derp=#3}`; R1 (UDP sport 41641 — gồm cả STUN tới 3478) cho qua 80 gói; 0 dòng ICMP bị
+chặn. Con số "25 lần `UDP is blocked, trying ICMP`" (đếm bằng `journalctl -u tailscaled -b`) là **logtail phát lại**:
+cả 25 dòng in lúc 11:14:0x nhưng mang `client_time` 11:10–11:11 và `proc_id` của tiến trình tailscaled **trước** (bước
+0–1, NIC NAT ngắt/cắm liên tục) — không phải trạng thái hiện tại. Vậy: UDP ra ngoài qua VMware NAT **dùng được**, tailscale
+có thể kết nối trực tiếp (không bắt buộc qua DERP); DERP (TCP 443) là đường dự phòng. Độ trễ thực tế (trực tiếp hay DERP)
+phải đo ở T006 khi có peer `tag:soar` (`tailscale ping`, `tailscale status` cột relay/direct).
+
+**36 dòng `[UFW EGRESS BLOCK]` TCP 443** (11:13:50–11:17:33):
+
+| Đặc điểm | Giá trị |
+|---|---|
+| Đích | `192.200.0.102/.108/.113/.116` — dải của `controlplane.tailscale.com` (A-record hiện tại gồm `192.200.0.102`, `.108`, … trong `192.200.0.0/24`); `172.237.61.190` = DERP **`derp11g` (sao)** theo DERP map công khai |
+| Gói | **tất cả `LEN=40`** (không payload), cờ **chỉ `RST`** (`WINDOW=0`) hoặc **chỉ `ACK`**; **không có SYN** |
+| Thời điểm | 11:13:50 (ngay sau `control server key from https://controlplane.tailscale.com`), 11:14:01–:17 (DERP sao), 11:15:23–:26 (`controlhttp: forcing port 443 dial due to recent noise dial` → kết nối control cũ bị thay) |
+| Khoảng hở lúc boot? | **Không**: chain cgroup nạp 11:13:43 (`tailscaled-egress-refresh: OK`) **trước** khi tailscaled chạy (`Program starting` 11:13:43, `Started` 11:13:44); dòng chặn đầu tiên 11:13:50 |
+| Tiến trình | **Kết nối của tailscaled**, nhưng gói do **kernel** gửi thay socket đã đóng: RST cho socket không còn (ctl-socket của kernel) và ACK từ socket TIME_WAIT. Các gói này không gắn với *socket đầy đủ* của tailscaled → `-m cgroup` không khớp → rơi xuống [E1] LOG + DROP (suy luận theo cơ chế xt_cgroup; khớp hoàn toàn với dấu hiệu LEN=40/RST/ACK, không SYN) |
+| Tác động | Không mất kết nối (tailscaled online suốt, egress-check PASS); chỉ là **nhiễu 100410** |
+
+Đề xuất **Q4** (chỉ DROP không log, KHÔNG mở gì; chưa áp — cần T013 kiểm trong đường `iptables-restore` của ufw):
+`-A ufw-before-output -o ${WAZUH_NAT_IFACE} -p tcp --dport 443 ! --syn -m owner ! --socket-exists -j DROP` đặt trước LOG [E1].
+Ý nghĩa: gói TCP 443 không phải SYN và **không thuộc socket userspace nào** = gói kết thúc do kernel gửi; mọi gói của
+tiến trình thật đều có socket nên vẫn bị log + DROP. Đã thử từng match riêng lẻ trong netns (OK); một bản gộp nhiều
+match nạp bằng `iptables-restore` làm `iptables -S` báo "incompatible" → phải kiểm lại đúng cú pháp cuối cùng qua
+`iptables-restore` + `iptables -S` + egress-check trước khi đưa vào `before.rules.tmpl`.
+
+**Q3 (ICMP echo của tailscaled) — giữ nguyên, CHƯA bật.** Lần này 0 dòng ICMP bị chặn (UDP hoạt động từ đầu). Tiêu chí bật:
+(1) quan sát ≥ 2 lần `lab-up`/cắm NIC NAT có loạt `[UFW EGRESS BLOCK] PROTO=ICMP TYPE=8` tới IP thuộc DERP map, **và**
+(2) mỗi lần trùng khung giờ với `netcheck: UDP is blocked, trying ICMP` **trực tiếp** (không phải logtail phát lại —
+kiểm `client_time`), **và** (3) không có ICMP tới đích ngoài DERP map. Khi bật: DROP không log, giới hạn
+`-m cgroup --path system.slice/tailscaled.service -p icmp --icmp-type echo-request`.
+
+**Quan sát thêm**: tailscaled tải log của chính nó lên `log.tailscale.com` qua 443 (logtail, R3 cho phép); nội dung gồm
+endpoint STUN (IP công khai của mạng host). Đề xuất cân nhắc `--no-logs-no-support` (`TS_NO_LOGS_NO_SUPPORT=true`) ở T012/T017
+nếu nhóm không cần hỗ trợ từ Tailscale — ghi quyết định vào research R-14.

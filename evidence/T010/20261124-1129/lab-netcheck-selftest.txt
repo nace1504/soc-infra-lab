@@ -1,0 +1,97 @@
+### lab-netcheck self-test 20261124-1129 (phạm vi -Vms wazuh01)
+
+=== [A] NIC NAT cắm, Run → ĐẠT (exit 0)
+Check                                      Result Detail                                  
+-----                                      ------ ------                                  
+no-bridged:wazuh01                         PASS   bridged:                                
+vmx-startConnected-false:wazuh01/ethernet1 PASS                                           
+nat-state-readable:wazuh01/ethernet1       PASS   carrier ens33=1 (SSH nguyen@10.10.40.10)
+no-open-provision-window                   PASS                                           
+wazuh01-running                            PASS                                           
+wazuh01/ethernet1-connected                PASS   kênh Tailscale phải kết nối khi lab chạy
+
+
+
+lab-netcheck (Run): PASS
+
+=== [B] NIC NAT ngắt, Run → ĐẠT (exit 1)
+Check                                      Result Detail                                  
+-----                                      ------ ------                                  
+no-bridged:wazuh01                         PASS   bridged:                                
+vmx-startConnected-false:wazuh01/ethernet1 PASS                                           
+nat-state-readable:wazuh01/ethernet1       PASS   carrier ens33=0 (SSH nguyen@10.10.40.10)
+no-open-provision-window                   PASS                                           
+wazuh01-running                            PASS                                           
+wazuh01/ethernet1-connected                FAIL   kênh Tailscale phải kết nối khi lab chạy
+
+
+
+lab-netcheck (Run): FAIL (1 mục)
+
+=== [C] NIC NAT ngắt nhưng SSH tới đích sai → không đọc được carrier, coi là kết nối → ĐẠT (exit 1)
+CẢNH BÁO: -EnvOverride (chế độ test): WAZUH_SSH_TARGET
+
+Check                                      Result Detail                                                               
+                                                                                 
+-----                                      ------ ------                                                               
+                                                                                 
+no-bridged:wazuh01                         PASS   bridged:                                                             
+                                                                                 
+vmx-startConnected-false:wazuh01/ethernet1 PASS                                                                        
+                                                                                 
+nat-state-readable:wazuh01/ethernet1       FAIL   không đọc được carrier ens33 qua SSH (exit 255): ssh.exe : ssh: 
+connect to host 10.10.40.250 port 22: Connection timed out At D:\DOANHUUNGUYEN\Proj...
+no-open-provision-window                   PASS                                                                        
+                                                                                 
+wazuh01-running                            PASS                                                                        
+                                                                                 
+wazuh01/ethernet1-connected                PASS   kênh Tailscale phải kết nối khi lab chạy                             
+                                                                                 
+
+
+
+lab-netcheck (Run): FAIL (1 mục)
+
+=== [D] .vmx (bản sao) startConnected=TRUE → ĐẠT (exit 1)
+CẢNH BÁO: -EnvOverride (chế độ test): VMX_WAZUH01
+
+Check                                      Result Detail                                            
+-----                                      ------ ------                                            
+no-bridged:wazuh01                         PASS   bridged:                                          
+vmx-startConnected-false:wazuh01/ethernet1 FAIL   .vmx startConnected = TRUE → NIC tự cắm khi bật VM
+no-open-provision-window                   PASS                                                     
+wazuh01-running                            FAIL                                                     
+wazuh01/ethernet1-connected                PASS   kênh Tailscale phải kết nối khi lab chạy          
+
+
+
+lab-netcheck (Run): FAIL (2 mục)
+
+=== [E] Provision -Vm web01, NIC NAT wazuh01 cắm → ĐẠT (exit 1)
+Check                                      Result Detail                                  
+-----                                      ------ ------                                  
+no-bridged:wazuh01                         PASS   bridged:                                
+vmx-startConnected-false:wazuh01/ethernet1 PASS                                           
+nat-state-readable:wazuh01/ethernet1       PASS   carrier ens33=1 (SSH nguyen@10.10.40.10)
+provision-window-matches                   PASS   state: web01                            
+wazuh01/ethernet1-disconnected             FAIL   kênh phải ngắt khi provisioning VM khác 
+
+
+
+lab-netcheck (Provision): FAIL (1 mục)
+
+=== [F] Provision -Vm web01, NIC NAT wazuh01 ngắt → ĐẠT (exit 0)
+Check                                      Result Detail                                  
+-----                                      ------ ------                                  
+no-bridged:wazuh01                         PASS   bridged:                                
+vmx-startConnected-false:wazuh01/ethernet1 PASS                                           
+nat-state-readable:wazuh01/ethernet1       PASS   carrier ens33=0 (SSH nguyen@10.10.40.10)
+provision-window-matches                   PASS   state: web01                            
+wazuh01/ethernet1-disconnected             PASS   kênh phải ngắt khi provisioning VM khác 
+
+
+
+lab-netcheck (Provision): PASS
+
+### Kết thúc: NIC NAT ngắt — carrier ens33=0 (SSH nguyen@10.10.40.10); .vmx startConnected=FALSE
+### KẾT QUẢ: TẤT CẢ ĐẠT (6/6)
