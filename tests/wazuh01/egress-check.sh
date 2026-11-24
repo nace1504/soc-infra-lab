@@ -30,8 +30,21 @@ chk C05-ufw-conf            "/etc/ufw/ufw.conf == repo"          same "$CFG/ufw/
 chk C06-default-ufw         "/etc/default/ufw == repo"           same "$CFG/default/ufw" /etc/default/ufw
 chk C07-nat-drop            "-o $NAT_IF jump+LOG+DROP có"        bash -c "iptables -w -C ufw-before-output -o $NAT_IF -j ufw-soc-tailscaled-out && iptables -w -C ufw-before-output -o $NAT_IF -j DROP"
 if out="$("$REFRESH" --check 2>&1)"; then ok C08-tailscaled-chain "$out"; else bad C08-tailscaled-chain "$out"; fi
-win_n="$(iptables -w -S ufw-soc-egress-window 2>/dev/null | grep -c '^-A' || true)"
-if [[ "$win_n" == 0 && ! -e /run/soc-lab/egress-window.state ]]; then ok C09-window-closed "cửa sổ egress đóng"; else bad C09-window-closed "cửa sổ egress ĐANG MỞ ($win_n luật)"; fi
+# C09 cửa sổ egress: đọc CẢ chain lẫn state. Đã quá hạn mà timer tự đóng đang chạy → chờ ≤ 20 s (tránh race).
+WS=/run/soc-lab/egress-window.state
+win_n() { iptables -w -S ufw-soc-egress-window 2>/dev/null | grep -c '^-A' || true; }
+if [[ -e "$WS" ]]; then
+  dl="$(grep '^deadline_utc=' "$WS" | cut -d= -f2)"
+  if [[ -n "$dl" && "$(date -u +%s)" -ge "$(date -u -d "$dl" +%s 2>/dev/null || echo 0)" ]]; then
+    for _ in $(seq 1 10); do [[ -e "$WS" ]] || break; sleep 2; done
+  fi
+fi
+wn="$(win_n)"
+if   [[ "$wn" == 0 && ! -e "$WS" ]]; then ok  C09-window-closed "cửa sổ egress đóng (chain rỗng, không state)"
+elif [[ "$wn" != 0 &&   -e "$WS" ]]; then bad C09-window-closed "cửa sổ egress ĐANG MỞ ($wn luật, hạn $(grep '^deadline_utc=' "$WS" | cut -d= -f2))"
+elif [[ "$wn" == 0 ]];               then bad C09-window-closed "lệch: còn state $WS nhưng chain rỗng — chạy harden-egress.sh --close"
+else                                      bad C09-window-closed "lệch: chain có $wn luật nhưng không có state — chạy harden-egress.sh --close"
+fi
 chk C10-dropin-tailscaled   "drop-in ExecStartPre == repo"       same "$CFG/systemd/tailscaled.service.d/10-soc-egress.conf" /etc/systemd/system/tailscaled.service.d/10-soc-egress.conf
 f4="$(sysctl -n net.ipv4.ip_forward)"; f6="$(sysctl -n net.ipv6.conf.all.forwarding)"
 if [[ "$f4" == 0 && "$f6" == 0 ]]; then ok C11-no-forward "ip_forward=0, v6 forwarding=0"; else bad C11-no-forward "ip_forward=$f4 v6=$f6"; fi

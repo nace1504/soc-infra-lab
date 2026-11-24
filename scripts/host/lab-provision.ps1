@@ -32,6 +32,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'LabCommon.psm1') -Force
+Initialize-LabConsole   # giải mã output ssh.exe/vmrun bằng UTF-8 (PS 5.1)
 
 $labEnv = Read-LabEnv
 $vmrun = Get-LabVmrunPath -LabEnv $labEnv

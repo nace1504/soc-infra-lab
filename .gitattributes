@@ -4,3 +4,6 @@ configs/vmware/*.reg binary
 configs/wazuh01-os/sudoers.d/* text eol=lf
 configs/wazuh01-os/** text eol=lf
 scripts/wazuh01/** text eol=lf
+evidence/**/*.txt text eol=lf
+evidence/**/*.log text eol=lf
+evidence/**/*.conf text eol=lf

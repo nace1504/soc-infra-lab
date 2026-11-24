@@ -65,10 +65,12 @@ window_close() {  # $1 = lý do
   if [[ -r "$WIN_STATE" ]]; then opened="$(grep '^opened_epoch=' "$WIN_STATE" | cut -d= -f2)"; fi
   printf '*filter\n:%s - [0:0]\nCOMMIT\n' "$WIN_CHAIN" | iptables-restore -w --noflush 2>/dev/null || true
   resolvectl revert "$NAT_IF" 2>/dev/null || true
-  systemctl stop "$WIN_UNIT.timer" "$WIN_UNIT.service" 2>/dev/null || true
+  # Chỉ dừng TIMER. KHÔNG `systemctl stop` service soc-lab-egress-window-close: khi tự đóng (auto-timeout)
+  # chính script này đang chạy trong service đó → systemd kill nó trước khi ghi log/xoá state (lỗi T008).
+  systemctl stop "$WIN_UNIT.timer" 2>/dev/null || true
   if [[ -n "$opened" ]]; then dur="$(( $(date +%s) - opened ))s"; fi
-  if [[ -e "$WIN_STATE" || "$reason" != "noop" ]]; then
-    [[ -e "$WIN_STATE" ]] && wlog "CLOSE window reason=$reason duration=${dur:-n/a} nat=$NAT_IF"
+  if [[ -e "$WIN_STATE" ]]; then
+    wlog "CLOSE window reason=$reason duration=${dur:-n/a} nat=$NAT_IF"
     rm -f "$WIN_STATE"
   fi
 }
@@ -112,6 +114,10 @@ case "$mode" in
       printf '*filter\n:ufw6-logging-deny - [0:0]\nCOMMIT\n' | ip6tables-restore -w &&
       ip6tables-restore -w --noflush '$tmp/before6.rules'" || die "rules render ra không nạp được (netns thử) — KHÔNG cài"
     sed 's/\r$//' "$CFG/ssh/sshd_config.d/10-soc-listen.conf" > "$tmp/10-soc-listen.conf"
+    # ufw ghi lại ufw.conf và /etc/default/ufw bằng codec ascii → ký tự ngoài ASCII làm ufw crash (T008)
+    for f in "$CFG/ufw/ufw.conf" "$CFG/default/ufw"; do
+      if LC_ALL=C grep -q '[^[:print:][:space:]]' "$f"; then die "$f có ký tự ngoài ASCII — ufw sẽ crash khi ghi lại file; KHÔNG cài"; fi
+    done
     install -d -m 700 "$bk"
     for f in /etc/ufw/before.rules /etc/ufw/before6.rules /etc/ufw/ufw.conf /etc/default/ufw; do [[ -e "$f" ]] && cp -a "$f" "$bk/"; done
     rm -f "$RUNDIR/apply.done"

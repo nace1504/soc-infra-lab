@@ -29,6 +29,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot '..\..\scripts\host\LabCommon.psm1') -Force
+Initialize-LabConsole   # giải mã output ssh.exe/vmrun bằng UTF-8 (PS 5.1)
 
 if ($Mode -eq 'Provision' -and -not $Vm) { throw "-Mode Provision cần -Vm." }
 

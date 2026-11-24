@@ -1,0 +1,63 @@
+### T008 sau reboot — wazuh01 2026-11-24T10:47:53Z, boot 2026-11-24 10:47:14 (giờ VM = UTC)
+
+=== R1. egress-check sau reboot (chờ online ≤ 120 s) (10:47:53Z)
+### egress-check wazuh01 2026-11-24T10:47:53Z
+PASS C01-ufw-active                     ufw Status: active
+PASS C02-ufw-default                    deny incoming/outgoing
+PASS C03-before-rules                   /etc/ufw/before.rules == render
+PASS C04-before6-rules                  /etc/ufw/before6.rules == render
+PASS C05-ufw-conf                       /etc/ufw/ufw.conf == repo
+PASS C06-default-ufw                    /etc/default/ufw == repo
+PASS C07-nat-drop                       -o ens33 jump+LOG+DROP có
+FAIL C08-tailscaled-chain               ufw-soc-tailscaled-out  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+DROP  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+CHECK FAIL: có luật không giới hạn cgroup system.slice/tailscaled.service
+PASS C09-window-closed                  cửa sổ egress đóng
+PASS C10-dropin-tailscaled              drop-in ExecStartPre == repo
+PASS C11-no-forward                     ip_forward=0, v6 forwarding=0
+PASS C12-tailscale-prefs                routes rỗng, RouteAll/RunSSH false, tag:wazuh, netfilter off
+PASS C13-tailscale0-input               không chain ts-*, tailscale0 chỉ accept 55000,9200
+PASS C14-antispoof                      [T0] 100.64/10 ! tailscale0 DROP
+PASS C15-sshd-listen                    sshd chỉ nghe 10.10.40.10:22
+PASS C16-tailscale-running              BackendState=Running (Online=True)
+PASS C17-tailscale-online               online sau 0s
+### KẾT QUẢ: FAIL (1 mục)
+→ egress-check exit=1
+
+=== R2. (a) tiến trình khác bị chặn (user thường) (10:47:53Z)
+$ curl -sS -m5 https://example.com -o /dev/null
+curl: (28) Resolving timed out after 5000 milliseconds
+→ exit=28
+$ curl -sS -m5 --interface ens33 https://1.1.1.1 -o /dev/null
+curl: (28) Connection timed out after 5000 milliseconds
+→ exit=28
+$ wget -q -T5 -t1 -O /dev/null http://1.1.1.1
+→ exit=4
+$ ping -c2 -W2 1.1.1.1
+
+--- 1.1.1.1 ping statistics ---
+2 packets transmitted, 0 received, 100% packet loss, time 1010ms
+
+→ exit=1
+$ /usr/lib/apt/apt-helper download-file http://archive.ubuntu.com/ubuntu/dists/jammy/Release /tmp/t008-release
+Ign:1 http://archive.ubuntu.com/ubuntu/dists/jammy/Release
+→ exit=124
+
+=== R3. log chặn từ lúc boot (10:48:44Z)
+[UFW EGRESS BLOCK] OUT=ens33: 24
+2026-11-24T10:48:01+0000 wazuh01 kernel: [UFW EGRESS BLOCK] IN= OUT=ens33 SRC=192.168.111.10 DST=1.1.1.1 LEN=60 TOS=0x00 PREC=0x00 TTL=64 ID=39715 DF PROTO=TCP SPT=39354 DPT=443 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-24T10:48:11+0000 wazuh01 kernel: [UFW EGRESS BLOCK] IN= OUT=ens33 SRC=192.168.111.10 DST=1.1.1.1 LEN=84 TOS=0x00 PREC=0x00 TTL=64 ID=4155 DF PROTO=ICMP TYPE=8 CODE=0 ID=1 SEQ=1 
+[TS EGRESS DIAG] từ boot: 20 — theo PROTO/DPT:
+     12 TCP 80
+      5 UDP 5351
+      3 UDP 1900
+
+=== R4. (c) forwarding + sshd + tailscale (10:48:44Z)
+net.ipv4.ip_forward = 0
+net.ipv6.conf.all.forwarding = 0
+LISTEN 0      128    10.10.40.10:22 0.0.0.0:*
+BackendState: Running Online: True Tags: ['tag:wazuh']
+tailscaled-egress-refresh: OK — ufw-soc-tailscaled-out = [R1 R3] DIAG=yes, cgroup system.slice/tailscaled.service inode 3503, ra ens33
+active
+active
+active

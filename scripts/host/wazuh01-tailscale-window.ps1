@@ -18,6 +18,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'LabCommon.psm1') -Force
+Initialize-LabConsole   # giải mã output ssh.exe/vmrun bằng UTF-8 (PS 5.1)
 
 $labEnv = Read-LabEnv
 $vmrun = Get-LabVmrunPath -LabEnv $labEnv
@@ -40,7 +41,7 @@ $log = Join-Path $evDir 'window.txt'
 function Write-Win([string]$t) {
     $line = ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) + ' ' + $t
     Write-Host $line
-    Add-Content -Path $log -Value $line -Encoding UTF8
+    Add-LabUtf8Line -Path $log -Text $line
 }
 function Get-Carrier {
     $r = & ssh @($ssh.Args) $ssh.Target "cat /sys/class/net/$natIf/carrier; ip -br link show $natIf | sed -E 's/([0-9a-f]{2}:){5}[0-9a-f]{2}/XX:XX:XX:XX:XX:XX/'" 2>&1

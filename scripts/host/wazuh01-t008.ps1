@@ -16,12 +16,17 @@
 
 .EXAMPLE
   .\scripts\host\wazuh01-t008.ps1
+  .\scripts\host\wazuh01-t008.ps1 -Recheck   # sau khi sửa lỗi: apply lại + tests/wazuh01/egress-recheck.sh, không reboot
 #>
 [CmdletBinding()]
-param()
+param(
+    # Apply lại bản sửa rồi chạy egress-recheck.sh (ufw reload, cửa sổ tự đóng/đóng tay, quiet drop, 17/17) — không reboot
+    [switch]$Recheck
+)
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'LabCommon.psm1') -Force
+Initialize-LabConsole   # giải mã output ssh.exe/vmrun bằng UTF-8 (PS 5.1)
 
 $labEnv = Read-LabEnv
 $repo = Get-LabRepoRoot
@@ -42,12 +47,14 @@ foreach ($k in @('WAZUH_MGMT_IFACE', 'WAZUH_NAT_IFACE', 'WAZUH_NAT_IP', 'NAT_VMN
 }
 
 $ts = (Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmm')
-$ev = Join-Path $repo "evidence\T008\$ts"
+$ev = Join-Path $repo ("evidence\T008\$ts" + $(if ($Recheck) { '-recheck' } else { '' }))
+$probeScript = if ($Recheck) { 'egress-recheck.sh' } else { 't008-probe.sh' }
+$probeOut = if ($Recheck) { 'egress-recheck.txt' } else { 't008-probe.txt' }
 New-Item -ItemType Directory -Force -Path $ev | Out-Null
 $log = Join-Path $ev 'host-run.txt'
 function Write-Run([string]$t) {
     $line = ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) + ' ' + $t
-    Write-Host $line; Add-Content -Path $log -Value $line -Encoding UTF8
+    Write-Host $line; Add-LabUtf8Line -Path $log -Text $line
 }
 function Invoke-Ssh([string]$cmd) { $o = & ssh @($ssh.Args) $ssh.Target $cmd 2>&1; return (($o | Out-String).Trim()) }
 function Get-Carrier { return (Invoke-Ssh "cat /sys/class/net/$natIf/carrier") }
@@ -57,7 +64,7 @@ function Hide-Sensitive([string]$p) {
     $t = [regex]::Replace($t, 'MAC=[0-9a-f:]+', 'MAC=<masked>')
     $t = [regex]::Replace($t, '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}', 'XX:XX:XX:XX:XX:XX')
     $t = [regex]::Replace($t, '(v4a|v6a)=[^ ,\r\n]+', '$1=<masked>')
-    [IO.File]::WriteAllText($p, $t, (New-Object Text.UTF8Encoding($false)))
+    Set-LabUtf8File -Path $p -Text $t
 }
 function Get-RemoteFile([string]$remote, [string]$name) {
     $dst = Join-Path $ev $name
@@ -76,7 +83,7 @@ foreach ($d in @('configs\wazuh01-os', 'scripts\wazuh01', 'tests\wazuh01')) {
 $envLines = @("# .env.wazuh01 — sinh bởi wazuh01-t008.ps1 từ .env (chỉ khoá không bí mật) $ts")
 foreach ($k in @('WAZUH_MGMT_IFACE', 'WAZUH_NAT_IFACE', 'WAZUH_NAT_IP', 'NAT_VMNET_CIDR', 'NAT_VMNET_GW', 'SOAR_WEBHOOK_PORT')) { $envLines += "$k=$($labEnv[$k])" }
 $envLines += "WAZUH_ADMIN_USER=$($ssh.Target.Split('@')[0])"
-[IO.File]::WriteAllText((Join-Path $stage '.env.wazuh01'), (($envLines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
+Set-LabUtf8File -Path (Join-Path $stage '.env.wazuh01') -Text (($envLines -join "`n") + "`n")
 Invoke-Ssh 'rm -rf ~/soc-lab-staging' | Out-Null
 & scp @($ssh.Args) -r -q $stage "$($ssh.Target):soc-lab-staging"
 if ($LASTEXITCODE -ne 0) { throw 'scp staging thất bại.' }
@@ -114,16 +121,17 @@ try {
     Write-Host "`n>>> Nhập mật khẩu sudo của $($ssh.Target.Split('@')[0]) khi được hỏi (một lần). Toàn bộ mất ~8–10 phút. <<<`n" -ForegroundColor Yellow
     $iArgs = @($ssh.Args | ForEach-Object { if ($_ -eq 'BatchMode=yes') { 'BatchMode=no' } else { $_ } })
     $remote = 'set -e; sudo bash ~/soc-lab-staging/scripts/wazuh01/bootstrap-opt.sh >/dev/null && echo BOOTSTRAP OK; ' +
-              'sudo /opt/soc-lab/scripts/wazuh01/harden-egress.sh --apply; sudo /opt/soc-lab/tests/wazuh01/t008-probe.sh'
+              "sudo /opt/soc-lab/scripts/wazuh01/harden-egress.sh --apply; sudo /opt/soc-lab/tests/wazuh01/$probeScript"
     & ssh @iArgs -t $ssh.Target $remote
     $probeExit = $LASTEXITCODE
     $jr = Receive-Job -Job $job -Wait -AutoRemoveJob; $job = $null
     Write-Run ($jr | Out-String).Trim()
-    if ($jr -match 'NIC NAT KẾT NỐI') { $nicConnected = $true; Add-SnapshotNote -Vm 'wazuh01' -Text 'T008: NIC NAT kết nối SAU khi áp bộ lọc egress (không phải cửa sổ provisioning)' }
-    Write-Run "apply+probe exit=$probeExit"
-    Get-RemoteFile 't008-probe.txt' 't008-probe.txt'
+    if ($jr -match 'NIC NAT KẾT NỐI') { $nicConnected = $true; Add-SnapshotNote -Vm 'wazuh01' -Text "T008$(if ($Recheck) { ' recheck' }): NIC NAT kết nối SAU khi áp bộ lọc egress (không phải cửa sổ provisioning)" }
+    Write-Run "apply+$probeScript exit=$probeExit"
+    Get-RemoteFile $probeOut $probeOut
     if ($probeExit -ne 0 -or -not $nicConnected) { throw "Apply/probe chưa xong (exit $probeExit). Xem output phía trên và $ev." }
 
+    if (-not $Recheck) {   # -Recheck: bỏ reboot; finally bên dưới vẫn ngắt NIC NAT + lấy log
     # --- 5. Reboot ---
     Write-Run "REBOOT wazuh01 (vmrun reset soft)"
     Invoke-Vmrun -Vmrun $vmrun -Arguments @('reset', $vmx, 'soft') | Out-Null
@@ -138,8 +146,9 @@ try {
     Write-Run "NIC NAT KẾT NỐI sau reboot: carrier=$(Get-Carrier)"
     $pb = & ssh @($ssh.Args) $ssh.Target "bash /opt/soc-lab/tests/wazuh01/t008-postboot.sh $natIf" 2>&1
     $pbFile = Join-Path $ev 't008-postboot.txt'
-    [IO.File]::WriteAllText($pbFile, (($pb | Out-String)), (New-Object Text.UTF8Encoding($false))); Hide-Sensitive $pbFile
+    Set-LabUtf8File -Path $pbFile -Text ($pb | Out-String); Hide-Sensitive $pbFile
     Write-Run "postboot xong → t008-postboot.txt"
+    }
 }
 finally {
     if ($job) { Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue }
@@ -153,4 +162,4 @@ finally {
     if ($c -ne '0') { Write-Host "CẢNH BÁO: NIC NAT chưa mất carrier — kiểm tay ngay!" -ForegroundColor Red }
 }
 Write-Host "`nXong. Bằng chứng: $ev  — báo Claude để phân tích." -ForegroundColor Green
-Select-String -Path (Join-Path $ev 't008-*.txt') -Pattern '^(FAIL C|### KẾT QUẢ)' | ForEach-Object { $_.Line }
+Select-String -Path (Join-Path $ev '*.txt') -Pattern '^(FAIL C|### KẾT QUẢ)' | ForEach-Object { $_.Line }

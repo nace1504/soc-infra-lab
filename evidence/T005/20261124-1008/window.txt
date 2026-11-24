@@ -1,4 +1,4 @@
-﻿2026-11-24T10:08:47Z OPEN  provisioning window wazuh01/ethernet1 (T005: cài + join Tailscale)
+2026-11-24T10:08:47Z OPEN  provisioning window wazuh01/ethernet1 (T005: cài + join Tailscale)
 2026-11-24T10:08:49Z carrier sau connect: 1 | ens33            UP             XX:XX:XX:XX:XX:XX <BROADCAST,MULTICAST,UP,LOWER_UP>
 2026-11-24T10:09:37Z join exit=0
 2026-11-24T10:09:42Z CLOSE provisioning window — carrier sau disconnect (SSH qua NIC1): 0 | ens33            DOWN           XX:XX:XX:XX:XX:XX <NO-CARRIER,BROADCAST,MULTICAST,UP>

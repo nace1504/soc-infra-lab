@@ -1,0 +1,10 @@
+2026-11-24T10:42:10Z STAGING xong (~/soc-lab-staging)
+2026-11-24T10:42:13Z NIC NAT trước apply: carrier=0 (kỳ vọng 0)
+2026-11-24T10:42:13Z APPLY + PROBE: phiên SSH tương tác (nhập mật khẩu sudo)
+2026-11-24T10:46:58Z JOB: 2026-11-24T10:42:24Z dead-man xác nhận bằng SSH mới (sshd nghe: 10.10.40.10:22); 2026-11-24T10:42:24Z NIC NAT KẾT NỐI (bộ lọc đã áp)
+2026-11-24T10:46:58Z apply+probe exit=0
+2026-11-24T10:46:59Z REBOOT wazuh01 (vmrun reset soft)
+2026-11-24T10:47:49Z SSH lên lại sau reboot; NIC NAT carrier=1 (kỳ vọng 0: startConnected=FALSE)
+2026-11-24T10:47:52Z NIC NAT KẾT NỐI sau reboot: carrier=1
+2026-11-24T10:48:44Z postboot xong → t008-postboot.txt
+2026-11-24T10:48:48Z NIC NAT NGẮT (cuối T008): carrier=0 qua SSH trên NIC mgmt

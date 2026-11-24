@@ -191,15 +191,43 @@ function Clear-ProvisionState {
     if (Test-Path $script:ProvisionStateFile) { Remove-Item -Path $script:ProvisionStateFile -Confirm:$false }
 }
 
+$script:Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+function Initialize-LabConsole {
+    <#
+      PowerShell 5.1 giải mã stdout của exe ngoài (ssh.exe, vmrun) bằng [Console]::OutputEncoding (mặc định code
+      page OEM, vd. 437) → tiếng Việt UTF-8 từ VM thành mojibake ("ΓÇö"). Gọi ở đầu mọi script host đọc output ssh.
+    #>
+    [Console]::OutputEncoding = $script:Utf8NoBom
+    $global:OutputEncoding = $script:Utf8NoBom
+}
+
+function ConvertTo-LabLf {
+    param([string]$Text)
+    return ($Text -replace "`r`n", "`n")
+}
+
+function Set-LabUtf8File {
+    <# Ghi file UTF-8 KHÔNG BOM, xuống dòng LF (Set-Content -Encoding UTF8 của PS 5.1 thêm BOM + CRLF) #>
+    param([string]$Path, [string]$Text)
+    [IO.File]::WriteAllText($Path, (ConvertTo-LabLf $Text), $script:Utf8NoBom)
+}
+
+function Add-LabUtf8Line {
+    <# Nối một dòng vào file, UTF-8 không BOM, LF #>
+    param([string]$Path, [string]$Text)
+    [IO.File]::AppendAllText($Path, (ConvertTo-LabLf $Text) + "`n", $script:Utf8NoBom)
+}
+
 function Add-SnapshotNote {
     <# Ghi một dòng vào docs/snapshots/<vm>.md (constitution II: snapshot notes) #>
     param([string]$Vm, [string]$Text)
     $dir = Join-Path $script:RepoRoot 'docs\snapshots'
     if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
     $file = Join-Path $dir ($Vm + '.md')
-    if (-not (Test-Path $file)) { Set-Content -Path $file -Value "# Snapshot notes: $Vm`n" -Encoding UTF8 }
+    if (-not (Test-Path $file)) { Set-LabUtf8File -Path $file -Text "# Snapshot notes: $Vm`n" }
     $ts = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm') + ' UTC'
-    Add-Content -Path $file -Value "- $ts — $Text" -Encoding UTF8
+    Add-LabUtf8Line -Path $file -Text "- $ts — $Text"
 }
 
 Export-ModuleMember -Function *

@@ -30,6 +30,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'LabCommon.psm1') -Force
+Initialize-LabConsole   # giải mã output ssh.exe/vmrun bằng UTF-8 (PS 5.1)
 
 $labEnv = Read-LabEnv
 $vmrun = Get-LabVmrunPath -LabEnv $labEnv
@@ -120,7 +121,8 @@ catch {
     throw 'Không kiểm được egress của wazuh01.'
 }
 # sudo -n: không bao giờ chờ mật khẩu; chỉ chạy được nhờ /etc/sudoers.d/soc-lab (bootstrap-opt.sh)
-$checkCmd = 'sudo -n /opt/soc-lab/tests/wazuh01/egress-check.sh'
+# --require-online 120: kênh chỉ coi là 'on' khi tailscaled thật sự online qua bộ lọc egress (C17)
+$checkCmd = 'sudo -n /opt/soc-lab/tests/wazuh01/egress-check.sh --require-online 120'
 if ($labEnv.ContainsKey('WAZUH_EGRESS_CHECK') -and $labEnv['WAZUH_EGRESS_CHECK']) { $checkCmd = $labEnv['WAZUH_EGRESS_CHECK'] }
 Write-Host "egress-check: ssh $($ssh.Target) $checkCmd"
 & ssh @($ssh.Args) $ssh.Target $checkCmd

@@ -32,8 +32,19 @@ Lưu ý an toàn: với kết quả trên, `Get-NicRuntimeConnected` hiện tạ
 ngay cả khi nó đang kết nối → `lab-netcheck.ps1` có thể PASS sai. Chưa dùng `lab-netcheck.ps1` làm bằng
 chứng cô lập cho tới khi SP5 kết luận.
 
+## Quan sát thêm (T008, 2026-11-24) — `vmrun reset soft` giữ trạng thái kết nối NIC
+
+`evidence/T008/20261124-1042/host-run.txt`: NIC NAT đã được `connectNamedDevice` trước khi `vmrun reset <vmx> soft`;
+sau reset SSH thấy `carrier=1`. Đây là hành vi đúng: `reset soft` chỉ khởi động lại **guest** trong cùng tiến trình
+VM, trạng thái kết nối runtime của `ethernet1` được giữ; `ethernet1.startConnected = "FALSE"` chỉ áp dụng lúc **bật
+nguồn**. Vì vậy **không** phải bằng chứng `startConnected` hỏng, và cũng không nói gì về `readVariable`.
+Hệ quả vận hành: reboot guest (kể cả `sudo reboot` trong VM) **không** ngắt kênh — chỉ `disconnectNamedDevice` hoặc
+tắt nguồn mới ngắt.
+
 ## Còn phải làm (T010)
 
 - Chạy đủ 3 lần connect/disconnect theo T010, thử thêm biến khác (vd. `readVariable runtimeConfig
   ethernet1.connectionType`, `guestVar`, `vmrun getGuestIPAddress`) trước khi kết luận.
+- **Power cycle**: với NIC đang cắm, `vmrun stop <vmx> soft` → `vmrun start <vmx> nogui` → đọc carrier qua SSH
+  (kỳ vọng 0 vì `startConnected = FALSE`); so với `reset soft` (carrier giữ nguyên). Ghi cả hai vào bảng T010.
 - Ghi kết luận Đạt/Không đạt và sửa đúng mục nêu trong T010.

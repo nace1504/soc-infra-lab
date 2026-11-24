@@ -205,6 +205,80 @@ Phase 3 (T031–T034: cert, `install.sh` Wazuh). T032 đã quy định cài tron
 nên bộ lọc áp từ T008 không làm kẹt: cửa sổ mở 80/443 + DNS cho mọi tiến trình trong thời gian có hạn, có log, tự
 đóng. Agent/syslog/dashboard của Wazuh đi trên NIC mgmt (`[M1]` không đổi), API/Indexer qua tailscale0 (`[T1]`).
 
-## 8. Kết quả T008
+## 8. Kết quả T008 (chạy 2026-11-24 10:42–10:48Z)
 
-(chưa chạy)
+Bằng chứng: `evidence/T008/20261124-1042/` (`host-run.txt`, `harden.log`, `t008-probe.txt`, `t008-postboot.txt`,
+`egress-window.log`). Bộ lọc áp **trước** khi cắm NIC NAT; dead-man xác nhận bằng SSH mới (10:42:24Z, sshd nghe
+`10.10.40.10:22`), NIC NAT kết nối 10:42:24Z → ngắt 10:48:48Z (carrier=0 qua SSH NIC mgmt). Không có cửa sổ
+provisioning không lọc nào.
+
+### 8.1 Kết quả theo tiêu chí
+
+| Tiêu chí | Kết quả | Dòng bằng chứng |
+|---|---|---|
+| `-m cgroup` (root) | ✅ | `[!] --path path  Recursively match path relative to cgroup2 root` |
+| (b) tailscaled online | ✅ | sau apply: `C17 online sau 30s`; restart: 15 s; `kill -9`: 6 s; sau reboot: `online sau 0s`; DERP `home is now derp-3 (sin)` |
+| Luật khớp gói thật | ✅ | counter: R1 `3 pkts`, R3 `252 pkts / 67403 bytes`, DIAG `42` |
+| (a) tiến trình khác bị chặn | ✅ | `curl --interface ens33 https://1.1.1.1` exit 28, `http://1.1.1.1` exit 28, `wget` exit 4, `ping` 100% loss, `apt-get update` `Temporary failure resolving` (apt trả exit 0 kèm `W:` — đánh giá theo nội dung), `systemd-run … curl` (service khác trong system.slice) exit 28; sau reboot (user thường) tương tự, `apt-helper` exit 124 |
+| (a) log | ✅ | `[UFW EGRESS BLOCK] … OUT=ens33 … DST=1.1.1.1 … DPT=443 SYN` và `PROTO=ICMP TYPE=8`; `/var/log/ufw.log` có 29 dòng |
+| (c) forwarding | ✅ | `net.ipv4.ip_forward = 0`, `net.ipv6.conf.all.forwarding = 0` (trước và sau reboot) |
+| IPv6 NIC NAT | ✅ | `ping -6 -I ens33` → `Network is unreachable` (không địa chỉ v6) |
+| ts-input (K2) | ✅ **rủi ro có thật, đã xử lý** | TRƯỚC: `-A ts-input -i tailscale0 -j ACCEPT` (accept mọi gói vào tailscale0, đứng trước ufw) → `tailscale set --netfilter-mode=off` (NetfilterMode 2→0) → SAU: không còn chain `ts-*`; tailscale0 chỉ còn `--dports 55000,9200` (v4+v6) + [T0] chống giả mạo |
+| sshd ListenAddress | ✅ | `LISTEN 10.10.40.10:22` (trước/sau reboot); SSH host không gián đoạn |
+| Restart / kill → luật nạp lại | ✅ | cgroup inode `3503 → 7519` (restart) → `7568` (kill); tailscaled online lại (luật khớp cgroup mới) |
+| Reboot | ✅ | ufw + chain nạp ở ExecStartPre (`tailscaled-egress-refresh: OK … [R1 R3]`), online 0 s, (a)(c) giữ |
+| `ufw reload` fail-closed | ❌ **chưa kiểm được** | `ufw reload` **crash** `UnicodeEncodeError … '—'` (xem 8.3) |
+| Cửa sổ tự đóng | ⚠️ một nửa | chain về 0 luật nhưng state còn, không có dòng CLOSE (xem 8.3) |
+| egress-check | ❌ C08 (cả 3 lần), C09 (lần cuối) | lỗi của script kiểm, không phải của bộ lọc (xem 8.3) |
+
+### 8.2 Quyết định luật (chốt 2026-11-24): chỉ **R1 (UDP sport 41641) + R3 (TCP 443)**
+
+Không bật R2 (UDP 3478), R4/R5 (DNS), R6 (TCP 80). Luật DIAG đếm gói của tailscaled không khớp R1/R3 (bị DROP)
+từ lúc NIC NAT kết nối tới hết probe: **56 gói** = TCP 80 ×31, UDP 5351 ×13, UDP 1900 ×12 (sau reboot thêm 20:
+12/5/3). Tailscaled vẫn online (30 s sau apply, 0 s sau reboot), DERP home `sin` qua 443.
+
+| Cổng | Bản chất (dò phụ của tailscaled) | Vì sao không cần |
+|---|---|---|
+| TCP 80 ×31 | dò **captive portal** (HTTP không TLS tới DERP/điểm kiểm tra của Tailscale; đích cụ thể không có trong 3 dòng mẫu — giả định theo hành vi Tailscale) | control + DERP chạy hết trên 443 (R3); online không chậm |
+| UDP 5351 ×13 | **NAT-PMP/PCP** tới gateway VMnet8 `192.168.111.2` (xin port-mapping) | NAT VMware không cần mở cổng; tailscaled dùng DERP/hole-punch |
+| UDP 1900 ×12 | **UPnP SSDP** tới gateway + `239.255.255.250` | như trên |
+| UDP 3478 | 0 gói DIAG | STUN đi từ socket magicsock (sport 41641) → R1 đã đủ |
+| UDP/TCP 53 | 0 gói DIAG | tailscaled không tự gửi DNS ra NIC NAT |
+
+Bổ sung sau phân tích: các gói dò trên **cũng rơi xuống [E1] LOG** → `[UFW EGRESS BLOCK]` (24 dòng trong ~1,5 phút
+sau reboot) → sẽ sinh **100410 giả** liên tục. Thêm `QUIET_DROP="Q1 Q2"` vào `tailscaled-egress.conf`: DROP **không
+log** đúng UDP 1900/5351 và TCP 80 **của cgroup tailscaled** (không mở gì; tiến trình khác vẫn bị log + DROP; gói
+tailscaled tới cổng khác vẫn bị log). `DIAG=no` (đã đo xong; bật lại khi chẩn đoán, vd. SP2).
+
+**Rủi ro DNS** — giả định: tailscaled **không cần DNS hệ thống** khi kết nối lại. Căn cứ: DNS hệ thống không hoạt động
+(resolver chỉ có `10.10.40.254`, chưa tồn tại → `curl https://example.com` "Resolving timed out", apt "Temporary failure
+resolving") nhưng tailscaled vẫn online sau restart, `kill -9`, reboot; 0 gói DNS trong DIAG. Cơ chế (theo thiết kế
+Tailscale, chưa tách riêng để chứng minh): địa chỉ control/DERP lấy từ DialPlan + DERP map đã lưu trong state và danh
+sách IP dự phòng biên dịch sẵn; tra cứu tên khi cần đi qua bootstrap DNS trên HTTPS 443 (R3).
+Kịch bản **làm hỏng** giả định:
+1. `wazuh01` offline lâu (vd. khôi phục snapshot cũ nhiều tháng) trong khi Tailscale đổi IP control/DERP → IP đã lưu và
+   IP dự phòng trong bản 1.104.7 đều cũ → không tới control.
+2. State bị xoá / cài lại tailscaled / join lại tailnet → mất DialPlan, DERP map → chỉ còn IP biên dịch sẵn.
+3. Nâng cấp tailscaled sang bản đổi cơ chế bootstrap (bỏ IP dự phòng, bắt buộc DNS hệ thống).
+4. Đồng hồ VM sai (TLS tới control lỗi — triệu chứng giống mất DNS); hiện chưa có NTP (chờ `fw01`).
+5. Dịch vụ điều phối chặn/đổi đường bootstrap DNS (ngoài tầm kiểm soát).
+
+Xử lý khi xảy ra: mở cửa sổ egress có giới hạn (`--open-apt`, cho DNS tới gateway) để tailscaled làm mới state, đóng
+lại; không mở DNS vĩnh viễn (trái constitution I). SP2 (T009) kiểm có chủ đích (restart/reboot khi không có DNS,
+đo thời gian online, MagicDNS).
+
+### 8.3 Lỗi phát hiện và đã sửa (cần chạy lại: `wazuh01-t008.ps1 -Recheck`)
+
+| # | Lỗi | Nguyên nhân | Sửa |
+|---|---|---|---|
+| F1 | **`ufw reload` crash** `UnicodeEncodeError: 'ascii' codec can't encode character '—'` | ufw ghi lại `/etc/ufw/ufw.conf` bằng codec ascii khi reload/enable/disable; file có chú thích tiếng Việt + "—" → mọi `ufw reload/disable` (kể cả **dead-man revert và lệnh gỡ qua console**) đều crash | `ufw.conf`, `/etc/default/ufw` chỉ còn ASCII (lý do chuyển vào tài liệu này); `harden-egress.sh --apply` từ chối cài nếu 2 file có ký tự ngoài ASCII |
+| F2 | C08 FAIL `có luật không giới hạn cgroup` | `iptables -S` in `--path "system.slice/…"` **có dấu nháy**; `--check` tìm chuỗi không nháy. Kèm: `iptables -C` (nft 1.8.7) in luật ra stdout → rác trong output | regex chấp nhận có/không nháy (đã thử 3 trường hợp đúng/sai); `-C … >/dev/null` |
+| F3 | Cửa sổ tự đóng một nửa (chain rỗng, state còn, không log CLOSE) → C09 FAIL lần cuối | `--close` chạy **trong** service `soc-lab-egress-window-close`, rồi `systemctl stop` chính service đó → systemd kill script trước khi ghi log/xoá state | chỉ dừng `.timer`, không dừng `.service`; C09 phân biệt đóng / mở / lệch và chờ ≤ 20 s nếu đã quá hạn (không race) |
+| F4 | `t008-postboot.txt` mojibake (`ΓÇö`), file host có BOM + CRLF | PowerShell 5.1 giải mã stdout `ssh.exe` bằng code page OEM 437; `Add-Content -Encoding UTF8` thêm BOM | `Initialize-LabConsole` (UTF-8) + `Set-LabUtf8File`/`Add-LabUtf8Line` (UTF-8 không BOM, LF) trong `LabCommon.psm1`; sửa các file evidence cũ (đảo cp437→UTF-8, bỏ BOM/CRLF) |
+
+### 8.4 NIC NAT sau `vmrun reset soft`
+
+`host-run.txt`: sau reset, `carrier=1` (đã ghi "kỳ vọng 0"). Kỳ vọng ghi sai: `reset soft` là **khởi động lại guest
+trong cùng tiến trình VM** — trạng thái kết nối runtime của `ethernet1` (đã cắm từ trước) được giữ; `startConnected`
+chỉ áp dụng khi **bật nguồn** VM. Đây **không** phải bằng chứng `startConnected = FALSE` hỏng. Kiểm đúng: power
+cycle (`vmrun stop soft` → `start`) rồi đọc carrier qua SSH — đưa vào T010 (SP5).

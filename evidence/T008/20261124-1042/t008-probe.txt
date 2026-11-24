@@ -1,0 +1,247 @@
+### T008 probe — wazuh01 2026-11-24T10:42:22Z
+
+=== 0. chờ host xác nhận dead-man (SSH mới) + kết nối NIC NAT (10:42:22Z)
+deadman-ok: có ; carrier ens33=1
+
+=== 0b. iptables hỗ trợ -m cgroup (root) + chain ts-* (K2, ghi bởi --apply) (10:42:28Z)
+cgroup match options:
+[!] --path path                 Recursively match path relative to cgroup2 root
+[!] --cgroup classid            Match cgroup classid, can't be used with --path
+--- ts-* chains TRƯỚC (iptables-save | grep ts-)
+:ts-forward - [0:0]
+:ts-input - [0:0]
+-A INPUT -j ts-input
+-A FORWARD -j ts-forward
+-A ts-forward -i tailscale0 -j MARK --set-xmark 0x40000/0xff0000
+-A ts-forward -m mark --mark 0x40000/0xff0000 -j ACCEPT
+-A ts-forward -s 100.64.0.0/10 -o tailscale0 -j DROP
+-A ts-forward -o tailscale0 -j ACCEPT
+-A ts-input -s 100.XXX.XXX.XXX/32 -i lo -j ACCEPT
+-A ts-input -i tailscale0 -j ACCEPT
+-A ts-input -p udp -m udp --dport 41641 -j ACCEPT
+-A ts-input -s 100.115.92.0/23 ! -i tailscale0 -j RETURN
+-A ts-input -s 100.64.0.0/10 ! -i tailscale0 -j DROP
+:ts-postrouting - [0:0]
+-A POSTROUTING -j ts-postrouting
+-A ts-postrouting -m mark --mark 0x40000/0xff0000 -j MASQUERADE
+2026-11-24T10:42:21Z tailscale set --netfilter-mode=off (trước: NetfilterMode=2)
+--- ts-* chains SAU
+(không có)
+2026-11-24T10:42:22Z sshd nghe: 10.10.40.10:22 
+2026-11-24T10:42:22Z APPLY xong
+
+=== 1. egress-check (sau apply, chờ online ≤ 120 s) (10:42:28Z)
+### egress-check wazuh01 2026-11-24T10:42:28Z
+PASS C01-ufw-active                     ufw Status: active
+PASS C02-ufw-default                    deny incoming/outgoing
+PASS C03-before-rules                   /etc/ufw/before.rules == render
+PASS C04-before6-rules                  /etc/ufw/before6.rules == render
+PASS C05-ufw-conf                       /etc/ufw/ufw.conf == repo
+PASS C06-default-ufw                    /etc/default/ufw == repo
+PASS C07-nat-drop                       -o ens33 jump+LOG+DROP có
+FAIL C08-tailscaled-chain               ufw-soc-tailscaled-out  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+DROP  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+CHECK FAIL: có luật không giới hạn cgroup system.slice/tailscaled.service
+PASS C09-window-closed                  cửa sổ egress đóng
+PASS C10-dropin-tailscaled              drop-in ExecStartPre == repo
+PASS C11-no-forward                     ip_forward=0, v6 forwarding=0
+PASS C12-tailscale-prefs                routes rỗng, RouteAll/RunSSH false, tag:wazuh, netfilter off
+PASS C13-tailscale0-input               không chain ts-*, tailscale0 chỉ accept 55000,9200
+PASS C14-antispoof                      [T0] 100.64/10 ! tailscale0 DROP
+PASS C15-sshd-listen                    sshd chỉ nghe 10.10.40.10:22
+PASS C16-tailscale-running              BackendState=Running (Online=False)
+PASS C17-tailscale-online               online sau 30s
+### KẾT QUẢ: FAIL (1 mục)
+→ egress-check exit=1
+
+=== 2. (b) tailscaled online + counter luật cgroup (10:42:58Z)
+online sau 0s
+Chain ufw-soc-tailscaled-out (1 references)
+    pkts      bytes target     prot opt in     out     source               destination         
+       3      204 ACCEPT     udp  --  *      *       0.0.0.0/0            0.0.0.0/0            cgroup system.slice/tailscaled.service udp spt:41641 /* SOC-LAB R1 tailscaled magicsock */
+     252    67403 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            cgroup system.slice/tailscaled.service tcp dpt:443 /* SOC-LAB R3 tailscaled control+derp */
+      42     1890 LOG        all  --  *      *       0.0.0.0/0            0.0.0.0/0            cgroup system.slice/tailscaled.service limit: avg 30/min burst 50 /* SOC-LAB DIAG */ LOG flags 0 level 4 prefix "[TS EGRESS DIAG] "
+
+=== 3. (a) tiến trình KHÁC tailscaled bị chặn (kỳ vọng exit ≠ 0 tất cả) (10:42:58Z)
+$ curl -sS -m5 https://example.com -o /dev/null
+curl: (28) Resolving timed out after 5000 milliseconds
+→ exit=28
+$ curl -sS -m5 --interface ens33 https://1.1.1.1 -o /dev/null
+curl: (28) Connection timed out after 5001 milliseconds
+→ exit=28
+$ curl -sS -m5 --interface ens33 http://1.1.1.1 -o /dev/null
+curl: (28) Connection timed out after 5002 milliseconds
+→ exit=28
+$ wget -q -T5 -t1 -O /dev/null http://1.1.1.1
+→ exit=4
+$ ping -c2 -W2 1.1.1.1
+PING 1.1.1.1 (1.1.1.1) 56(84) bytes of data.
+
+--- 1.1.1.1 ping statistics ---
+2 packets transmitted, 0 received, 100% packet loss, time 1015ms
+
+→ exit=1
+$ apt-get update -o Acquire::Retries=0 -o Acquire::http::Timeout=5 -o Acquire::https::Timeout=5
+W: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/jammy/InRelease  Temporary failure resolving 'archive.ubuntu.com'
+W: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/jammy-updates/InRelease  Temporary failure resolving 'archive.ubuntu.com'
+W: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/jammy-backports/InRelease  Temporary failure resolving 'archive.ubuntu.com'
+W: Failed to fetch http://security.ubuntu.com/ubuntu/dists/jammy-security/InRelease  Temporary failure resolving 'security.ubuntu.com'
+W: Failed to fetch https://pkgs.tailscale.com/stable/ubuntu/dists/jammy/InRelease  Temporary failure resolving 'pkgs.tailscale.com'
+W: Some index files failed to download. They have been ignored, or old ones used instead.
+→ exit=0
+# tiến trình trong một service khác của system.slice (không phải tailscaled):
+$ systemd-run --quiet --wait --pipe -p RuntimeMaxSec=20 curl -sS -m5 --interface ens33 https://1.1.1.1 -o /dev/null
+curl: (28) Connection timed out after 5000 milliseconds
+→ exit=28
+
+=== 4. (a-log) log chặn có giới hạn tốc độ (10:44:22Z)
+[UFW EGRESS BLOCK] OUT=ens33: 9 dòng; mẫu:
+2026-11-24T10:44:17+0000 wazuh01 kernel: [UFW EGRESS BLOCK] IN= OUT=ens33 SRC=192.168.111.10 DST=1.1.1.1 LEN=60 TOS=0x00 PREC=0x00 TTL=64 ID=14316 DF PROTO=TCP SPT=50778 DPT=443 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-24T10:44:18+0000 wazuh01 kernel: [UFW EGRESS BLOCK] IN= OUT=ens33 SRC=192.168.111.10 DST=1.1.1.1 LEN=60 TOS=0x00 PREC=0x00 TTL=64 ID=14317 DF PROTO=TCP SPT=50778 DPT=443 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-24T10:44:20+0000 wazuh01 kernel: [UFW EGRESS BLOCK] IN= OUT=ens33 SRC=192.168.111.10 DST=1.1.1.1 LEN=60 TOS=0x00 PREC=0x00 TTL=64 ID=14318 DF PROTO=TCP SPT=50778 DPT=443 WINDOW=64240 RES=0x00 SYN URGP=0 
+/var/log/ufw.log có prefix: 29 dòng
+
+=== 5. (c) forwarding (10:44:22Z)
+net.ipv4.ip_forward = 0
+net.ipv6.conf.all.forwarding = 0
+
+=== 6. IPv6 trên NIC NAT (kỳ vọng thất bại) (10:44:22Z)
+$ ping -6 -c2 -W2 -I ens33 2001:4860:4860::8888
+ping: connect: Network is unreachable
+→ exit=2
+
+=== 7. ts-input / tailscale0 input (K2): chỉ 55000,9200 được accept (10:44:22Z)
+-A ufw-before-input -s 100.64.0.0/10 ! -i tailscale0 -j DROP
+-A ufw-before-input -i tailscale0 -p tcp -m multiport --dports 55000,9200 -j ACCEPT
+-A ufw-before-output -o tailscale0 -p tcp -m tcp --dport 8443 -j ACCEPT
+-A ufw-before-output -d 100.100.100.100/32 -o tailscale0 -p udp -m udp --dport 53 -j ACCEPT
+-A ufw-before-output -d 100.100.100.100/32 -o tailscale0 -p tcp -m tcp --dport 53 -j ACCEPT
+-A ufw6-before-input -s fd7a:115c:a1e0::/48 ! -i tailscale0 -j DROP
+-A ufw6-before-input -i tailscale0 -p tcp -m multiport --dports 55000,9200 -j ACCEPT
+-A ufw6-before-output -o tailscale0 -p tcp -m tcp --dport 8443 -j ACCEPT
+-A ufw6-before-output -d fd7a:115c:a1e0::53/128 -o tailscale0 -p udp -m udp --dport 53 -j ACCEPT
+-A ufw6-before-output -d fd7a:115c:a1e0::53/128 -o tailscale0 -p tcp -m tcp --dport 53 -j ACCEPT
+NetfilterMode: 0
+
+=== 8. restart tailscaled → ExecStartPre nạp lại luật cgroup (10:44:22Z)
+restart exit=0
+cgroup inode: 3503 → 7519
+ufw-soc-tailscaled-out  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+DROP  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+CHECK FAIL: có luật không giới hạn cgroup system.slice/tailscaled.service
+online sau 15s
+(tính từ restart: 17s)
+
+=== 9. kill -9 tailscaled (Restart=on-failure) → luật vẫn khớp cgroup mới (10:44:39Z)
+tailscaled: active, inode 7568
+ufw-soc-tailscaled-out  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+DROP  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+CHECK FAIL: có luật không giới hạn cgroup system.slice/tailscaled.service
+online sau 6s
+
+=== 10. ufw reload → chain rỗng (fail-closed) → refresh → PASS (10:44:50Z)
+Traceback (most recent call last):
+  File "/usr/sbin/ufw", line 147, in <module>
+    res = ui.do_action(pr.action, "", "", pr.force)
+  File "/usr/lib/python3/dist-packages/ufw/frontend.py", line 671, in do_action
+    self.set_enabled(False)
+  File "/usr/lib/python3/dist-packages/ufw/frontend.py", line 199, in set_enabled
+    self.backend.set_default(self.backend.files['conf'], \
+  File "/usr/lib/python3/dist-packages/ufw/backend.py", line 336, in set_default
+    ufw.util.write_to_file(fd, line)
+  File "/usr/lib/python3/dist-packages/ufw/util.py", line 256, in write_to_file
+    rc = os.write(fd, bytes(out, 'ascii'))
+UnicodeEncodeError: 'ascii' codec can't encode character '\u2014' in position 20: ordinal not in range(128)
+ufw reload exit=1
+ufw-soc-tailscaled-out  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+DROP  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+CHECK FAIL: có luật không giới hạn cgroup system.slice/tailscaled.service
+→ check sau reload exit=1 (kỳ vọng 1)
+ufw-soc-tailscaled-out  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+DROP  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+tailscaled-egress-refresh: OK — ufw-soc-tailscaled-out = [R1 R3] DIAG=yes, cgroup system.slice/tailscaled.service inode 7568, ra ens33
+ufw-soc-tailscaled-out  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+DROP  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+CHECK FAIL: có luật không giới hạn cgroup system.slice/tailscaled.service
+online sau 0s
+
+=== 11. cửa sổ egress (--open-apt 1 phút, tự đóng) (10:44:51Z)
+2026-11-24T10:44:51Z OPEN window minutes=1 deadline=2026-11-24T10:45:51Z by=nguyen reason=t008-auto-close-test nat=ens33 allow=tcp80,443+dns:192.168.111.2
+ufw: Status: active
+chain ufw-soc-tailscaled-out: 3 luật
+chain ufw-soc-egress-window: 4 luật
+cửa sổ: MỞ
+  opened_epoch=1795517091
+  opened_utc=2026-11-24T10:44:51Z
+  deadline_utc=2026-11-24T10:45:51Z
+  by=nguyen
+  reason=t008-auto-close-test
+Tue 2026-11-24 10:45:51 UTC 59s left           n/a                         n/a       soc-lab-egress-window-close.timer soc-lab-egress-window-close.service
+Tue 2026-11-24 10:46:20 UTC 1min 28s left      n/a                         n/a       soc-lab-deadman.timer             soc-lab-deadman.service
+$ apt-get update -o Acquire::Retries=0
+Get:38 http://archive.ubuntu.com/ubuntu jammy-backports/universe amd64 Packages [30.8 kB]
+Get:39 http://archive.ubuntu.com/ubuntu jammy-backports/universe Translation-en [16.9 kB]
+Get:40 http://archive.ubuntu.com/ubuntu jammy-backports/universe amd64 c-n-f Metadata [676 B]
+Get:41 http://archive.ubuntu.com/ubuntu jammy-backports/multiverse amd64 c-n-f Metadata [116 B]
+Fetched 29.1 MB in 9s (3,134 kB/s)
+Reading package lists...
+→ exit=0
+# chờ timer tự đóng (≤ 100 s)
+ufw: Status: active
+chain ufw-soc-tailscaled-out: 3 luật
+chain ufw-soc-egress-window: 0 luật
+cửa sổ: MỞ
+  opened_epoch=1795517091
+  opened_utc=2026-11-24T10:44:51Z
+  deadline_utc=2026-11-24T10:45:51Z
+  by=nguyen
+  reason=t008-auto-close-test
+$ curl -sS -m5 --interface ens33 https://1.1.1.1 -o /dev/null
+curl: (28) Connection timed out after 5002 milliseconds
+→ exit=28
+2026-11-24T10:44:51Z OPEN window minutes=1 deadline=2026-11-24T10:45:51Z by=nguyen reason=t008-auto-close-test nat=ens33 allow=tcp80,443+dns:192.168.111.2
+
+=== 12. ĐO TCP 80 / UDP 3478 / DNS của tailscaled (luật DIAG, từ lúc NIC NAT kết nối) (10:46:57Z)
+tổng dòng DIAG (gói của tailscaled KHÔNG khớp R1/R3, bị DROP): 56
+theo PROTO/DPT:
+     31 TCP 80
+     13 UDP 5351
+     12 UDP 1900
+PROTO không có cổng (ICMP...):
+mẫu:
+2026-11-24T10:44:55+0000 wazuh01 kernel: [TS EGRESS DIAG] IN= OUT=ens33 SRC=192.168.111.10 DST=192.168.111.2 LEN=122 TOS=0x00 PREC=0x00 TTL=64 ID=42534 DF PROTO=UDP SPT=52216 DPT=1900 LEN=102 MARK=0x80000 
+2026-11-24T10:44:55+0000 wazuh01 kernel: [TS EGRESS DIAG] IN= OUT=ens33 SRC=192.168.111.10 DST=239.255.255.250 LEN=122 TOS=0x00 PREC=0x00 TTL=1 ID=3494 DF PROTO=UDP SPT=52216 DPT=1900 LEN=102 MARK=0x80000 
+2026-11-24T10:44:55+0000 wazuh01 kernel: [TS EGRESS DIAG] IN= OUT=ens33 SRC=192.168.111.10 DST=239.255.255.250 LEN=165 TOS=0x00 PREC=0x00 TTL=1 ID=3495 DF PROTO=UDP SPT=52216 DPT=1900 LEN=145 MARK=0x80000 
+# netcheck của tailscaled (udp=true nghĩa là STUN qua R1 hoạt động):
+# kết nối control/DERP:
+magicsock: home is now derp-3 (sin)
+magicsock: derp-3 connected; connGen=1
+
+=== 13. sshd chỉ nghe NIC mgmt (10:46:58Z)
+LISTEN 0      128    10.10.40.10:22 0.0.0.0:*
+
+=== 14. egress-check cuối (online ≤ 60 s) (10:46:58Z)
+### egress-check wazuh01 2026-11-24T10:46:58Z
+PASS C01-ufw-active                     ufw Status: active
+PASS C02-ufw-default                    deny incoming/outgoing
+PASS C03-before-rules                   /etc/ufw/before.rules == render
+PASS C04-before6-rules                  /etc/ufw/before6.rules == render
+PASS C05-ufw-conf                       /etc/ufw/ufw.conf == repo
+PASS C06-default-ufw                    /etc/default/ufw == repo
+PASS C07-nat-drop                       -o ens33 jump+LOG+DROP có
+FAIL C08-tailscaled-chain               ufw-soc-tailscaled-out  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+DROP  all opt -- in * out ens33  0.0.0.0/0  -> 0.0.0.0/0  
+CHECK FAIL: có luật không giới hạn cgroup system.slice/tailscaled.service
+FAIL C09-window-closed                  cửa sổ egress ĐANG MỞ (0 luật)
+PASS C10-dropin-tailscaled              drop-in ExecStartPre == repo
+PASS C11-no-forward                     ip_forward=0, v6 forwarding=0
+PASS C12-tailscale-prefs                routes rỗng, RouteAll/RunSSH false, tag:wazuh, netfilter off
+PASS C13-tailscale0-input               không chain ts-*, tailscale0 chỉ accept 55000,9200
+PASS C14-antispoof                      [T0] 100.64/10 ! tailscale0 DROP
+PASS C15-sshd-listen                    sshd chỉ nghe 10.10.40.10:22
+PASS C16-tailscale-running              BackendState=Running (Online=True)
+PASS C17-tailscale-online               online sau 0s
+### KẾT QUẢ: FAIL (2 mục)
+→ egress-check exit=1
+
+### xong sau 276s
