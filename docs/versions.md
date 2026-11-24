@@ -1,0 +1,22 @@
+# Phiên bản phần mềm đã pin
+
+Mỗi dòng: thành phần, phiên bản cài thật, nguồn, cách giữ (pin/hold), task, bằng chứng. Nâng cấp chỉ làm trong
+cửa sổ provisioning và cập nhật bảng này (constitution: không dùng "latest").
+
+| Thành phần | Máy | Phiên bản | Nguồn | Pin | Task | Bằng chứng |
+|---|---|---|---|---|---|---|
+| VMware Workstation Pro | host | 17.6.4 build-24832109 | — | — | T001 | `evidence/SPIKE-SP3/20261124-0412/vmware-version.txt` |
+| Ubuntu Server | `wazuh01` | 22.04 LTS (jammy), kernel 5.15.0-119-generic | ISO | — | T003 | `evidence/ISO/20261124-0440/sha256.txt`, `evidence/T005/20261124-1008/machines-wazuh01.png` |
+| Tailscale | `wazuh01` | **1.104.7** (long `1.104.7-tfb3b9b296-g0651cc45e`, go1.27.4) | apt `https://pkgs.tailscale.com/stable/ubuntu jammy/main` | `apt-mark hold tailscale` | T005 | `evidence/T005/20261124-1008/t005-verify.txt` |
+
+## Khoá ký repo apt
+
+| Repo | Keyring | Fingerprint |
+|---|---|---|
+| pkgs.tailscale.com (stable) | `/usr/share/keyrings/tailscale-archive-keyring.gpg` | `2596 A99E AAB3 3821 893C 0A79 458C A832 957F 5868` (Tailscale Inc. Package repository signing key, rsa4096 2020-02-25) |
+
+## Ghi chú
+
+- `tailscale` đang **hold**: `apt upgrade` / unattended-upgrades không nâng. Nâng cấp = `apt-mark unhold` trong
+  cửa sổ provisioning → cài bản cụ thể → `apt-mark hold` → cập nhật bảng.
+- Repo Tailscale được thêm qua `scripts/wazuh01/tailscale-join.sh` (`apt-get update` chỉ đọc list của repo này).

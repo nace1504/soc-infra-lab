@@ -8,7 +8,7 @@ thiết lập đã đổi so với mặc định. Ảnh: `evidence/T004/20261124
 
 Tailnet **dùng lại từ dự án cũ** (không tạo mới), đã dọn trước khi cấu hình: thành viên cũ chuyển Suspended,
 auth key Reusable cũ đã revoke, Machines trống (`machines-empty.png`, `keys-clean.png`, `users-suspended.png`
-— ảnh này chỉ thấy một dòng thành viên đã che email, vai trò "Member"; không thấy chữ "Suspended" trong khung hình).
+— ảnh chụp lại 2026-11-24 thấy nhãn "Suspended" cạnh thành viên đã che email).
 
 ## 1. MagicDNS
 
@@ -47,7 +47,7 @@ auth key Reusable cũ đã revoke, Machines trống (`machines-empty.png`, `keys
 
 | Tên | Loại | Tag | Reusable | Ephemeral | Pre-approved | Hết hạn | Key ID (không phải bí mật) | Trạng thái |
 |---|---|---|---|---|---|---|---|---|
-| wazuh01 | auth key | `tag:wazuh` | không (single-use) | không | có | **90 ngày** (≈ 2027-02-22) — lệch thiết kế 7 ngày | `kaQ1RNnmCD11CNTRL` | còn hiệu lực, chưa dùng (T005) |
+| wazuh01 | auth key | `tag:wazuh` | không (single-use) | không | có | 90 ngày (2027-02-22) — lệch thiết kế 7 ngày | `kaQ1RNnmCD11CNTRL` | **đã tiêu thụ** lúc join T005 (API `invalid: true`, `revoked` 2026-11-24T10:09:28Z) |
 | soar | auth key | `tag:soar` | — | — | — | — | — | **chưa tạo** — đợi nhóm SOAR sẵn sàng |
 | api | API access token | — | — | — | — | 90 ngày (≈ 2027-02-22) | `k2gK8ZBuNg11CNTRL` | còn hiệu lực — **phải xoay vòng** (R-T004-1) |
 
@@ -59,8 +59,8 @@ Trong `.env` (kiểm 2026-11-24, chỉ độ dài/tiền tố): `TS_TAILNET` có
 | ID | Rủi ro | Chấp nhận bởi | Hành động xoay vòng | Hạn |
 |---|---|---|---|---|
 | R-T004-1 | API token (90 ngày) từng lộ trong chat khi chụp màn hình | chủ dự án, 2026-11-24 | Revoke `k2gK8ZBuNg11CNTRL` → tạo token mới (hạn ngắn nhất đủ dùng) → cập nhật `TS_API_TOKEN` trong `.env` → cập nhật bảng trên | **trước khi** chia sẻ repo/thêm thành viên vào repo, hoặc nộp báo cáo — tuỳ việc nào tới trước |
-| R-T004-2 | Auth key `tag:wazuh` (single-use, **pre-approved**, 90 ngày) từng lộ trong chat. Tới khi `wazuh01` join, ai có key có thể thêm một thiết bị mang `tag:wazuh` mà không cần duyệt → thiết bị đó tới được `tag:soar:${SOAR_WEBHOOK_PORT}` | chủ dự án, 2026-11-24 | Hết hiệu lực khi `wazuh01` join (T005). Khuyến nghị thêm: revoke `kaQ1RNnmCD11CNTRL` và tạo key mới (7 ngày) ngay trước T005; sau T005 kiểm Machines chỉ có `wazuh01` mang `tag:wazuh` | T005 |
-| R-T004-3 | Hạn auth key `tag:wazuh` 90 ngày thay vì ≤ 7 ngày (lệch T004) | chủ dự án | Như R-T004-2; key mới tạo theo đúng 7 ngày | T005 |
+| R-T004-2 | Auth key `tag:wazuh` (single-use, **pre-approved**, 90 ngày) từng lộ trong chat. Tới khi `wazuh01` join, ai có key có thể thêm một thiết bị mang `tag:wazuh` mà không cần duyệt → thiết bị đó tới được `tag:soar:${SOAR_WEBHOOK_PORT}` | chủ dự án, 2026-11-24 | Hết hiệu lực khi `wazuh01` join (T005). Khuyến nghị thêm: revoke `kaQ1RNnmCD11CNTRL` và tạo key mới (7 ngày) ngay trước T005; sau T005 kiểm Machines chỉ có `wazuh01` mang `tag:wazuh` | ✅ **Đóng** 2026-11-24: key đã tiêu thụ lúc `wazuh01` join (API `invalid: true`); tailnet chỉ có 1 thiết bị `tag:wazuh` |
+| R-T004-3 | Hạn auth key `tag:wazuh` 90 ngày thay vì ≤ 7 ngày (lệch T004) | chủ dự án | Như R-T004-2; key mới tạo theo đúng 7 ngày | ✅ **Đóng** 2026-11-24: key đã tiêu thụ lúc `wazuh01` join (API `invalid: true`); tailnet chỉ có 1 thiết bị `tag:wazuh` |
 
 ## Giá trị đọc qua API (máy đọc được)
 

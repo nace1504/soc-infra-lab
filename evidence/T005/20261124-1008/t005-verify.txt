@@ -1,0 +1,77 @@
+### T005 verify — VM 2026-11-24T10:09:35Z
+$ tailscale version
+1.104.7
+  tailscale commit: fb3b9b2964ace04490fbd65d4f26a0eaf362131f
+  long version: 1.104.7-tfb3b9b296-g0651cc45e
+  other commit: 0651cc45e79e308b0b3b808f4b42e7f3a1a8c221
+  go version: go1.27.4 (tailscale/go 1635316a95)
+
+$ dpkg -l tailscale | apt-mark showhold
+tailscale 1.104.7 hold ok installed
+tailscale
+
+$ apt-cache policy tailscale (nguồn)
+tailscale:
+  Installed: 1.104.7
+  Candidate: 1.104.7
+  Version table:
+ *** 1.104.7 500
+        500 https://pkgs.tailscale.com/stable/ubuntu jammy/main amd64 Packages
+
+$ gpg --show-keys keyring (fingerprint)
+pub   rsa4096 2020-02-25 [SC]
+      2596 A99E AAB3 3821 893C  0A79 458C A832 957F 5868
+uid                      Tailscale Inc. (Package repository signing key) <info@tailscale.com>
+sub   rsa4096 2020-02-25 [E]
+
+$ tailscale debug prefs (lọc trường cần kiểm)
+WantRunning: true
+Hostname: "wazuh01"
+AdvertiseTags: ["tag:wazuh"]
+AdvertiseRoutes: null
+RouteAll: false
+ExitNodeID: ""
+ExitNodeIP: ""
+RunSSH: false
+CorpDNS: true
+ShieldsUp: false
+OperatorUser: null
+
+$ sysctl net.ipv4.ip_forward net.ipv6.conf.all.forwarding
+net.ipv4.ip_forward = 0
+net.ipv6.conf.all.forwarding = 0
+
+$ tailscale status --json (Self + số peer)
+BackendState: Running
+MagicDNSSuffix: tailXXXXXX.ts.net
+Self.DNSName: wazuh01.tailXXXXXX.ts.net.
+Self.Tags: ['tag:wazuh']
+Self.Online: True
+Self.TailscaleIPs: ['100.XXX.XXX.XXX', 'fd7a:115c:a1e0::bc37:e526']
+PrimaryRoutes: None
+Peers: 0
+
+$ tailscale status
+100.XXX.XXX.XXX  wazuh01  wazuh01.tailXXXXXX.ts.net  linux  -  
+
+$ resolvectl query wazuh01.tailXXXXXX.ts.net (MagicDNS)
+wazuh01.tailXXXXXX.ts.net: 100.XXX.XXX.XXX                   -- link: tailscale0
+
+-- Information acquired via protocol DNS in 3.8ms.
+-- Data is authenticated: no; Data was acquired via local or encrypted transport: no
+-- Data from: network
+
+$ resolvectl status tailscale0 (DNS)
+Current DNS Server: 100.100.100.100
+       DNS Servers: 100.100.100.100 fd7a:115c:a1e0::53
+        DNS Domain: tailXXXXXX.ts.net ~0.e.1.a.c.5.1.1.a.7.d.f.ip6.arpa
+
+$ ip route show table all | grep -E 'tailscale0' (không nhận route lab/subnet)
+100.100.100.100 dev tailscale0 table 52 
+local 100.XXX.XXX.XXX dev tailscale0 table local proto kernel scope host src 100.XXX.XXX.XXX 
+fd7a:115c:a1e0::53 dev tailscale0 table 52 metric 1024 pref medium
+fd7a:115c:a1e0::bc37:e526 dev tailscale0 proto kernel metric 256 pref medium
+fe80::/64 dev tailscale0 proto kernel metric 256 pref medium
+local fd7a:115c:a1e0::bc37:e526 dev tailscale0 table local proto kernel metric 0 pref medium
+local fe80::68b3:e2a0:a34d:5d30 dev tailscale0 table local proto kernel metric 0 pref medium
+multicast ff00::/8 dev tailscale0 table local proto kernel metric 256 pref medium

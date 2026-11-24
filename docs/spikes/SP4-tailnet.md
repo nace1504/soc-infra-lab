@@ -1,6 +1,6 @@
 # SP4 — Tailnet, tag, auth key, ACL deny-all
 
-**Task**: T004–T006 · **Trạng thái**: ⏳ T004 xong; T005, T006 chưa làm → chưa kết luận SP4
+**Task**: T004–T006 · **Trạng thái**: ⏳ T004, T005 xong (thiết bị thử `tag:soar` chưa nối); T006 chưa làm → chưa kết luận SP4
 
 ## Giới hạn gói miễn phí
 
@@ -22,8 +22,9 @@ tốn seat nếu thành viên SOAR đăng nhập bằng tài khoản riêng vào
 
 ## Kết quả T004 (2026-11-24)
 
-- Tailnet `tailXXXXXX.ts.net` **dùng lại từ dự án cũ**, đã dọn: thành viên cũ Suspended, auth key Reusable cũ
-  revoke, Machines trống (`evidence/T004/20261124-0943/{users-suspended,keys-clean,machines-empty}.png`).
+- Tailnet `tailXXXXXX.ts.net` **dùng lại từ dự án cũ**, đã dọn: thành viên cũ Suspended (nhãn "Suspended" thấy rõ
+  trong `users-suspended.png`, chụp lại 2026-11-24), auth key Reusable cũ revoke, Machines trống
+  (`evidence/T004/20261124-0943/{users-suspended,keys-clean,machines-empty}.png`).
 - Policy `configs/tailscale/policy.hujson` (render từ `.env`) **Save thành công**, server chạy **3 khối `tests`
   PASS** (`acl-saved.png`, `acl-tests.png`). Không có SSH tests (`ssh: []`).
 - MagicDNS bật; Manually approve new devices bật (Tailnet Lock vì vậy không bật được); key expiry 180 ngày
@@ -38,7 +39,7 @@ tốn seat nếu thành viên SOAR đăng nhập bằng tài khoản riêng vào
 
 | # | Nội dung | Thiết kế | Thực tế | Xử lý |
 |---|---|---|---|---|
-| D1 | Hạn auth key `tag:wazuh` | ≤ 7 ngày | 90 ngày | R-T004-3: tạo lại key 7 ngày ngay trước T005 (khuyến nghị) |
+| D1 | Hạn auth key `tag:wazuh` | ≤ 7 ngày | 90 ngày | ✅ đóng: key không được tạo lại, nhưng đã tiêu thụ lúc join T005 (API `invalid: true`) → không còn dùng được |
 | D2 | Auth key `tag:soar` | tạo ở T004 | chưa tạo | Tạo khi nhóm SOAR sẵn sàng (theo runbook T004 bước d, 7 ngày, single-use, pre-approved) |
 | D3 | `SOAR_WEBHOOK_PORT` | nhóm SOAR cung cấp | **8443 tạm thời** | ⏳ chờ nhóm SOAR xác nhận; đổi thì render lại + Save policy + ghi `docs/interface/CHANGELOG.md` |
 | D4 | Tailnet | tạo mới riêng cho đồ án | dùng lại tailnet cũ đã dọn | chấp nhận; 1/6 seat, Machines trống lúc bắt đầu |
@@ -50,9 +51,40 @@ Auth key `tag:wazuh` và API token **từng lộ trong chat** khi chụp màn h�
 | ID | Rủi ro | Hành động xoay vòng | Hạn |
 |---|---|---|---|
 | R-T004-1 | API token 90 ngày bị lộ | Revoke token `k2gK8ZBuNg11CNTRL` → tạo mới → cập nhật `TS_API_TOKEN` trong `.env` + `tailnet-settings.md` | **Trước khi** chia sẻ repo hoặc nộp báo cáo |
-| R-T004-2 | Auth key `tag:wazuh` pre-approved bị lộ: tới khi dùng, người có key thêm được thiết bị `tag:wazuh` không qua duyệt (tới được `tag:soar:8443`) | Single-use → hết hiệu lực khi `wazuh01` join (T005). Khuyến nghị: revoke `kaQ1RNnmCD11CNTRL`, tạo key mới 7 ngày ngay trước T005; sau T005 kiểm Machines chỉ có `wazuh01` mang `tag:wazuh` | T005 |
+| R-T004-2 | Auth key `tag:wazuh` pre-approved bị lộ: tới khi dùng, người có key thêm được thiết bị `tag:wazuh` không qua duyệt (tới được `tag:soar:8443`) | ✅ **Đóng 2026-11-24**: key single-use đã tiêu thụ lúc `wazuh01` join (API: `invalid: true`, `revoked: 2026-11-24T10:09:28Z`); API devices: tailnet chỉ có **1** thiết bị `wazuh01` mang `tag:wazuh` (`machines-wazuh01.png`). Trong khoảng tạo key (09:55:58Z) → tiêu thụ (10:09:28Z) không có thiết bị lạ | đã xong |
 
-## Kết quả T005, T006
+## Kết quả T005 (2026-11-24)
+
+Chạy bằng `scripts/host/wazuh01-tailscale-window.ps1` → trong VM `scripts/wazuh01/tailscale-join.sh`
+(auth key qua biến `LC_TSKEY` của SSH → stdin → `tailscale up --auth-key=file:/dev/stdin`; không in, không ghi đĩa,
+không trên dòng lệnh). Bằng chứng: `evidence/T005/20261124-1008/{window.txt,t005-verify.txt,machines-wazuh01.png}`.
+
+**Cửa sổ provisioning**: mở 10:08:47Z → đóng 10:09:42Z (**55 s**), join exit 0. ⚠️ Cửa sổ **không có egress
+filter** (`ufw`/`harden-egress.sh` chưa có — T014): trong 55 s đó `wazuh01` ra Internet tự do qua VMnet8; DNS tạm
+qua gateway VMnet8 (`resolvectl`, tự revert). Đóng cửa sổ kiểm bằng SSH qua NIC1: carrier `ens33` = 0, không
+default route (không dùng `vmrun readVariable` — SP5).
+
+| Tiêu chí | Kết quả | Dòng bằng chứng (`t005-verify.txt` trừ khi ghi khác) |
+|---|---|---|
+| Tag `tag:wazuh` | ✅ ĐẠT | `AdvertiseTags: ["tag:wazuh"]`; `Self.Tags: ['tag:wazuh']`; API devices: `tags: ['tag:wazuh']`, `authorized: True` |
+| `ip_forward = 0` | ✅ ĐẠT | `net.ipv4.ip_forward = 0`; `net.ipv6.conf.all.forwarding = 0` |
+| Không quảng bá route / exit node | ✅ ĐẠT | `AdvertiseRoutes: null`; `PrimaryRoutes: None`; API: `advertisedRoutes: None`, `enabledRoutes: None` |
+| Không nhận route / không dùng exit node | ✅ ĐẠT | `RouteAll: false`; `ExitNodeID: ""`; `ExitNodeIP: ""`; bảng 52 chỉ có `100.100.100.100` và `fd7a:115c:a1e0::53` (DNS), không subnet |
+| Không Tailscale SSH | ✅ ĐẠT | `RunSSH: false` |
+| MagicDNS / accept-dns | ✅ ĐẠT | `CorpDNS: true`; `MagicDNSSuffix: tailXXXXXX.ts.net`; `resolvectl query wazuh01.tailXXXXXX.ts.net` → `100.XXX.XXX.XXX -- link: tailscale0`; `tailscale0` DNS `100.100.100.100` |
+| `tailscale status` | ✅ ĐẠT | `BackendState: Running`, `Self.Online: True`, `Peers: 0`; `100.XXX.XXX.XXX  wazuh01  wazuh01.tailXXXXXX.ts.net  linux` |
+| Phiên bản | 1.104.7, `apt-mark hold` | `tailscale 1.104.7 hold ok installed` → `docs/versions.md` |
+| Không chạy như operator | ✅ | `OperatorUser: null` |
+| Auth key không còn trên VM | ✅ | đếm chuỗi `tskey-`: `~/.bash_history` 0, `ps` 0, `/proc/*/environ` 0, `/etc` (đọc được) 0, `journalctl -b` 0, `/var/log` 0, `/opt/soc-lab` 0 chuỗi dạng khoá; `/var/lib/tailscale` root-only không đọc được — `tailscaled` không lưu auth key và key đã `invalid` nên không còn giá trị |
+
+Sau khi đóng cửa sổ: `Self.Online: False`, journal `tailscaled` chỉ còn các lần dial control thất bại → không
+còn đường ra. API `lastSeen: 10:13:13Z` (sau giờ đóng) là lúc server ghi nhận phiên long-poll hết hạn, không phải
+kết nối mới (carrier 0 suốt từ 10:09:42Z).
+
+**Chưa làm của T005**: nối thiết bị thử `tag:soar` (chờ nhóm SOAR / auth key `tag:soar`, D2) → nghiệm thu
+"`tailscale status` trên cả hai đầu" làm cùng T006.
+
+## Kết quả T006
 
 (chưa làm)
 

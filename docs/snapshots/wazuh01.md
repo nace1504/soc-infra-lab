@@ -21,3 +21,34 @@ Chụp lúc VM đang chạy (kèm RAM), bằng `vmrun -T ws snapshot <vmx> 00-os
 
 Lưu ý khi khôi phục: snapshot này **chưa có biện pháp bù egress** — không chạy `lab-up.ps1` (không kết nối
 `ethernet1`) từ snapshot này cho tới khi qua Phase 1 (snapshot `05-egress-hardened`, T018).
+
+## Nhật ký cửa sổ provisioning (NIC NAT `ethernet1`)
+
+Ghi tự động bởi `scripts/host/wazuh01-tailscale-window.ps1` (Add-SnapshotNote) — giờ UTC, chính xác tới giây
+trong `evidence/T005/20261124-1008/window.txt`.
+
+- 2026-11-24 10:08 UTC — MỞ cửa sổ provisioning (ethernet1 kết nối) — T005 cài/join Tailscale
+- 2026-11-24 10:09 UTC — ĐÓNG cửa sổ provisioning (ethernet1 ngắt; carrier=0 qua SSH) — T005 join exit=0
+
+| Cửa sổ | Mở (UTC) | Đóng (UTC) | Thời lượng | Việc | Egress filter | Kiểm đóng |
+|---|---|---|---|---|---|---|
+| W1 | 2026-11-24 10:08:47 | 2026-11-24 10:09:42 | **55 s** | T005: thêm repo apt Tailscale, cài 1.104.7 (hold), `tailscale up` tag:wazuh | **không có** (ufw/`harden-egress.sh` chưa có — T014); DNS tạm qua gateway VMnet8, tự revert | carrier `ens33`=0 qua SSH trên NIC1; không default route |
+
+## 03-tailscale-joined — 2026-11-24 10:13–10:14 UTC (T005)
+
+Chụp lúc VM **tắt** (`vmrun stop soft` → `snapshot` → `start`), không kèm RAM; `ethernet1.startConnected = "FALSE"`.
+
+| Mục | Trạng thái (thay đổi so với `00-os-installed`) |
+|---|---|
+| Tailscale | 1.104.7 từ `pkgs.tailscale.com` (jammy), `apt-mark hold`; `tailscaled` enabled |
+| Tailnet | `wazuh01.tailXXXXXX.ts.net`, `tag:wazuh`, key expiry disabled (thiết bị tag); prefs: `AdvertiseRoutes: null`, `RouteAll: false`, `RunSSH: false`, `ExitNodeID: ""`, `CorpDNS: true`, `OperatorUser: null` |
+| Kernel | `net.ipv4.ip_forward = 0`, `net.ipv6.conf.all.forwarding = 0` |
+| Auth key | single-use `kaQ1RNnmCD11CNTRL` đã tiêu thụ lúc join (API: `invalid: true`, `revoked: 2026-11-24T10:09:28Z`); không còn trong history/ps/env/`/etc`/journal/`/var/log` |
+| `/opt/soc-lab` | cài lại bằng `bootstrap-opt.sh` (thêm `scripts/wazuh01/tailscale-join.sh`), `root:root` |
+| Trạng thái lúc chụp | NIC2 **ngắt** → `tailscaled` offline (không có đường ra); **chưa có ufw / egress hardening** |
+| Bằng chứng | `evidence/T005/20261124-1008/` (`window.txt`, `t005-verify.txt`, `machines-wazuh01.png`) |
+
+**Cảnh báo khi khôi phục**: `tailscaled` sẽ tự kết nối lại ngay khi `ethernet1` được kết nối, mà máy chưa có
+egress filter → **không** kết nối `ethernet1` từ snapshot này ngoài một cửa sổ provisioning có ghi log, cho tới
+`05-egress-hardened` (T018). Giữ ít snapshot: sau khi có `05-egress-hardened` và kiểm xong thì xoá
+`03-tailscale-joined` (giữ `00-os-installed` làm gốc).
