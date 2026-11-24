@@ -9,7 +9,8 @@
 #                                                  mở cửa sổ provisioning: mọi tiến trình được TCP 80/443 + DNS tới
 #                                                  gateway VMnet8 trên NIC NAT, TỰ ĐÓNG sau N phút (mặc định 30, tối đa 120)
 #   sudo harden-egress.sh --close [--reason TEXT]  đóng cửa sổ ngay
-#   sudo harden-egress.sh --status                 trạng thái ufw, chain, cửa sổ
+#   sudo harden-egress.sh --status                 trạng thái ufw, chain, cửa sổ, bộ đếm
+#   sudo harden-egress.sh --install-tailscaled-dropins   chỉ cài drop-in tailscaled (không đổi ufw), không restart
 #   harden-egress.sh --render before.rules|before6.rules   in bản render (không cần root; egress-check dùng)
 #
 # Log (không bí mật, 0644): /var/log/soc-lab/egress-window.log (mở/đóng cửa sổ), /var/log/soc-lab/harden.log.
@@ -132,6 +133,8 @@ case "$mode" in
     install -d -m 755 /etc/systemd/system/tailscaled.service.d /etc/systemd/system/ssh.service.d
     sed 's/\r$//' "$CFG/systemd/tailscaled.service.d/10-soc-egress.conf" > "$tmp/ts-dropin"
     install -o root -g root -m 644 "$tmp/ts-dropin" /etc/systemd/system/tailscaled.service.d/10-soc-egress.conf
+    sed 's/\r$//' "$CFG/systemd/tailscaled.service.d/20-soc-nologs.conf" > "$tmp/ts-nologs"
+    install -o root -g root -m 644 "$tmp/ts-nologs" /etc/systemd/system/tailscaled.service.d/20-soc-nologs.conf
     sed 's/\r$//' "$CFG/systemd/ssh.service.d/10-soc-wait-online.conf" > "$tmp/ssh-dropin"
     install -o root -g root -m 644 "$tmp/ssh-dropin" /etc/systemd/system/ssh.service.d/10-soc-wait-online.conf
     systemctl daemon-reload
@@ -167,6 +170,20 @@ case "$mode" in
     # Tín hiệu cho host: CHỈ ghi sau khi ufw + sshd đã áp → xác nhận dead-man lúc này mới có nghĩa
     install -d -m 755 "$RUNDIR"; date +%s > "$RUNDIR/apply.done"; chmod 644 "$RUNDIR/apply.done"
     hlog "APPLY xong"
+    ;;
+
+  --install-tailscaled-dropins)
+    # Chỉ cài drop-in của tailscaled (10-soc-egress, 20-soc-nologs) + daemon-reload. KHÔNG đổi ufw/sshd (không cần
+    # dead-man), KHÔNG restart tailscaled (người gọi tự restart khi muốn áp). Dùng ở T009.
+    [[ $EUID -eq 0 ]] || die "cần root"
+    tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+    install -d -m 755 /etc/systemd/system/tailscaled.service.d
+    for f in 10-soc-egress.conf 20-soc-nologs.conf; do
+      sed 's/\r$//' "$CFG/systemd/tailscaled.service.d/$f" > "$tmp/$f"
+      install -o root -g root -m 644 "$tmp/$f" "/etc/systemd/system/tailscaled.service.d/$f"
+    done
+    systemctl daemon-reload
+    hlog "INSTALL drop-in tailscaled: 10-soc-egress.conf, 20-soc-nologs.conf (cần restart tailscaled để áp)"
     ;;
 
   --deadman-fire)
@@ -225,5 +242,5 @@ EOF
     iptables -w -L ufw-soc-tailscaled-out -v -n -x 2>/dev/null | sed -n '3,$p' | awk '{c=""; for(i=1;i<=NF;i++) if($i=="/*"){for(j=i+1;j<=NF&&$j!="*/";j++) c=c" "$j}; printf "%10s pkts %12s bytes %s\n",$1,$2,c}'
     ;;
 
-  *) sed -n '2,17p' "$0"; exit 2 ;;
+  *) sed -n '2,19p' "$0"; exit 2 ;;
 esac

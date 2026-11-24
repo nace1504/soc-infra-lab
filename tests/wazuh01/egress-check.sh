@@ -46,6 +46,11 @@ elif [[ "$wn" == 0 ]];               then bad C09-window-closed "lệch: còn st
 else                                      bad C09-window-closed "lệch: chain có $wn luật nhưng không có state — chạy harden-egress.sh --close"
 fi
 chk C10-dropin-tailscaled   "drop-in ExecStartPre == repo"       same "$CFG/systemd/tailscaled.service.d/10-soc-egress.conf" /etc/systemd/system/tailscaled.service.d/10-soc-egress.conf
+# C18 (T009): không upload log lên log.tailscale.com — drop-in khớp repo VÀ tiến trình đang chạy thật sự có biến
+nl_env="$(tr '\0' '\n' < "/proc/$(systemctl show -p MainPID --value tailscaled 2>/dev/null)/environ" 2>/dev/null | grep -c '^TS_NO_LOGS_NO_SUPPORT=true$' || true)"
+if same "$CFG/systemd/tailscaled.service.d/20-soc-nologs.conf" /etc/systemd/system/tailscaled.service.d/20-soc-nologs.conf && [[ "$nl_env" == 1 ]]; then
+  ok C18-tailscaled-nologs "drop-in == repo, tiến trình có TS_NO_LOGS_NO_SUPPORT=true"
+else bad C18-tailscaled-nologs "drop-in khác repo hoặc tiến trình tailscaled chưa có TS_NO_LOGS_NO_SUPPORT=true (restart sau khi cài?)"; fi
 f4="$(sysctl -n net.ipv4.ip_forward)"; f6="$(sysctl -n net.ipv6.conf.all.forwarding)"
 if [[ "$f4" == 0 && "$f6" == 0 ]]; then ok C11-no-forward "ip_forward=0, v6 forwarding=0"; else bad C11-no-forward "ip_forward=$f4 v6=$f6"; fi
 
@@ -74,13 +79,16 @@ chk C14-antispoof           "[T0] 100.64/10 ! tailscale0 DROP"   iptables -w -C 
 listen="$(ss -ltnH 'sport = :22' | awk '{print $4}' | sort -u | tr '\n' ' ')"
 if [[ "$listen" == "$MGMT_IP:22 " ]]; then ok C15-sshd-listen "sshd chỉ nghe $MGMT_IP:22"; else bad C15-sshd-listen "sshd nghe: $listen"; fi
 
-state="$(tailscale status --json 2>/dev/null | python3 -c 'import json,sys; s=json.load(sys.stdin); print(s.get("BackendState"), s["Self"].get("Online"))' 2>/dev/null || echo "unknown unknown")"
-if [[ "${state%% *}" == Running ]]; then ok C16-tailscale-running "BackendState=Running (Online=${state##* })"; else bad C16-tailscale-running "BackendState=${state%% *}"; fi
+# C16/C17: có --require-online thì CHỜ trước rồi mới đánh giá (T009: tailscaled boot khi NIC NAT ngắt ở NoState
+# "logged out" cho tới khi tới được control; vừa cắm NIC thì cần vài giây để đăng ký lại → kiểm ngay sẽ FAIL oan).
+ts_state() { tailscale status --json 2>/dev/null | python3 -c 'import json,sys; s=json.load(sys.stdin); print(s.get("BackendState"), s["Self"].get("Online"))' 2>/dev/null || echo "unknown False"; }
+t=0; state="$(ts_state)"
 if (( REQ_ONLINE > 0 )); then
-  t=0; while (( t < REQ_ONLINE )); do
-    on="$(tailscale status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"].get("Online"))' 2>/dev/null || echo False)"
-    [[ "$on" == True ]] && break; sleep 5; t=$((t+5)); done
-  if [[ "$on" == True ]]; then ok C17-tailscale-online "online sau ${t}s"; else bad C17-tailscale-online "chưa online sau ${REQ_ONLINE}s"; fi
+  while (( t < REQ_ONLINE )) && [[ "$state" != "Running True" ]]; do sleep 5; t=$((t+5)); state="$(ts_state)"; done
+fi
+if [[ "${state%% *}" == Running ]]; then ok C16-tailscale-running "BackendState=Running (Online=${state##* })"; else bad C16-tailscale-running "BackendState=${state%% *}$( (( REQ_ONLINE > 0 )) && echo " sau ${t}s chờ")"; fi
+if (( REQ_ONLINE > 0 )); then
+  if [[ "${state##* }" == True ]]; then ok C17-tailscale-online "online sau ${t}s"; else bad C17-tailscale-online "chưa online sau ${REQ_ONLINE}s (state: $state)"; fi
 fi
 
 echo "### KẾT QUẢ: $([[ $fails -eq 0 ]] && echo PASS || echo "FAIL ($fails mục)")"

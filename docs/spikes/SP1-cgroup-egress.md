@@ -351,12 +351,36 @@ tiến trình thật đều có socket nên vẫn bị log + DROP. Đã thử t�
 match nạp bằng `iptables-restore` làm `iptables -S` báo "incompatible" → phải kiểm lại đúng cú pháp cuối cùng qua
 `iptables-restore` + `iptables -S` + egress-check trước khi đưa vào `before.rules.tmpl`.
 
+**Q4 — so sánh hai phương án (chốt ở T013 sau khi thử cú pháp qua `iptables-restore` của ufw):**
+
+| Tiêu chí | A. DROP không log gói **không thuộc socket** (`-p tcp --dport 443 ! --syn -m owner ! --socket-exists -j DROP`, trước LOG [E1]) | B. ACCEPT `-o NAT -m conntrack --ctstate ESTABLISHED,RELATED` (trước LOG [E1]) |
+|---|---|---|
+| Mở thêm đường ra? | Không (chỉ DROP) | Có — mọi gói thuộc kết nối **đã thiết lập** của **bất kỳ** tiến trình |
+| Kết nối NEW | Không ảnh hưởng (vẫn chỉ cgroup tailscaled) | Không mở NEW (gói đầu vẫn phải qua cgroup/cửa sổ) |
+| Fail-closed sau `ufw reload` | **Giữ**: chain cgroup rỗng → gói của tailscaled (kể cả kết nối đang có) bị chặn tới khi refresh (T008 §8.4 đã chứng minh) | **Mất một phần**: kết nối đang có của tailscaled tiếp tục chạy dù chain rỗng → không còn kiểm được "fail-closed" như T008 |
+| Đóng cửa sổ egress | **Giữ**: đóng cửa sổ cắt ngay mọi luồng của apt/curl… đang mở | **Hỏng**: luồng mở trong cửa sổ (apt tải dở, kết nối kẻ tấn công nếu có) **tiếp tục sau khi đóng** tới khi tự kết thúc (không có `conntrack` để xoá) |
+| Kết nối có trước khi bật ufw | Bị cắt | Được giữ |
+| Tính đúng mục tiêu "mọi gói ra NIC NAT phải từ cgroup tailscaled" | Giữ (gói không socket chỉ là RST/ACK do kernel gửi, bị DROP) | Phá (đặt trước [E1] như ESTABLISHED của ufw gốc — lý do T007 cố ý đặt [E1] trước ESTABLISHED) |
+| Hỗ trợ kỹ thuật | `-m owner ! --socket-exists`: một bản gộp nạp qua `iptables-restore` làm `iptables -S` báo "incompatible" (netns, T010) → phải thử lại đúng cú pháp; nếu không ổn → biến thể theo cờ TCP + độ dài | Đơn giản, chắc chắn chạy |
+| Đóng TCP sạch | Không (RST bị DROP; phía server tự timeout — vô hại) | Có |
+
+Khuyến nghị: **A** (giữ nguyên các bảo đảm fail-closed và đóng cửa sổ đã kiểm ở T008); B chỉ chấp nhận nếu A không làm được
+về cú pháp, và khi đó phải giới hạn `-p tcp --dport 443 -m cgroup … ` không được (gói không có socket) → B thực tế không thu hẹp
+được về tailscaled. Chốt ở T013.
+
+**Đính chính logtail (sau T010, trước T009)**: journal tailscaled ghi `logtail: dial "log.tailscale.com:443" failed: dial tcp:
+lookup log.tailscale.com on 127.0.0.53:53: … i/o timeout` → logtail tra tên bằng **DNS hệ thống** (đang hỏng) nên rất có thể
+**chưa từng** tải được log lên; các dòng JSON `{"logtail":{"client_time"…}` trong syslog là tailscaled in lại bộ đệm log khi
+upload thất bại. Nhận định "tailscaled tải log lên log.tailscale.com" ở trên **chưa được chứng minh** → T009 đo mốc bằng bộ
+đếm gói tới dải IP của `log.tailscale.com`. Dù kết quả thế nào vẫn tắt logtail (`TS_NO_LOGS_NO_SUPPORT=true`, drop-in
+`20-soc-nologs.conf`): nếu DNS hệ thống có lúc hoạt động (cửa sổ egress mở DNS) thì log — gồm IP công khai — sẽ được tải lên.
+
 **Q3 (ICMP echo của tailscaled) — giữ nguyên, CHƯA bật.** Lần này 0 dòng ICMP bị chặn (UDP hoạt động từ đầu). Tiêu chí bật:
 (1) quan sát ≥ 2 lần `lab-up`/cắm NIC NAT có loạt `[UFW EGRESS BLOCK] PROTO=ICMP TYPE=8` tới IP thuộc DERP map, **và**
 (2) mỗi lần trùng khung giờ với `netcheck: UDP is blocked, trying ICMP` **trực tiếp** (không phải logtail phát lại —
 kiểm `client_time`), **và** (3) không có ICMP tới đích ngoài DERP map. Khi bật: DROP không log, giới hạn
 `-m cgroup --path system.slice/tailscaled.service -p icmp --icmp-type echo-request`.
 
-**Quan sát thêm**: tailscaled tải log của chính nó lên `log.tailscale.com` qua 443 (logtail, R3 cho phép); nội dung gồm
+**Quan sát thêm** (xem đính chính logtail ở trên — chưa chứng minh có upload thật): tailscaled cố tải log lên `log.tailscale.com` qua 443 (logtail, R3 cho phép nếu tra được tên); nội dung gồm
 endpoint STUN (IP công khai của mạng host). Đề xuất cân nhắc `--no-logs-no-support` (`TS_NO_LOGS_NO_SUPPORT=true`) ở T012/T017
 nếu nhóm không cần hỗ trợ từ Tailscale — ghi quyết định vào research R-14.
