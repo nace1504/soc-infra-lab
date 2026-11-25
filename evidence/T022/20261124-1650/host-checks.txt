@@ -23,3 +23,7 @@ $ clock skew via HTTPS Date header (1 s resolution), 5 samples
 
 $ arp -a (host, VMnet5) — MAC của LAN fw01 (em3) phải là 00-50-56-0a-01-05
   10.10.40.254          00-50-56-0a-01-05     dynamic   
+
+# ĐÍNH CHÍNH 2026-11-25 (T027 bước B): wan-block-private-off.png KHÔNG chứng minh đã tắt — config.xml backup
+# 2026-11-25 có wan.blockpriv=1 và wan.blockbogons=1 (thay đổi chưa được Save/Apply ở T022). Xem
+# evidence/P3-fw01/20261125-1435/backup.txt; sửa ở T027 bước 3.

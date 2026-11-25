@@ -1,0 +1,12 @@
+# T027 bước B — backup cấu hình fw01 trước khi sửa (2026-11-25T14:35:14Z)
+# File ngoài repo (chứa hash mật khẩu + khoá TLS GUI) — chỉ ghi đường dẫn + hash ở đây.
+file   : D:\VMs\soc-lab\backups\fw01\config-OPNsense.internal-20261125135225.xml (37082 byte, tải từ GUI System → Configuration → Backups)
+sha256 : 474fafb89d3841a4c271d65e060858c09bc2c9bd5ba4451094be1d6427dc4597
+vmware : snapshot pre-T027 2026-11-25 13:27:07Z (fw01 tắt, không RAM)
+
+# Đọc từ file (không in bí mật):
+wan.if=em0  wan.ipaddr=10.10.10.254/24  wan.gateway=(không có)
+wan.blockpriv=1      ← LỆCH: ghi chú T022 nói đã bỏ tick; thực tế vẫn BẬT
+wan.blockbogons=1    ← LỆCH: như trên
+trigger_initial_wizard: có (wizard ban đầu sẽ hiện mỗi lần vào GUI — bỏ qua bằng Lobby; giữ nguyên, không sửa tay config.xml)
+system.hostname=OPNsense  system.domain=internal
