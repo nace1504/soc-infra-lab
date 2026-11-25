@@ -1,0 +1,47 @@
+# T028 bước 8 (WAN P01/P02) — 2026-11-25T16:47:23Z
+## rule WAN trong config
+  ae058b51-8432-4f38-bef1-30e92ba71b4f enabled=1 if=wan quick=1 action=pass proto=TCP dst=WEB01:P_WEB log=1 descr=P01 WAN → web01 HTTP/HTTPS (WAF)
+  1a04871c-7d1c-44b3-b898-96731737a455 enabled=1 if=wan quick=1 action=block proto=any dst=any: log=1 descr=P02 WAN default deny
+## pf: thứ tự trên em0
+27:block drop in log quick on em0 inet from any to <TAILNET> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+30:block drop in log quick on em0 inet from any to <NAT_VMNET> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+43:pass in log quick on em0 inet proto tcp from any to <WEB01> port = http flags S/SA keep state label "ae058b51-8432-4f38-bef1-30e92ba71b4f"
+44:pass in log quick on em0 inet proto tcp from any to <WEB01> port = https flags S/SA keep state label "ae058b51-8432-4f38-bef1-30e92ba71b4f"
+45:block drop in log quick on em0 inet all label "1a04871c-7d1c-44b3-b898-96731737a455"
+## bộ đếm trước (P01)
+No ALTQ support in kernel
+ALTQ related functions disabled
+  [ Evaluations: 27        Packets: 0         Bytes: 0           States: 0     ]
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+## từ kali01 (bash)
+  tcp 10.10.20.10:80 → REFUSED/ERR rc=1 Connection refused (0.0 s)
+  tcp 10.10.20.10:443 → REFUSED/ERR rc=1 Connection refused (0.0 s)
+  tcp 10.10.20.10:22 → TIMEOUT (6.0 s)
+  tcp 10.10.40.10:1514 → TIMEOUT (6.0 s)
+  tcp 10.10.30.10:445 → TIMEOUT (6.0 s)
+  tcp 10.10.10.254:443 → TIMEOUT (6.0 s)
+## filterlog từ 10.10.10.66 (label,if,action,dir,src,dst,dport) — mới nhất
+     1 0ebe1a9a-8b0f-48c4-a9c4-789fd87b5ca8,em3,pass,in,10.10.40.1,10.10.10.66,22
+     6 1a04871c-7d1c-44b3-b898-96731737a455,em0,block,in,10.10.10.66,10.10.10.254,443
+     6 1a04871c-7d1c-44b3-b898-96731737a455,em0,block,in,10.10.10.66,10.10.20.10,22
+     6 1a04871c-7d1c-44b3-b898-96731737a455,em0,block,in,10.10.10.66,10.10.30.10,445
+     6 1a04871c-7d1c-44b3-b898-96731737a455,em0,block,in,10.10.10.66,10.10.40.10,1514
+     4 3d1577fe-6c59-40ed-80c8-6b6cc0782c66,em0,block,in,10.10.10.66,192.168.111.10,22
+     1 ae058b51-8432-4f38-bef1-30e92ba71b4f,em0,pass,in,10.10.10.66,10.10.20.10,443
+     1 ae058b51-8432-4f38-bef1-30e92ba71b4f,em0,pass,in,10.10.10.66,10.10.20.10,80
+     1 fae559338f65e11c53669fc3642c93c2,em0,pass,out,10.10.40.1,10.10.10.66,22
+     1 fae559338f65e11c53669fc3642c93c2,em1,pass,out,10.10.10.66,10.10.20.10,443
+     1 fae559338f65e11c53669fc3642c93c2,em1,pass,out,10.10.10.66,10.10.20.10,80
+     6 fcc50294-4252-4ae9-be18-26c313e01de6,em0,block,in,10.10.10.66,100.100.100.100,53
+## bộ đếm sau (P01)
+  [ Evaluations: 66        Packets: 2         Bytes: 100         States: 1     ]
+  [ Evaluations: 7         Packets: 2         Bytes: 100         States: 1     ]
+No ALTQ support in kernel
+ALTQ related functions disabled
+
+## Kết luận bước 8: PASS
+- pf em0: P15 (#27, #30) → P01 ae058b51… (#43–44, 80/443 → <WEB01>) → P02 1a04871c… (#45, block all) — đúng thứ tự.
+- P01: kali01 → 10.10.20.10:80/443 "Connection refused" tức thì = SYN qua fw01 tới web01, web01 trả RST (nginx chưa cài);
+  filterlog pass in em0 label P01; bộ đếm P01 Packets 0 → 2 mỗi cổng, States 1.
+- P02: kali01 → web01:22, wazuh01:1514, dc01:445, fw01 GUI 10.10.10.254:443 đều TIMEOUT; filterlog block label P02.
+- Label fae559338f65e11c53669fc3642c93c2 (pass out em0/em1) = rule mặc định OPNsense "cho phép gói rời firewall" (out) — không thuộc P01–P15.
