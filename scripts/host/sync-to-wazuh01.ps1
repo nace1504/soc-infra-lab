@@ -150,8 +150,10 @@ try {
             if (-not $labEnv[$SudoFromEnv]) { throw "Thiếu $SudoFromEnv trong .env" }
             Write-Run "PHIÊN SSH không tương tác (root, sudo -S từ $SudoFromEnv): $RunRoot"
             $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            # Initialize-LabConsole đặt $OutputEncoding = UTF-8 CÓ BOM → pipe vào exe gửi EF BB BF trước mật khẩu (sudo từ chối)
+            $oldEnc = $OutputEncoding; $OutputEncoding = New-Object System.Text.UTF8Encoding $false
             $labEnv[$SudoFromEnv] | & ssh @($ssh.Args) -o ServerAliveInterval=30 -o ServerAliveCountMax=6 $ssh.Target "bash ~/soc-lab-staging/tests/wazuh01/sudo-run.sh $RunRoot" 2>&1 | ForEach-Object { "$_" }
-            $runExit = $LASTEXITCODE; $ErrorActionPreference = $old
+            $runExit = $LASTEXITCODE; $ErrorActionPreference = $old; $OutputEncoding = $oldEnc
         } else {
             Write-Run "PHIÊN SSH tương tác (root): $RunRoot"
             Write-Host "`n>>> Nhập mật khẩu sudo MỘT lần. <<<`n" -ForegroundColor Yellow
