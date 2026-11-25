@@ -21,6 +21,7 @@ Nguồn: data-model §1 (zone), §2 (VM), §4.1 (dịch vụ trong rule P01–P1
 | `P_AGENT` | Port(s) | `1514`, `1515` | P03, P07 |
 | `P_MGMT` | Port(s) | `22`, `3389`, `5985` | P10 |
 | `P_FWMGMT` | Port(s) | `443`, `22` | P11 |
+| `P_DNSNTP` | Port(s) | `53`, `123` | P04, P12 (thêm ở bước 6b) |
 
 Đổi giá trị nào ở đây thì đổi cả data-model và chạy lại kiểm `pfctl -t … -T show`. `NAT_VMNET` phải theo giá trị thật của
 VMnet8 (`lab-netcheck` so `.env` với cấu hình VMware).

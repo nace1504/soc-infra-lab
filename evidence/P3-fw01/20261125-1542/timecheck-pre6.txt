@@ -1,0 +1,13 @@
+# Đo lệch giờ trước bước 6 — 2026-11-25T15:42:37Z (nguồn: UTC host)
+  root@10.10.40.254      guest−host = +0.012 s (±0.085 s)
+  root@10.10.40.254      guest−host = +0.005 s (±0.079 s)
+  root@10.10.40.254      guest−host = +0.004 s (±0.081 s)
+  nguyen@10.10.20.10     guest−host = +0.098 s (±0.541 s)
+  nguyen@10.10.20.10     guest−host = -0.279 s (±0.160 s)
+  nguyen@10.10.20.10     guest−host = -0.284 s (±0.160 s)
+  kali01 (10.10.10.66): chưa đo — host chưa có route 10.10.10.0/24 (bước 6a)
+## vmrun list
+Total running VMs: 3
+D:\VMs\soc-lab\fw01\fw01.vmx
+D:\VMs\soc-lab\kali01\kali01.vmx
+D:\VMs\soc-lab\web01\web01.vmx

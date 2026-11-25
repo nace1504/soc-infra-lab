@@ -1,0 +1,119 @@
+# T027 bước 6 kiểm — 2026-11-25T16:13:36Z
+## route host
+
+DestinationPrefix InterfaceAlias                PolicyStore
+----------------- --------------                -----------
+10.10.30.0/24     VMware Network Adapter VMnet5            
+10.10.20.0/24     VMware Network Adapter VMnet5            
+10.10.10.0/24     VMware Network Adapter VMnet5            
+
+
+
+## known_hosts kali01 (so với console SHA256:gX/++b1G6i9qlcTmR+7aa7W3DBRWiSPpJtaHJjERvRQ)
+10.10.10.66 ED25519 SHA256:gX/++b1G6i9qlcTmR+7aa7W3DBRWiSPpJtaHJjERvRQ
+## P11: GUI + SSH fw01
+https 200
+fw01.lab.local
+## P10: SSH web01
+web01
+## P10k: SSH kali01 bằng khoá (BatchMode)
+kali
+eth0             UP             00:50:56:0a:05:02 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+eth1             DOWN           00:50:56:0a:05:08 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+0
+## P13: host → web01:80 (kỳ vọng chặn)
+TcpTestSucceeded=False
+## P13: host → kali01:80 (kỳ vọng chặn)
+000
+curl exit=28
+## route PersistentStore
+
+DestinationPrefix NextHop      InterfaceAlias               
+----------------- -------      --------------               
+10.10.30.0/24     10.10.40.254 VMware Network Adapter VMnet5
+10.10.20.0/24     10.10.40.254 VMware Network Adapter VMnet5
+10.10.10.0/24     10.10.40.254 VMware Network Adapter VMnet5
+
+
+
+## pf rules trên em3 (SOC) theo thứ tự
+25:pass in log quick on em3 proto tcp from any to (self) port = ssh flags S/SA keep state label "60533d555322b9f6a009f71c1c471480"
+26:pass in log quick on em3 proto tcp from any to (self) port = https flags S/SA keep state label "3345e04986bd5750d23b77cbbb21271f"
+27:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to (em3) port = https flags S/SA keep state label "536060e7-0ff0-48fe-99e6-072b6a307b95"
+28:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to (em3) port = ssh flags S/SA keep state label "536060e7-0ff0-48fe-99e6-072b6a307b95"
+29:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_DMZ> port = ssh flags S/SA keep state label "482c17b8-4a01-436f-80de-f1e8447ece4d"
+30:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_DMZ> port = ms-wbt-server flags S/SA keep state label "482c17b8-4a01-436f-80de-f1e8447ece4d"
+31:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_DMZ> port = 5985 flags S/SA keep state label "482c17b8-4a01-436f-80de-f1e8447ece4d"
+32:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_INT> port = ssh flags S/SA keep state label "ed38f024-7d0e-45b7-a4d1-6582e3327b4f"
+33:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_INT> port = ms-wbt-server flags S/SA keep state label "ed38f024-7d0e-45b7-a4d1-6582e3327b4f"
+34:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_INT> port = 5985 flags S/SA keep state label "ed38f024-7d0e-45b7-a4d1-6582e3327b4f"
+35:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <KALI01> port = ssh flags S/SA keep state label "0ebe1a9a-8b0f-48c4-a9c4-789fd87b5ca8"
+36:pass in quick on em3 inet proto udp from <WAZUH> to (em3) port = domain keep state label "7199bd28-2752-48e7-b1c0-1e10f62094d0"
+37:pass in quick on em3 inet proto udp from <WAZUH> to (em3) port = ntp keep state label "7199bd28-2752-48e7-b1c0-1e10f62094d0"
+38:block drop in log quick on em3 inet all label "9f8fafe0-37c7-42f6-9413-80f85b4d8bec"
+## config: rule interface lan
+  disabled=False type=None descr=None
+  disabled=False type=None descr=None
+  disabled=False type=None descr=None
+  disabled=False type=None descr=None
+  disabled=False type=None descr=None
+  disabled=False type=None descr=None
+  disabled=False type=None descr=None
+  disabled=False type=None descr=None
+  alias P_DNSNTP = ['53,123']
+  noantilockout = None
+## log chặn P13 (10 dòng cuối có 10.10.40.1 → 10.10.20.10/10.10.10.66 :80)
+<134>1 2026-11-25T16:13:54+00:00 fw01.lab.local filterlog 18765 - [meta sequenceId="1220"] 36,,,9f8fafe0-37c7-42f6-9413-80f85b4d8bec,em3,match,block,in,4,0x0,,128,35829,0,DF,6,tcp,52,10.10.40.1,10.10.20.10,50459,80,0,S,2843589964,,65535,,mss;nop;wscale;nop;nop;sackOK
+<134>1 2026-11-25T16:14:16+00:00 fw01.lab.local filterlog 18765 - [meta sequenceId="1240"] 36,,,9f8fafe0-37c7-42f6-9413-80f85b4d8bec,em3,match,block,in,4,0x0,,128,44361,0,DF,6,tcp,52,10.10.40.1,10.10.10.66,50463,80,0,S,1012472166,,65535,,mss;nop;wscale;nop;nop;sackOK
+<134>1 2026-11-25T16:14:17+00:00 fw01.lab.local filterlog 18765 - [meta sequenceId="1242"] 36,,,9f8fafe0-37c7-42f6-9413-80f85b4d8bec,em3,match,block,in,4,0x0,,128,44362,0,DF,6,tcp,52,10.10.40.1,10.10.10.66,50463,80,0,S,1012472166,,65535,,mss;nop;wscale;nop;nop;sackOK
+<134>1 2026-11-25T16:14:19+00:00 fw01.lab.local filterlog 18765 - [meta sequenceId="1244"] 36,,,9f8fafe0-37c7-42f6-9413-80f85b4d8bec,em3,match,block,in,4,0x0,,128,44363,0,DF,6,tcp,52,10.10.40.1,10.10.10.66,50463,80,0,S,1012472166,,65535,,mss;nop;wscale;nop;nop;sackOK
+## UUID → mô tả (rule MVC)
+  9077812f-d18f-446b-a4ff-1932da4e22a3 enabled=0 if=lan action=pass log=0 descr=Default allow LAN to any rule
+  bdac38f8-6dbd-49ae-8451-a13a01bec60a enabled=0 if=lan action=pass log=0 descr=Default allow LAN IPv6 to any rule
+  536060e7-0ff0-48fe-99e6-072b6a307b95 enabled=1 if=lan action=pass log=1 descr=P11 host → fw01 GUI/SSH
+  482c17b8-4a01-436f-80de-f1e8447ece4d enabled=1 if=lan action=pass log=1 descr=P10 host → DMZ mgmt
+  ed38f024-7d0e-45b7-a4d1-6582e3327b4f enabled=1 if=lan action=pass log=1 descr=P10 host → INT mgmt
+  0ebe1a9a-8b0f-48c4-a9c4-789fd87b5ca8 enabled=1 if=lan action=pass log=1 descr=P10k host → kali01 SSH
+  7199bd28-2752-48e7-b1c0-1e10f62094d0 enabled=1 if=lan action=pass log=0 descr=P12 wazuh01 → fw01 DNS/NTP
+  9f8fafe0-37c7-42f6-9413-80f85b4d8bec enabled=1 if=lan action=block log=1 descr=P13 SOC default deny
+## rule mặc định LAN còn trong pf? (em3:network)
+0
+## giờ kali01
+  kali01 guest−host = +0.297 s (±0.152 s)
+  kali01 guest−host = +0.301 s (±0.153 s)
+  kali01 guest−host = +0.294 s (±0.147 s)
+## lab-netcheck -Mode Run -Vms fw01,web01,kali01 — 2026-11-25T16:14:52Z
+
+Check                                     Result Detail                                  
+-----                                     ------ ------                                  
+no-bridged:fw01                           PASS   bridged:                                
+no-bridged:web01                          PASS   bridged:                                
+vmx-startConnected-false:web01/ethernet1  PASS                                           
+nat-state-readable:web01/ethernet1        PASS   carrier ens33=0 (SSH nguyen@10.10.20.10)
+no-bridged:kali01                         PASS   bridged:                                
+vmx-startConnected-false:kali01/ethernet1 PASS                                           
+nat-state-readable:kali01/ethernet1       PASS   carrier eth1=0 (SSH kali@10.10.10.66)   
+no-open-provision-window                  PASS                                           
+wazuh01-running                           FAIL                                           
+wazuh01/ethernet1-connected               FAIL   kênh Tailscale phải kết nối khi lab chạy
+only-wazuh01-on-nat:fw01                  PASS   NIC NAT kết nối:                        
+only-wazuh01-on-nat:web01                 PASS   NIC NAT kết nối:                        
+only-wazuh01-on-nat:kali01                PASS   NIC NAT kết nối:                        
+
+
+
+lab-netcheck (Run): FAIL (2 mục)
+
+exit=1
+
+## Kết luận bước 6: PASS (trước khi tắt anti-lockout)
+- Route host: 10.10.{10,20,30}.0/24 via 10.10.40.254, chỉ trên VMnet5, có trong PersistentStore; route trùng trên Wi-Fi đã dọn.
+- P11: GUI https 200 + SSH fw01 OK. P10: SSH web01 OK. P10k: SSH kali01 bằng khoá (BatchMode) OK; host key ED25519
+  kali01 khớp console (SHA256:gX/++b1G6i9qlcTmR+7aa7W3DBRWiSPpJtaHJjERvRQ). Hostname trong kali01 hiện là "kali".
+- P13: host → 10.10.20.10:80 và 10.10.10.66:80 bị chặn; filterlog ghi block với label 9f8fafe0… (= UUID rule P13).
+  OPNsense 26.7 ghi UUID rule (không ghi mô tả) vào filterlog → bảng UUID → Pxx ở trên dùng cho policy-matrix/T028 và decoder Wazuh.
+- Thứ tự pf trên em3: anti-lockout (ssh, https) → P11 → P10 DMZ → P10 INT → P10k → P12 → P13; 2 rule Default allow LAN
+  (IPv4/IPv6) enabled=0, không còn trong pf.
+- lab-netcheck -Vms fw01,web01,kali01: mọi mục kali01/web01 PASS (nat-state-readable kali01 eth1 carrier=0 qua SSH).
+  2 FAIL wazuh01-running / wazuh01/ethernet1-connected là ĐÚNG THIẾT KẾ của -Mode Run (wazuh01 đang tắt trong phiên này).
+- Giờ: fw01 +0.005 s, web01 −0.28 s, kali01 +0.30 s (≤ 2 s).
