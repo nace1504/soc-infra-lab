@@ -1,0 +1,102 @@
+# T028 bước 11 kiểm (NTP + syslog) — 2026-11-25T17:48:35Z
+## vmrun list
+Total running VMs: 2
+D:\VMs\soc-lab\fw01\fw01.vmx
+D:\VMs\soc-lab\wazuh01\wazuh01.vmx
+## ntpd
+57054 /usr/local/sbin/ntpd -g -c /var/etc/ntpd.conf
+root    ntpd       57054 20 udp4  10.10.20.254:123      *:*                  
+root    ntpd       57054 21 udp4  10.10.30.254:123      *:*                  
+root    ntpd       57054 22 udp4  10.10.40.254:123      *:*                  
+root    ntpd       57054 25 udp4  127.0.0.1:123         *:*                  
+## ntpd.conf (server/tos)
+tos orphan 12
+tos maxclock 10
+server 127.127.1.0 maxpoll 9
+## ntpq -pn
+     remote           refid      st t when poll reach   delay   offset  jitter
+==============================================================================
+ 127.127.1.0     .LOCL.           5 l   57   64    7    0.000   +0.000   0.000
+## ntpq rv (leap/stratum)
+leap=11, stratum=16, refid=INIT, offset=+0.000000
+## syslog → 10.10.40.10:514
+all tcp 10.10.40.254:54119 -> 10.10.40.10:514       TIME_WAIT:TIME_WAIT
+all udp 10.10.40.254:53 <- 10.10.40.10:51477       MULTIPLE:MULTIPLE
+## wazuh01 → fw01 SNTP (P12) + giờ
+  stratum=0 leap=3 offset(fw01−wazuh01)=+0.1701 s delay=0.0008 s
+  wazuh01−host = -0.094 s (±0.152)
+  wazuh01−host = -0.075 s (±0.169)
+## wazuh01: ufw thấy gì từ fw01 → 514? (ufw.log, không cần sudo nếu thuộc nhóm adm)
+adm
+Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+## (bổ sung) wazuh01: ai nghe :514?
+State  Recv-Q Send-Q                          Local Address:Port  Peer Address:PortProcess
+active inactive
+ls: cannot access '/var/ossec': No such file or directory
+## (bổ sung) fw01: syslog-ng trạng thái destination
+Ambiguous output redirect.
+## (bổ sung) tcpdump em3 tcp 514 (tối đa 70 s, 4 gói) — 17:49:07Z
+17:49:40.399169 IP 10.10.40.254.17472 > 10.10.40.10.514: Flags [S], seq 1133734959, win 65228, options [mss 1460,nop,wscale 7,sackOK,TS val 2468198448 ecr 0], length 0
+17:49:40.404527 IP 10.10.40.10.514 > 10.10.40.254.17472: Flags [R.], seq 0, ack 1133734960, win 0, length 0
+
+## (bổ sung) syslog-ng stats destination
+dst.network;d_06565d96f4e7481aa56819cc10666813#0;tcp,10.10.40.10:514;a;truncated_bytes;0
+dst.network;d_06565d96f4e7481aa56819cc10666813#0;tcp,10.10.40.10:514;a;msg_size_max;0
+dst.network;d_06565d96f4e7481aa56819cc10666813#0;tcp,10.10.40.10:514;a;msg_size_avg;0
+dst.network;d_06565d96f4e7481aa56819cc10666813#0;tcp,10.10.40.10:514;a;eps_last_24h;0
+dst.network;d_06565d96f4e7481aa56819cc10666813#0;tcp,10.10.40.10:514;a;dropped;0
+## (bổ sung) ntpq sau ~4 phút
+     remote           refid      st t when poll reach   delay   offset  jitter
+==============================================================================
+ 127.127.1.0     .LOCL.           5 l   31   64   37    0.000   +0.000   0.000
+leap=11, stratum=16, refid=INIT
+## (bổ sung) SNTP từ wazuh01 lần 2
+  stratum=0 leap=3 refid=b'INIT' offset(fw01−wazuh01)=+0.1700 s
+## (chẩn đoán) ntpq -c as / rv &1 / sysinfo
+ind assid status  conf reach auth condition  last_event cnt
+===========================================================
+  1 64919  9014   yes   yes  none    reject   reachable  1
+associd=64919 status=9014 conf  reach  reachable srcadr=LOCAL(0)  leap=00 stratum=5 reach=037  unreach=0  hpoll=6 flash=00 ok 
+associd=0 status=0016 leap_none, sync_unspec, 1 event, restart,
+system peer:        0.0.0.0:0
+system peer mode:   unspec
+leap indicator:     00
+stratum:            12
+log2 precision:     -24
+root delay:         0.000
+root dispersion:    0.000
+reference ID:       127.0.0.1
+reference time:     (no time)
+system jitter:      0.000000
+clock jitter:       0.000
+## log ntpd từ lần khởi động
+basedate set to 2026-06-24
+gps base set to 2026-06-28 (week 2425)
+initial drift restored to 0.000000
+Listen normally on 0 em1 10.10.20.254:123
+Listen normally on 1 em2 10.10.30.254:123
+Listen normally on 2 em3 10.10.40.254:123
+Listen normally on 3 lo0 [::1]:123
+Listen normally on 4 lo0 [fe80::1%5]:123
+Listen normally on 5 lo0 127.0.0.1:123
+Listening on routing socket on fd #26 for interface updates
+kernel reports TIME_ERROR: 0x41: Clock Unsynchronized
+kernel reports TIME_ERROR: 0x41: Clock Unsynchronized
+## (bổ sung) SNTP từ wazuh01 lần 3 — 17:50:49Z
+  stratum=12 leap=0 refid=b'\x7f\x00\x00\x01' offset(fw01−wazuh01)=+0.1700 s delay=0.0009
+  stratum=12 leap=0 refid=b'\x7f\x00\x00\x01' offset(fw01−wazuh01)=+0.1700 s delay=0.0010
+  stratum=6 leap=0 refid=b'\x7f\x7f\x01\x00' offset(fw01−wazuh01)=+0.1700 s delay=0.0009
+leap=00, stratum=6, refid=LOCAL(0)
+
+## Kết luận bước 11: PASS
+- NTP: ntpd chạy (`server 127.127.1.0 maxpoll 9`, `tos orphan 12`), nghe 10.10.20.254/10.10.30.254/10.10.40.254:123 (+loopback).
+  Nguyên nhân timeout trước đó: Time servers rỗng → OPNsense không chạy ntpd (step11-diag.txt).
+  Diễn tiến sau khi thêm 127.127.1.0 (ntpd khởi động ~17:44Z): ~5 phút đầu leap=11/stratum 16/INIT (client thấy leap=3 →
+  chrony/w32time sẽ từ chối); 17:49Z vào ORPHAN (leap=00, stratum 12, refid 127.0.0.1); 17:50:5xZ chọn LOCAL(0) làm system
+  peer → leap=00, **stratum 6**, refid LOCAL. Nguồn giờ thật vẫn là đồng hồ fw01 (resync từ host, R-22/T108).
+  Lưu ý cho T037: sau mỗi lần fw01 khởi động, ~5 phút đầu ntpd chưa phục vụ giờ hợp lệ — chrony phải chờ/không bỏ server.
+  fw01 − wazuh01 = +0.17 s (SNTP), wazuh01 − host = −0.08 s → fw01 − host ≈ +0.09 s.
+- dc01 (P08): w32tm /stripchart → 10.10.30.254: −0.474…−0.480 s qua 5 mẫu (ảnh dc01-w32tm.png, 17:45:38Z) → ≤ 2 s.
+- wazuh01 (P12): SNTP tới 10.10.40.254 (xem trên); wazuh01 − host −0.08 s.
+- Syslog (P14): destination tcp 10.10.40.10:514 RFC3164 trong syslog-ng; tcpdump em3: fw01 gửi SYN → wazuh01 trả RST (chưa có
+  dịch vụ nghe 514 — Wazuh cài ở T032/T034; ufw wazuh01 không chặn vì có RST, không có dòng UFW BLOCK). Đủ cho phía fw01.
