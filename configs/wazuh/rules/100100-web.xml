@@ -1,0 +1,43 @@
+<!-- SOC-LAB T051–T054 (chế độ nhanh): alert web từ agent web01.
+     WAF: Apache mod_security2 + OWASP CRS 3.3.2 mặc định sau Nginx (log lỗi Apache, log_format apache → decoder apache-errorlog);
+     brute force: access log Nginx (log_format syslog → decoder web-accesslog). Level ≥ 10 → webhook SOAR. -->
+<group name="soc_lab,web,">
+
+  <!-- S1: SQLi bị CRS phát hiện (dòng "ModSecurity: Warning ... [id 942xxx] [msg SQL Injection ...]") -->
+  <rule id="100101" level="10">
+    <if_sid>30401</if_sid>
+    <match>SQL Injection</match>
+    <description>S1 SQLi vào DVWA bị WAF phát hiện từ $(srcip) (CRS 942xxx)</description>
+    <group>attack,sqlinjection,modsecurity,</group>
+  </rule>
+
+  <!-- S2: XSS bị CRS phát hiện (941xxx: "XSS Attack Detected", "XSS Filter", "NoScript XSS") -->
+  <rule id="100103" level="10">
+    <if_sid>30401</if_sid>
+    <match>XSS</match>
+    <description>S2 XSS vào DVWA bị WAF phát hiện từ $(srcip) (CRS 941xxx)</description>
+    <group>attack,xss,modsecurity,</group>
+  </rule>
+
+  <!-- WAF chặn (403, anomaly score vượt ngưỡng) — có kèm cho S1/S2/S4 -->
+  <rule id="100110" level="10">
+    <if_sid>30411</if_sid>
+    <description>WAF chặn request từ $(srcip) (ModSecurity 403)</description>
+    <group>attack,modsecurity,access_denied,</group>
+  </rule>
+
+  <!-- S4: brute force form đăng nhập DVWA = nhiều POST /login.php cùng nguồn -->
+  <rule id="100119" level="3">
+    <if_group>accesslog</if_group>
+    <url>/login.php</url>
+    <match>"POST </match>
+    <description>POST /login.php từ $(srcip)</description>
+  </rule>
+  <rule id="100120" level="10" frequency="10" timeframe="60" ignore="60">
+    <if_matched_sid>100119</if_matched_sid>
+    <same_source_ip />
+    <description>S4 brute force đăng nhập DVWA: ≥10 POST /login.php từ $(srcip) trong 60 s</description>
+    <group>attack,authentication_failures,brute_force,</group>
+  </rule>
+
+</group>
