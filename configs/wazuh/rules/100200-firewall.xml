@@ -11,9 +11,11 @@
     <description>fw01 chặn: $(srcip) → $(dstip):$(dstport)/$(protocol) (rule $(id))</description>
   </rule>
 
-  <!-- S5: quét cổng = nhiều lần bị chặn từ cùng nguồn trong thời gian ngắn -->
+  <!-- S5: quét cổng TỪ WAN-sim = nhiều lần bị chặn từ cùng nguồn trong thời gian ngắn. Chỉ nguồn WAN: dc01 (DNS/Windows ra ngoài
+       bị chặn liên tục) từng sinh 100201 giả 2026-11-25. -->
   <rule id="100201" level="10" frequency="15" timeframe="60" ignore="120">
     <if_matched_sid>100200</if_matched_sid>
+    <srcip>10.10.10.0/24</srcip>
     <same_source_ip />
     <description>S5 quét cổng: ≥15 kết nối bị fw01 chặn từ $(srcip) trong 60 s</description>
     <group>scan,recon,</group>
