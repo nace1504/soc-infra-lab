@@ -89,3 +89,11 @@ egress filter → **không** kết nối `ethernet1` từ snapshot này ngoài m
 - 2026-11-24 11:20 UTC — T010: kết thúc — NIC NAT ngắt, ethernet1.startConnected=FALSE
 - 2026-11-24 11:43 UTC — T009: NIC NAT cắm (bộ lọc egress đã áp) — đo SP2
 - 2026-11-24 11:52 UTC — T009: NIC NAT ngắt sau đo (carrier ens33=0 (SSH nguyen@10.10.40.10))
+- 2026-11-25 19:47 UTC — t031-t033-run.sh: NỐI ethernet1 (bộ lọc egress đã áp)
+- 2026-11-25 19:47 UTC — t031-t033-run.sh: NGẮT ethernet1 (carrier=0)
+- 2026-11-25 19:48 UTC — t031-t033-run.sh: NỐI ethernet1 (bộ lọc egress đã áp)
+- 2026-11-25 19:49 UTC — t031-t033-run.sh: NGẮT ethernet1 (carrier=0)
+- 2026-11-25 19:50 UTC — t031-t033-run.sh: NỐI ethernet1 (bộ lọc egress đã áp)
+- 2026-11-25 19:50 UTC — t031-t033-run.sh: NGẮT ethernet1 (carrier=0)
+- 2026-11-25 19:51 UTC — t031-t033-run.sh: NỐI ethernet1 (bộ lọc egress đã áp)
+- 2026-11-25 20:04 UTC — t031-t033-run.sh: NGẮT ethernet1 (carrier=0)
