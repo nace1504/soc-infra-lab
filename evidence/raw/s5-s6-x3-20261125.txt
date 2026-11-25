@@ -1,0 +1,10 @@
+s6 lần 1 (từ 2026-11-25T20:12:17Z): alert tới mock rule∈{100202,100203} = 24
+s6 lần 2 (từ 2026-11-25T20:13:18Z): alert tới mock rule∈{100202,100203} = 24
+s6 lần 3 (từ 2026-11-25T20:14:18Z): alert tới mock rule∈{100202,100203} = 24
+s6: 3/3 lần có alert tới webhook → ĐẠT
+s5 lần 1 (từ 2026-11-25T20:15:08Z): alert tới mock rule∈{100201} = 1
+s5 lần 2 (từ 2026-11-25T20:18:16Z): alert tới mock rule∈{100201} = 1
+s5 lần 3 (từ 2026-11-25T20:21:25Z): alert tới mock rule∈{100201} = 1
+s5: 3/3 lần có alert tới webhook → ĐẠT
+
+[exited with code 0]

@@ -1,0 +1,10 @@
+2026-11-25T20:11:20Z configure: vulnerability-detection → no (không có Internet)
+2026-11-25T20:11:20Z configure: cài rules/100200-firewall.xml
+2026-11-25T20:11:20Z configure: integration custom-socwebhook → http://127.0.0.1:8443/wazuh (level >= 10)
+2026-11-25T20:11:21Z configure: mock: active trên 127.0.0.1:8443
+2026-11-25T20:11:53Z configure: wazuh-manager active; remoted 514: 10.10.40.10:514
+  ossec.log: 2026/11/25 20:03:46 wazuh-modulesd:content-updater: WARNING: Couldn't run full content download: Error -1 from server: Could not resolve hostname - Response body: .
+  ossec.log: 2026/11/25 20:03:46 wazuh-modulesd:content-updater: ERROR: Action for 'vulnerability_feed_manager' failed: Error -1 from server: Could not resolve hostname - Response body: .
+  ossec.log: 2026/11/25 20:06:14 wazuh-modulesd:content-updater: WARNING: Couldn't run full content download: Error -1 from server: Could not resolve hostname - Response body: .
+  ossec.log: 2026/11/25 20:06:14 wazuh-modulesd:content-updater: ERROR: Action for 'vulnerability_feed_manager' failed: Error -1 from server: Could not resolve hostname - Response body: .
+2026-11-25T20:11:53Z configure: XONG
