@@ -1,0 +1,36 @@
+# Phân tích lần -Apply 20261125-1829 (apply OK, idempotent PASS, dead-man giữ cấu hình, C20 PASS; C21 + C16 FAIL; lỗi đỏ host)
+
+## (1) C21 FAIL — nguyên nhân: so VĂN BẢN khối RULES trong khi ufw VIẾT LẠI user.rules
+- `ufw reload` (harden --apply) khởi động lại firewall và cập nhật logging → ufw ghi lại /etc/ufw/user.rules TỪ CÁC DÒNG
+  TUPLE (sinh lại -A theo định dạng của ufw, mục LOGGING theo policy hiện tại). Dòng không có tuple (chú thích, 2 luật thô
+  [E06] LOG/DROP) bị bỏ → khối RULES ≠ render → C21 FAIL dù luật đúng.
+- Bằng chứng luật đúng: ufw-status.txt liệt kê 9 ALLOW IN (22/443/55000/9200 từ 10.10.40.1; 1514/1515 từ 10.10.20.10 và
+  10.10.30.10; 514 từ 10.10.40.254) + 2 ALLOW OUT (UDP 53/123 → 10.10.40.254) — tuple đọc được, không "malformed".
+  Thử nạp trong `unshare -rn`: in 9 / out 4 luật (bản có E06 thô); `iptables -C` khớp cả 3 cách viết luật SSH (rc=0).
+  Kiểm thật từ host (bảng dưới) cho đúng hành vi.
+- Sửa: user-rules.tmpl chỉ còn luật có tuple (render lọc '### tuple ###' + '-A'); E06 = policy out DROP
+  (/etc/default/ufw) + LOG "[UFW BLOCK]" ufw tự sinh trong ufw-after-logging-output (logging low, policy ≠ ACCEPT).
+  C21 mới kiểm NGHĨA: (a) tập tuple == render, (b) mọi -A của render đang nạp (iptables -C), (c) số luật mỗi chain ==
+  render (in 9, out 2), (d) có LOG [UFW BLOCK] trong ufw-after-logging-output; FAIL in rõ mục.
+- Hệ quả: cấu hình đang chạy KHÔNG cần áp lại (tuple không đổi; 2 luật thô E06 đã bị ufw bỏ từ lần reload đầu).
+
+## (2) C16 FAIL BackendState=NoState — vì sao lần này khác
+- journalctl -u tailscaled: boot 17:47Z → "NoState -> Starting -> Running (nm=true)" dù NIC NAT ngắt (dùng netmap cache)
+  → lần đọc 17:56Z PASS. Boot 18:10Z → đứng ở NoState (không tới được control, không chuyển trạng thái) → FAIL.
+- Với NIC NAT ngắt, trạng thái sau boot KHÔNG xác định trước. C16 mới (không --require-online): PASS khi tailscaled active,
+  prefs WantRunning=true, LoggedOut=false, BackendState ∈ {NoState, Starting, Running}. Có --require-online: phải Running.
+
+## (3) NativeCommandError tại sync-to-wazuh01.ps1:131
+- PS 5.1 + $ErrorActionPreference='Stop' + `2>&1` trên exe → dòng stderr "Permission denied (publickey)" thành lỗi dừng
+  → script dừng TRƯỚC bước thử cổng (bước này chưa từng chạy). Sửa: Invoke-Native (đánh giá theo exit code, stderr là chữ)
+  cho mọi ssh/scp; Invoke-HostChecks có kỳ vọng + PASS/FAIL; chế độ -Verify (đồng bộ, không apply).
+
+## Kiểm từ host (chạy thử 2026-11-25, hàm Invoke-Native/Test-Tcp trích từ script mới)
+SSH không khoá: exit=255 'Permission denied (publickey).' → PASS
+TCP 10.10.40.10:22    → OPEN      (kỳ vọng OPEN)
+TCP 10.10.40.10:443   → REFUSED   (kỳ vọng REFUSED — ALLOW, Wazuh chưa cài)
+TCP 10.10.40.10:9200  → REFUSED
+TCP 10.10.40.10:55000 → REFUSED
+TCP 10.10.40.10:514   → TIMEOUT   (kỳ vọng TIMEOUT — chỉ fw01 được phép; trước T013 là RST)
+TCP 10.10.40.10:1514  → TIMEOUT
+TCP 10.10.40.10:8080  → TIMEOUT

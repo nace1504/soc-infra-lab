@@ -58,6 +58,8 @@ render() {  # $1 = before.rules | before6.rules | user.rules (khối RULES của
   out="$(sed -e "s|\${WAZUH_MGMT_IFACE}|$MGMT_IF|g" -e "s|\${WAZUH_NAT_IFACE}|$NAT_IF|g" \
              -e "s|\${SOAR_WEBHOOK_PORT}|$WEBHOOK_PORT|g" -e 's/\r$//' "$t")"
   if grep -q '\${' <<<"$out"; then die "còn biến chưa render trong $1"; fi
+  # user.rules: CHỈ dòng tuple + dòng -A (ufw viết lại user.rules từ tuple mỗi lần reload → chú thích/luật thô sẽ mất)
+  if [[ "$1" == user.rules ]]; then out="$(grep -E '^(### tuple ### |-A )' <<<"$out")"; fi
   printf '%s\n' "$out"
 }
 

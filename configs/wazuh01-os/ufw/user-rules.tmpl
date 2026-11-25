@@ -1,11 +1,16 @@
 # SOC-LAB T013: allow-list for the mgmt NIC (VMnet5, WAZUH_MGMT_IFACE). Source of truth: data-model 4.3 (E05, E06)
 # and data-model 2 (wazuh01 listeners: 22, 443, 55000, 9200 from the host; 1514/1515 from agents; 514/tcp from fw01).
-# harden-egress.sh --apply writes THIS block between the "### RULES ###" and "### END RULES ###" markers of
-# /etc/ufw/user.rules; everything else in that file stays as ufw generated it. egress-check C21 compares the block.
+# harden-egress.sh --apply writes ONLY the "### tuple ###" lines and their "-A" lines of this file between the
+# "### RULES ###" / "### END RULES ###" markers of /etc/ufw/user.rules (comments are dropped by the render).
+# IMPORTANT (found 2026-11-25): every `ufw reload` REWRITES user.rules from the tuple lines (and regenerates the
+# LOGGING section from the current policies). Anything without a tuple (comments, raw rules) is lost. So this file
+# holds tuple-backed rules only, and egress-check C21 compares MEANING (tuples, rules loaded), not text.
 # Why: before T013, rule [M1] in before.rules accepted EVERY packet on the mgmt NIC before user.rules and the default
 # policy, so "Default: deny (incoming)" never applied there (a SYN to a closed port got a kernel RST, e.g. fw01 -> 514
 # in T028). Now: listed flows ACCEPT; other inbound -> default policy DROP (ufw logs "[UFW BLOCK]", rate limited;
-# broadcast/NetBIOS skipped by ufw after.rules); other outbound -> [E06] LOG + DROP at the end of this block.
+# broadcast/NetBIOS skipped by ufw after.rules). [E06] other outbound -> default policy DROP (/etc/default/ufw
+# DEFAULT_OUTPUT_POLICY="DROP") + ufw "low" logging, which ufw generates as a "[UFW BLOCK]" LOG rule in
+# ufw-after-logging-output because the output policy is not ACCEPT (checked by C21).
 # tailscale0 rules (T01/T02 in, T03 webhook out) stay in before.rules [T1]/[T2]; NAT NIC egress stays in [E1].
 # KEEP THIS FILE ASCII-ONLY: ufw (python) reads user.rules.
 
@@ -32,6 +37,3 @@
 -A ufw-user-output -o ${WAZUH_MGMT_IFACE} -p udp -d 10.10.40.254 --dport 53 -j ACCEPT
 ### tuple ### allow udp 123 10.10.40.254 any 0.0.0.0/0 out_${WAZUH_MGMT_IFACE}
 -A ufw-user-output -o ${WAZUH_MGMT_IFACE} -p udp -d 10.10.40.254 --dport 123 -j ACCEPT
-# [E06] any other NEW packet out of the mgmt NIC: log (rate limited) + DROP
--A ufw-user-output -o ${WAZUH_MGMT_IFACE} -m limit --limit 6/min --limit-burst 20 -j LOG --log-prefix "[UFW BLOCK] " --log-level 4
--A ufw-user-output -o ${WAZUH_MGMT_IFACE} -j DROP

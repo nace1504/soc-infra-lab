@@ -29,13 +29,27 @@ chk C01-ufw-active          "ufw Status: active"                 grep -q '^Statu
 chk C02-ufw-default         "policy deny in/out (mgmt: xem C21)" grep -qE 'Default: deny \(incoming\), deny \(outgoing\), (deny|disabled) \(routed\)' <<<"$st"
 chk C03-before-rules        "/etc/ufw/before.rules == render"    cmp -s /etc/ufw/before.rules <("$HE" --render before.rules)
 chk C04-before6-rules       "/etc/ufw/before6.rules == render"   cmp -s /etc/ufw/before6.rules <("$HE" --render before6.rules)
-# C21 (T013): khối giữa "### RULES ###" và "### END RULES ###" của user.rules == render (danh sách cho phép NIC mgmt)
-# VÀ ufw thực sự nạp nó (luật SSH từ host có trong chain ufw-user-input).
-ur_block() { sed -n '/^### RULES ###$/,/^### END RULES ###$/p' /etc/ufw/user.rules 2>/dev/null | sed '1d;$d'; }
-MGMT_IF="$(get_env WAZUH_MGMT_IFACE)"
-if cmp -s <(ur_block) <("$HE" --render user.rules) && iptables -w -C ufw-user-input -i "$MGMT_IF" -p tcp --dport 22 -s 10.10.40.1 -j ACCEPT 2>/dev/null; then
-  ok C21-mgmt-allowlist "user.rules RULES == render ($(ur_block | grep -c '^-A') luật), đã nạp"
-else bad C21-mgmt-allowlist "user.rules khác render hoặc chưa nạp (harden-egress.sh --apply)"; fi
+# C21 (T013): danh sách cho phép NIC mgmt — kiểm NGHĨA, không so văn bản. Phát hiện 2026-11-25: mỗi `ufw reload` VIẾT LẠI
+# user.rules từ dòng tuple (chú thích/luật thô mất, định dạng là của ufw) → bản so văn bản cũ FAIL dù luật đúng. Cần:
+# (a) tập tuple trong user.rules == render; (b) mọi dòng -A của render đang nạp (iptables -C);
+# (c) số luật nạp mỗi chain == render (không thừa ACCEPT); (d) [E06]: ufw tự sinh LOG "[UFW BLOCK]" trong
+# ufw-after-logging-output (policy out DROP + logging low). FAIL in rõ mục nào.
+rn="$("$HE" --render user.rules 2>/dev/null)"
+c21=""
+if ! cmp -s <(grep '^### tuple ###' /etc/ufw/user.rules 2>/dev/null | sed 's/[[:space:]]*$//' | sort) <(grep '^### tuple ###' <<<"$rn" | sort); then
+  c21+="(a) tuple khác render [user.rules $(grep -c '^### tuple ###' /etc/ufw/user.rules 2>/dev/null), render $(grep -c '^### tuple ###' <<<"$rn")]; "
+fi
+nmiss=0
+while read -r l; do [[ -n "$l" ]] || continue; iptables -w ${l/#-A /-C } >/dev/null 2>&1 || nmiss=$((nmiss+1)); done < <(grep '^-A ' <<<"$rn")
+(( nmiss == 0 )) || c21+="(b) $nmiss luật của render chưa nạp; "
+for ch in ufw-user-input ufw-user-output; do
+  want="$(grep -c "^-A $ch " <<<"$rn")"; have="$(iptables -w -S "$ch" 2>/dev/null | grep -c '^-A ')"
+  [[ "$want" == "$have" ]] || c21+="(c) $ch nạp $have luật, render $want; "
+done
+iptables -w -S ufw-after-logging-output 2>/dev/null | grep -q 'UFW BLOCK' || c21+="(d) thiếu LOG [UFW BLOCK] trong ufw-after-logging-output (E06); "
+nin="$(iptables -w -S ufw-user-input 2>/dev/null | grep -c '^-A ')"; nout="$(iptables -w -S ufw-user-output 2>/dev/null | grep -c '^-A ')"
+if [[ -z "$c21" ]]; then ok C21-mgmt-allowlist "in $nin + out $nout luật == render, tuple khớp; E06 = policy DROP + LOG của ufw"
+else bad C21-mgmt-allowlist "$c21"; fi
 chk C05-ufw-conf            "/etc/ufw/ufw.conf == repo"          same "$CFG/ufw/ufw.conf" /etc/ufw/ufw.conf
 chk C06-default-ufw         "/etc/default/ufw == repo"           same "$CFG/default/ufw" /etc/default/ufw
 chk C07-nat-drop            "-o $NAT_IF jump+LOG+DROP có"        bash -c "iptables -w -C ufw-before-output -o $NAT_IF -j ufw-soc-tailscaled-out && iptables -w -C ufw-before-output -o $NAT_IF -j DROP"
@@ -109,7 +123,19 @@ t=0; state="$(ts_state)"
 if (( REQ_ONLINE > 0 )); then
   while (( t < REQ_ONLINE )) && [[ "$state" != "Running True" ]]; do sleep 5; t=$((t+5)); state="$(ts_state)"; done
 fi
-if [[ "${state%% *}" == Running ]]; then ok C16-tailscale-running "BackendState=Running (Online=${state##* })"; else bad C16-tailscale-running "BackendState=${state%% *}$( (( REQ_ONLINE > 0 )) && echo " sau ${t}s chờ")"; fi
+# C16 KHÔNG có --require-online (NIC NAT có thể đang ngắt — trạng thái bình thường ngoài giờ chạy lab): chỉ cần tailscaled
+# active, prefs WantRunning=true, chưa logout. Sau boot khi NIC ngắt, BackendState là NoState (chờ control) HOẶC
+# Running/offline (còn netmap cache) — không xác định trước (T013: boot 17:47Z → Running, boot 18:10Z → NoState).
+# Có --require-online: phải Running (C17: Online=True).
+bs="${state%% *}"
+if (( REQ_ONLINE > 0 )); then
+  if [[ "$bs" == Running ]]; then ok C16-tailscale-running "BackendState=Running sau ${t}s"; else bad C16-tailscale-running "BackendState=$bs sau ${t}s chờ"; fi
+else
+  wr="$(python3 -c 'import json,sys; p=json.loads(sys.argv[1]); print(p.get("WantRunning"), p.get("LoggedOut"))' "$prefs" 2>/dev/null || echo "? ?")"
+  if systemctl is-active --quiet tailscaled && [[ "$wr" == "True False" && "$bs" =~ ^(NoState|Starting|Running)$ ]]; then
+    ok C16-tailscale-running "active, WantRunning, chưa logout; BackendState=$bs Online=${state##* } (NIC NAT ngắt: bình thường)"
+  else bad C16-tailscale-running "tailscaled $(systemctl is-active tailscaled 2>/dev/null); WantRunning/LoggedOut=$wr; BackendState=$bs"; fi
+fi
 if (( REQ_ONLINE > 0 )); then
   if [[ "${state##* }" == True ]]; then ok C17-tailscale-online "online sau ${t}s"; else bad C17-tailscale-online "chưa online sau ${REQ_ONLINE}s (state: $state)"; fi
 fi

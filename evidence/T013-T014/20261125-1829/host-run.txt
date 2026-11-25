@@ -1,0 +1,6 @@
+2026-11-25T18:29:50Z NIC NAT (ens33) carrier=0 (kỳ vọng 0)
+2026-11-25T18:29:51Z STAGING xong (~/soc-lab-staging)
+2026-11-25T18:29:52Z APPLY: phiên SSH tương tác (t013-run.sh)
+2026-11-25T18:34:04Z JOB: 2026-11-25T18:30:05Z dead-man xác nhận bằng SSH MỚI chỉ khoá (sshd nghe: 10.10.40.10:22)
+2026-11-25T18:34:04Z t013-run.sh exit=1
+2026-11-25T18:34:06Z NIC NAT cuối: carrier=0 (vẫn ngắt; T015 cắm riêng)

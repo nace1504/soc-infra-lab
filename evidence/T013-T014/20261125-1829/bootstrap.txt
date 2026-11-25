@@ -1,0 +1,12 @@
+/tmp/tmp.fAj4bczzqy: parsed OK
+/etc/sudoers: parsed OK
+/etc/sudoers.d/README: parsed OK
+/etc/sudoers.d/soc-lab: parsed OK
+BOOTSTRAP OK: /opt/soc-lab (root:root), /etc/sudoers.d/soc-lab (NOPASSWD giới hạn cho nguyen)
+total 24
+drwxr-xr-x 5 root root 4096 Nov 25 18:29 .
+drwxr-xr-x 3 root root 4096 Nov 24 16:06 ..
+drwxr-xr-x 3 root root 4096 Nov 25 18:29 configs
+-rw------- 1 root root  284 Nov 25 18:29 .env.wazuh01
+drwxr-xr-x 3 root root 4096 Nov 25 18:29 scripts
+drwxr-xr-x 3 root root 4096 Nov 25 18:29 tests

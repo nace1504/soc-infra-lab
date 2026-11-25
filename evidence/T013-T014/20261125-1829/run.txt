@@ -1,0 +1,20 @@
+2026-11-25T18:29:51Z == 1. bootstrap-opt.sh
+2026-11-25T18:29:56Z   … bootstrap (tối đa 120s)
+2026-11-25T18:29:56Z BOOTSTRAP OK
+2026-11-25T18:29:56Z env: -rw------- root:root /opt/soc-lab/.env.wazuh01
+2026-11-25T18:29:56Z PERM PASS: không file/thư mục nào ghi được bởi nhóm/người khác hoặc không thuộc root:root
+2026-11-25T18:29:56Z == 2. harden-egress.sh --apply (dead-man 240 s)
+2026-11-25T18:29:56Z   … apply #1 (tối đa 300s)
+2026-11-25T18:30:00Z APPLY #1 OK
+2026-11-25T18:30:00Z == 3. apply lần 2 (--no-deadman) → so iptables-save
+2026-11-25T18:30:00Z   … apply #2 (tối đa 300s)
+2026-11-25T18:30:03Z APPLY #2 OK
+2026-11-25T18:30:03Z IDEMPOTENT PASS: iptables-save giống hệt (136 dòng, bỏ bộ đếm)
+2026-11-25T18:30:03Z == 4. egress-check + ufw status
+2026-11-25T18:30:03Z   … egress-check (tối đa 120s)
+2026-11-25T18:30:04Z egress-check exit=1
+2026-11-25T18:30:04Z   … ufw status (tối đa 60s)
+2026-11-25T18:30:04Z ufw status: 11 dòng ALLOW (xem ufw-status.txt)
+2026-11-25T18:30:04Z == 5. chờ dead-man (≤ 300 s)
+2026-11-25T18:34:04Z dead-man: 2026-11-25T18:34:00Z DEADMAN: đã xác nhận bằng SSH mới (owner=nguyen) → giữ cấu hình
+2026-11-25T18:34:04Z KẾT THÚC rc=1
