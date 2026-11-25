@@ -1,0 +1,42 @@
+﻿# T024 dc01 vmx-prep — 2026-11-25T11:44:29Z
+# .\scripts\host\vmx-nic-map.ps1 -Vm dc01 -ExpectVnets VMnet4
+VM dc01 — D:\VMs\soc-lab\dc01\dc01.vmx
+guestOS = windows2019srvnext-64; rtc.diffFromUTC = (chưa đặt)
+
+NIC       ConnType VMnet  Dev    AddrType MAC               PciSlot StartConnected 
+---       -------- -----  ---    -------- ---               ------- -------------- 
+ethernet0 custom   VMnet4 e1000e static   00:50:56:0A:04:04         TRUE (mặc định)
+
+
+
+PASS ethernet0 = VMnet4
+
+# exit=0 (không FAIL)
+# Key settings (dc01.vmx):
+displayName = "dc01"
+firmware = "efi"
+guestOS = "windows2019srvnext-64"
+tools.syncTime = "FALSE"
+numvcpus = "2"
+cpuid.coresPerSocket = "2"
+memsize = "3072"
+nvme0:0.fileName = "dc01.vmdk"
+sata0:1.deviceType = "cdrom-image"
+sata0:1.fileName = "C:\iso\ISO_DIR\SERVER_EVAL_x64FRE_en-us.iso"
+sata0:1.present = "TRUE"
+ethernet0.connectionType = "custom"
+ethernet0.addressType = "static"
+ethernet0.vnet = "VMnet4"
+ethernet0.displayName = "VMnet4"
+ethernet0.virtualDev = "e1000e"
+ethernet0.present = "TRUE"
+ethernet0.address = "00:50:56:0A:04:04"
+sound.present = "FALSE"
+usb.vbluetooth.startConnected = "FALSE"
+isolation.tools.hgfs.disable = "TRUE"
+uefi.secureBoot.enabled = "TRUE"
+sata0:1.startConnected = "TRUE"
+# rtc.diffFromUTC lines: 0 (kỳ vọng 0 — Windows giữ RTC giờ địa phương)
+# vmrun list:
+Total running VMs: 1
+D:\VMs\soc-lab\fw01\fw01.vmx
