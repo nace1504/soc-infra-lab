@@ -1,0 +1,25 @@
+# T027 bước 4 kiểm qua SSH — 2026-11-25T15:27:00Z
+## sockstat :67 / :53
+(không có :67)
+unbound unbound    90344  6 udp4  *:53                  *:*                  
+unbound unbound    90344  7 tcp4  *:53                  *:*                  
+## pgrep dnsmasq
+(không có tiến trình dnsmasq)
+## pfctl -sn (nat)
+(không có 'nat on')
+-- toàn bộ pfctl -sn:
+no nat proto carp all
+no rdr proto carp all
+no rdr on em3 proto tcp from any to (em3) port = ssh
+no rdr on em3 proto tcp from any to (em3) port = https
+## config.xml
+nat/outbound/mode = disabled
+dnsmasq/enable = '0' | ranges: 0
+unbound enabled = 1 | active_interface = 
+
+## Kết luận bước 4: PASS
+- Dnsmasq: enable=0, không tiến trình, không :67 → không DHCP (Save đủ, dịch vụ đã dừng).
+- Outbound (Source) NAT: mode=disabled; pfctl -sn chỉ còn "no nat/rdr proto carp" và 2 rdr anti-lockout trên em3 (ssh, https) — không có "nat on".
+- Unbound: nghe *:53 udp/tcp — LƯU Ý: active_interface rỗng = mọi interface (kể cả WAN em0). Hiện pf chặn WAN (không rule
+  pass 53), nhưng thu hẹp Network Interfaces = DMZ, SOC ở bước 9. Ảnh dnsmasq-off.png/outbound-nat.png chụp trước Save/Apply
+  → chỉ tham khảo; bằng chứng trạng thái là file này.
