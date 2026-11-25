@@ -42,7 +42,7 @@ $ssh = Get-LabSshArgs -LabEnv $labEnv
 $keys = @('WAZUH_MGMT_IFACE', 'WAZUH_NAT_IFACE', 'WAZUH_NAT_IP', 'NAT_VMNET_CIDR', 'NAT_VMNET_GW', 'SOAR_WEBHOOK_PORT')
 foreach ($k in $keys) { if (-not $labEnv[$k]) { throw "Thiếu $k trong .env." } }
 # Khoá tuỳ chọn (T031–T033): có trong .env thì đưa vào .env.wazuh01 (600 root trên wazuh01). Gồm MẬT KHẨU — staging xoá ở cuối.
-$optKeys = @('WAZUH_TAILNET_IP', 'WAZUH_TAILNET_FQDN', 'INDEXER_ADMIN_USER', 'INDEXER_ADMIN_PASSWORD', 'INDEXER_KIBANASERVER_PASSWORD', 'WAZUH_API_PASSWORD', 'WAZUH_WUI_PASSWORD', 'WAZUH_INSTALLER_VERSION')
+$optKeys = @('WAZUH_TAILNET_IP', 'WAZUH_TAILNET_FQDN', 'INDEXER_ADMIN_USER', 'INDEXER_ADMIN_PASSWORD', 'INDEXER_KIBANASERVER_PASSWORD', 'WAZUH_API_PASSWORD', 'WAZUH_WUI_PASSWORD', 'WAZUH_INSTALLER_VERSION', 'SOAR_WEBHOOK_URL', 'SOAR_WEBHOOK_SECRET', 'SOAR_WEBHOOK_MOCK')
 $natIf = $labEnv['WAZUH_NAT_IFACE']
 $wazuhIp = ($ssh.Target -split '@')[1]
 

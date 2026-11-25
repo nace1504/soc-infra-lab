@@ -44,10 +44,11 @@ for d in rules decoders; do
 done
 
 # 3. integration webhook (HMAC + retry)
-install -o root -g wazuh -m 750 /dev/stdin /var/ossec/integrations/custom-socwebhook <<'SH'
+cat > /var/ossec/integrations/custom-socwebhook <<'SH'
 #!/bin/sh
 exec /var/ossec/framework/python/bin/python3 /var/ossec/integrations/custom-socwebhook.py "$@"
 SH
+chown root:wazuh /var/ossec/integrations/custom-socwebhook; chmod 750 /var/ossec/integrations/custom-socwebhook
 if ! cmp -s "$CW/integrations/custom-socwebhook.py" /var/ossec/integrations/custom-socwebhook.py; then
   install -o root -g wazuh -m 750 "$CW/integrations/custom-socwebhook.py" /var/ossec/integrations/custom-socwebhook.py; changed=1
 fi
