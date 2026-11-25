@@ -121,16 +121,32 @@ case "$mode" in
       $0 == "### RULES ###"     { print; while ((getline l < body) > 0) print l; skip = 1; next }
       $0 == "### END RULES ###" { skip = 0 }
       !skip { print }' /etc/ufw/user.rules > "$tmp/user.rules"
-    # Nạp thử trong network namespace tạm (không đụng firewall thật) — sai cú pháp thì dừng trước khi cài.
-    # user.rules tự khai báo mọi chain nó dùng (gồm ufw-logging-deny mà before.rules cần) → nạp trước, rồi before.rules.
+    # Nạp thử trong network namespace tạm (`unshare -n`: bảng netfilter riêng, firewall thật không bị đụng) — sai thì
+    # dừng TRƯỚC khi cài. user.rules tự khai báo mọi chain nó dùng (gồm ufw-logging-deny mà before.rules cần) → nạp trước.
     # Q4 dùng "-m owner ! --socket-exists": T010 từng thấy `iptables -S` báo "incompatible" với một bản gộp → kiểm luôn.
-    unshare -n bash -c "
-      iptables-restore -w '$tmp/user.rules' &&
-      iptables-restore -w --noflush '$tmp/before.rules' &&
-      ! iptables -w -S 2>&1 | grep -qi incompatible &&
-      iptables -w -S ufw-before-output | grep -q -- '--socket-exists' &&
-      printf '*filter\n:ufw6-logging-deny - [0:0]\nCOMMIT\n' | ip6tables-restore -w &&
-      ip6tables-restore -w --noflush '$tmp/before6.rules'" || die "rules render ra không nạp được hoặc iptables -S báo incompatible (netns thử) — KHÔNG cài"
+    # BÀI HỌC 2026-11-25 (treo 11 phút): iptables 1.8.7 coi đối số ngay sau `-w` là SỐ GIÂY CHỜ → `iptables-restore -w FILE`
+    # BỎ QUA FILE và đọc stdin; stdin là tty của phiên `ssh -t` → chờ vô hạn. Không phải tranh khoá: backend nft không dùng
+    # /run/xtables.lock. Từ nay: dữ liệu LUÔN qua `< file`, không `-w` trong netns (bảng riêng, không ai tranh), mỗi bước
+    # timeout 20 s, cả khối timeout 90 s, stdin = /dev/null; lỗi in rõ bước nào.
+    cat > "$tmp/netns-test.sh" <<EOF
+set -u
+step() { local n="\$1" f="\$2"; shift 2; timeout --kill-after=5 20 "\$@" < "\$f"; local rc=\$?
+  if (( rc == 124 || rc == 137 )); then echo "NETNS-TEST TIMEOUT ở bước \$n (20 s)"; exit 3; fi
+  if (( rc != 0 )); then echo "NETNS-TEST FAIL ở bước \$n (rc=\$rc)"; exit 1; fi; echo "netns ok: \$n"; }
+step user.rules    '$tmp/user.rules'    iptables-restore
+step before.rules  '$tmp/before.rules'  iptables-restore --noflush
+S="\$(timeout 20 iptables -S 2>&1 < /dev/null)" || { echo "NETNS-TEST FAIL: iptables -S"; exit 1; }
+if grep -qi incompatible <<<"\$S"; then echo "NETNS-TEST FAIL: iptables -S báo incompatible (Q4?)"; grep -i incompatible <<<"\$S" | head -3; exit 1; fi
+grep -q -- '--socket-exists' <<<"\$S" || { echo "NETNS-TEST FAIL: không thấy luật Q4 (--socket-exists) sau khi nạp"; exit 1; }
+printf '*filter\n:ufw6-logging-deny - [0:0]\nCOMMIT\n' > '$tmp/v6-pre'
+step v6-logging    '$tmp/v6-pre'        ip6tables-restore
+step before6.rules '$tmp/before6.rules' ip6tables-restore --noflush
+echo "NETNS-TEST PASS"
+EOF
+    nrc=0; timeout --kill-after=10 90 unshare -n bash "$tmp/netns-test.sh" < /dev/null > "$tmp/netns.log" 2>&1 || nrc=$?   # set -e: bắt rc, không thoát ngang
+    sed 's/^/  /' "$tmp/netns.log"
+    (( nrc == 124 || nrc == 137 )) && die "nạp thử netns QUÁ 90 s (timeout) — KHÔNG cài; firewall thật không đổi"
+    (( nrc == 0 )) || die "nạp thử netns thất bại (rc=$nrc, xem dòng NETNS-TEST ở trên) — KHÔNG cài; firewall thật không đổi"
     sed 's/\r$//' "$CFG/ssh/sshd_config.d/10-soc-listen.conf" > "$tmp/10-soc-listen.conf"
     sed 's/\r$//' "$CFG/ssh/sshd_config.d/10-soc-nopass.conf" > "$tmp/10-soc-nopass.conf"
     # ufw ghi lại ufw.conf và /etc/default/ufw bằng codec ascii → ký tự ngoài ASCII làm ufw crash (T008); user.rules

@@ -1,0 +1,26 @@
+# T013/T014 — chẩn đoán lần chạy sync-to-wazuh01.ps1 -Apply bị treo (2026-11-25 18:11Z → dừng tay ~18:23Z)
+
+Hiện tượng: harden-egress.sh --apply treo ở bước nạp thử (iptables-restore -w, pid 1843) > 11 phút, TRƯỚC khi gài dead-man.
+Trạng thái sau khi dừng (chủ dự án kiểm): ufw active, default deny in/out, policy DROP, không có 10-soc-nopass.conf,
+ens33 ngắt → chưa áp gì. ~/soc-lab-run/run.txt: BOOTSTRAP OK, PERM PASS, "APPLY #1 FAIL" lúc 18:23:43Z (do bị dừng).
+
+Nguyên nhân (đã tái hiện, không cần sudo):
+- Có chạy trong network namespace cô lập (unshare -n). KHÔNG phải tranh khoá: iptables là 1.8.7 backend nf_tables
+  (xtables-nft-multi), không dùng /run/xtables.lock (file không tồn tại; /proc/locks không có khoá liên quan).
+- iptables 1.8.7 coi đối số NGAY SAU `-w` là số giây chờ → `iptables-restore -w FILE` BỎ QUA FILE, đọc stdin.
+  Trong phiên `ssh -t`, stdin là tty → chờ vô hạn. Tái hiện:
+    iptables-restore -w /nonexistent < /dev/null          → rc=0 (không mở file!)
+    iptables-restore -w --noflush /nonexistent < /dev/null → "Can't open ..." rc=1 (đúng — T008 dùng dạng này nên không lộ)
+    sleep 30 | timeout 5 iptables-restore -w /nonexistent  → rc=124 (treo tới timeout)
+
+Sửa:
+- harden-egress.sh: nạp thử bằng script riêng trong `unshare -n`; dữ liệu LUÔN qua `< file`; không `-w` trong netns;
+  mỗi bước timeout 20 s, cả khối timeout 90 s, stdin=/dev/null; lỗi in "NETNS-TEST FAIL/TIMEOUT ở bước X"; set -e không
+  thoát ngang (bắt rc).
+- t013-run.sh: mọi lệnh sudo qua `timeout` (bootstrap 120 s, apply 300 s, egress-check 120 s, ufw status 60 s),
+  stdin=/dev/null, dòng tiến độ in ra /dev/tty; `sudo -v` hỏi mật khẩu một lần ở đầu.
+
+Kiểm trước khi chạy lại (2026-11-25, user thường, `unshare -rn` = user+net namespace, không đụng firewall thật):
+  render before/before6/user-rules từ repo (ens32/ens33/8443) + user.rules mô phỏng định dạng chuẩn ufw 0.36:
+  ok user.rules, ok before.rules, KHÔNG có "incompatible" (Q4 in đầy đủ trong iptables -S), ok before6.rules,
+  ufw-user-input 9 luật / ufw-user-output 4 luật → PASS.
