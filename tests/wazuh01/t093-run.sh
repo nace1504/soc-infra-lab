@@ -10,9 +10,12 @@ E=/opt/soc-lab/.env.wazuh01; get_env() { grep -E "^$1=" "$E" | tail -n1 | cut -d
 A="$(get_env INDEXER_ADMIN_PASSWORD)"; S="$(get_env SOAR_API_PASSWORD)"
 [[ ${#S} -ge 12 ]] || { echo "thiếu SOAR_API_PASSWORD"; exit 1; }
 CA=/etc/wazuh-indexer/certs/root-ca.pem; IDX=https://10.10.40.10:9200
-body="$(python3 -c 'import json,sys; print(json.dumps({"password":sys.argv[1],"opendistro_security_roles":["readall"],"backend_roles":[],"attributes":{"purpose":"SOAR pull alerts (read-only)"}}))' "$S")"
-c="$(curl -s -o "$OUT/put.json" -w '%{http_code}' --cacert "$CA" -u "admin:$A" -H 'Content-Type: application/json' -X PUT "$IDX/_plugins/_security/api/internalusers/soar" --data-binary @- <<<"$body")"
-echo "PUT internalusers/soar → HTTP $c ($(head -c 120 "$OUT/put.json"))"
+api() { curl -s -o "$OUT/api.json" -w '%{http_code}' --cacert "$CA" -u "admin:$A" -H 'Content-Type: application/json' -X PUT "$IDX/_plugins/_security/api/$1" --data-binary @-; }
+# role riêng (readall là reserved, không gán được qua API): chỉ đọc/tìm wazuh-alerts-*
+c="$(api roles/soar_read <<<'{"cluster_permissions":["cluster_composite_ops_ro"],"index_permissions":[{"index_patterns":["wazuh-alerts-*"],"allowed_actions":["read","indices:admin/mappings/get"]}]}')"; echo "PUT roles/soar_read → HTTP $c"
+body="$(python3 -c 'import json,sys; print(json.dumps({"password":sys.argv[1],"backend_roles":[],"attributes":{"purpose":"SOAR pull alerts read-only"}}))' "$S")"
+c="$(api internalusers/soar <<<"$body")"; echo "PUT internalusers/soar → HTTP $c ($(head -c 100 "$OUT/api.json"))"
+c="$(api rolesmapping/soar_read <<<'{"users":["soar"]}')"; echo "PUT rolesmapping/soar_read → HTTP $c"
 sleep 2
 r="$(curl -s -o /dev/null -w '%{http_code}' --cacert "$CA" -u "soar:$S" "$IDX/wazuh-alerts-*/_search?size=1")"
 w="$(curl -s -o /dev/null -w '%{http_code}' --cacert "$CA" -u "soar:$S" -H 'Content-Type: application/json' -X POST "$IDX/wazuh-alerts-soc-test/_doc" -d '{"x":1}')"
