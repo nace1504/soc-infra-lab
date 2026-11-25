@@ -2,11 +2,12 @@
 # t015-t016.sh — chạy TRÊN wazuh01 trong phiên `ssh -t` (nhập mật khẩu sudo MỘT lần mỗi pha). Không cần cài vào /opt.
 #   bash ~/t015-t016.sh online    NIC NAT ĐÃ NỐI (host làm trước): T015 egress-check --require-online → pass.txt;
 #                                 T014 phần còn lại: --open-apt → apt-get update THÀNH CÔNG; --close → THẤT BẠI; log cửa sổ
+#   bash ~/t015-t016.sh window    chỉ phần cửa sổ T014 (NIC NAT nối), bỏ T015
 #   bash ~/t015-t016.sh negative  NIC NAT ĐÃ NGẮT (host làm trước): T016 4 trường hợp kiểm âm, mỗi trường hợp
 #                                 gây lỗi → egress-check phải FAIL đúng mục → khôi phục → egress-check PASS
 # Kết quả: ~/soc-lab-run2/*.txt (host scp về evidence/P1-egress-check/<ts>/). Mọi lệnh sudo có timeout, stdin=/dev/null.
 set -uo pipefail
-PHASE="${1:-}"; [[ "$PHASE" == online || "$PHASE" == negative ]] || { echo "dùng: $0 online|negative"; exit 2; }
+PHASE="${1:-}"; [[ "$PHASE" =~ ^(online|window|negative)$ ]] || { echo "dùng: $0 online|window|negative"; exit 2; }
 OUT="$HOME/soc-lab-run2"; mkdir -p "$OUT"; chmod 700 "$OUT"
 HE=/opt/soc-lab/scripts/wazuh01/harden-egress.sh; EC=/opt/soc-lab/tests/wazuh01/egress-check.sh
 NAT_IF="$(ip -br link | awk '$1 ~ /^ens33$/ {print $1}')"; NAT_IF="${NAT_IF:-ens33}"
@@ -22,19 +23,33 @@ if [[ "$PHASE" == online ]]; then
   if (( e == 0 )) && grep -q '^PASS C17-tailscale-online' "$OUT/pass.txt"; then say "T015 PASS (egress-check --require-online, C17 online)"
   else say "T015 FAIL (exit $e) — DỪNG, không mở cửa sổ"; exit 1; fi
 
-  say "== T014: cửa sổ provisioning"
-  APT=(apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update)
+fi
+
+if [[ "$PHASE" == online || "$PHASE" == window ]]; then
+  say "== T014: cửa sổ provisioning (carrier $NAT_IF=$(cat /sys/class/net/$NAT_IF/carrier 2>/dev/null), kỳ vọng 1)"
+  [[ "$(cat /sys/class/net/$NAT_IF/carrier 2>/dev/null)" == 1 ]] || { say "NIC NAT chưa nối — DỪNG"; exit 1; }
+  # Tiêu chí theo NỘI DUNG, không theo exit code: apt-get update trả 0 khi chỉ có cảnh báo "W: Failed to fetch …
+  # Temporary failure resolving" (lần chạy 2026-11-25). Error-Mode=any (apt mới) làm exit != 0; apt không biết khoá này
+  # thì bỏ qua — tiêu chí nội dung vẫn quyết định. Đếm trên output ĐẦY ĐỦ (apt-open.txt / apt-closed.txt).
+  APT=(apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o APT::Update::Error-Mode=any update)
+  aptrun() {  # $1 = file
+    S "$2" "${APT[@]}" > "$OUT/$1" 2>&1; local e=$?
+    local ok fail; ok="$(grep -cE '^(Get|Hit):' "$OUT/$1")"; fail="$(grep -cE 'Failed to fetch|Temporary failure resolving|Could not resolve|Unable to connect' "$OUT/$1")"
+    echo "$e $ok $fail"; }
   { echo "### --open-apt --minutes 10"; S 60 "$HE" --open-apt --minutes 10 --reason T014-acceptance 2>&1; } | tee "$OUT/apt-window.txt"
-  { echo "### apt-get update khi cửa sổ MỞ (kỳ vọng exit 0)"; S 300 "${APT[@]}" 2>&1 | tail -5; echo "exit=${PIPESTATUS[0]}"; } | tee -a "$OUT/apt-window.txt"
-  open_rc="$(tail -1 "$OUT/apt-window.txt" | sed 's/exit=//')"
+  read -r oe ook ofail < <(aptrun apt-open.txt 300)
+  echo "### apt-get update khi cửa sổ MỞ: exit=$oe, Get/Hit=$ook, lỗi tải=$ofail (kỳ vọng Get/Hit > 0, lỗi tải = 0)" | tee -a "$OUT/apt-window.txt"
+  tail -3 "$OUT/apt-open.txt" | tee -a "$OUT/apt-window.txt"
   { echo "### --close"; S 60 "$HE" --close --reason T014-acceptance 2>&1; } | tee -a "$OUT/apt-window.txt"
-  { echo "### apt-get update khi cửa sổ ĐÓNG (kỳ vọng exit != 0)"; S 120 "${APT[@]}" 2>&1 | tail -5; echo "exit=${PIPESTATUS[0]}"; } | tee -a "$OUT/apt-window.txt"
-  close_rc="$(tail -1 "$OUT/apt-window.txt" | sed 's/exit=//')"
+  read -r ce cok cfail < <(aptrun apt-closed.txt 180)
+  echo "### apt-get update khi cửa sổ ĐÓNG: exit=$ce, Get/Hit=$cok, lỗi tải=$cfail (kỳ vọng Get/Hit = 0, lỗi tải > 0)" | tee -a "$OUT/apt-window.txt"
+  grep -m4 -E 'Failed to fetch|Temporary failure resolving' "$OUT/apt-closed.txt" | tee -a "$OUT/apt-window.txt"
   { echo "### egress-window.log (2 dòng cuối: OPEN + CLOSE)"; tail -2 /var/log/soc-lab/egress-window.log; } | tee -a "$OUT/apt-window.txt"
   w_open="$(tail -2 /var/log/soc-lab/egress-window.log | grep -c 'OPEN window.*reason=T014-acceptance')"
   w_close="$(tail -2 /var/log/soc-lab/egress-window.log | grep -c 'CLOSE window reason=T014-acceptance')"
-  if [[ "$open_rc" == 0 && "$close_rc" != 0 && "$w_open" == 1 && "$w_close" == 1 ]]; then say "T014 cửa sổ PASS (mở: apt exit 0; đóng: apt exit $close_rc; log OPEN+CLOSE)"
-  else say "T014 cửa sổ FAIL (mở exit=$open_rc, đóng exit=$close_rc, log OPEN=$w_open CLOSE=$w_close)"; rc=1; fi
+  if (( ook > 0 && ofail == 0 && cok == 0 && cfail > 0 && w_open == 1 && w_close == 1 )); then
+    say "T014 cửa sổ PASS (mở: $ook Get/Hit, 0 lỗi; đóng: 0 Get/Hit, $cfail lỗi tải [exit $ce]; log OPEN+CLOSE)"
+  else say "T014 cửa sổ FAIL (mở: Get/Hit=$ook lỗi=$ofail; đóng: Get/Hit=$cok lỗi=$cfail exit=$ce; log OPEN=$w_open CLOSE=$w_close)"; rc=1; fi
   S 200 "$EC" --require-online 120 > "$OUT/after-window.txt" 2>&1 && say "egress-check sau khi đóng cửa sổ: PASS" || { say "egress-check sau khi đóng cửa sổ: FAIL"; cat "$OUT/after-window.txt"; rc=1; }
 fi
 
