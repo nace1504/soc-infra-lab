@@ -1,0 +1,19 @@
+2026-11-25T19:51:26Z == 1. bootstrap
+2026-11-25T19:51:26Z   … bootstrap (tối đa 120s)
+2026-11-25T19:51:26Z BOOTSTRAP OK (đã xoá .env.wazuh01 trong staging)
+2026-11-25T19:51:26Z == 2. trước khi mở cửa sổ
+2026-11-25T19:51:26Z   … egress-check (tối đa 200s)
+2026-11-25T19:51:27Z egress-check trước: PASS
+2026-11-25T19:51:27Z == 3. cửa sổ + cài Wazuh (T031/T032)
+2026-11-25T19:51:27Z   … open-apt (tối đa 60s)
+2026-11-25T19:51:27Z   … install.sh (tối đa 5400s)
+2026-11-25T20:03:00Z cửa sổ ĐÃ ĐÓNG (2026-11-25T20:03:00Z CLOSE window reason=T032-end duration=693s nat=ens33)
+2026-11-25T20:03:00Z install.sh OK
+2026-11-25T20:03:00Z == 4. T033 secure.sh (không cần Internet)
+2026-11-25T20:03:00Z   … secure.sh (tối đa 900s)
+2026-11-25T20:03:58Z == 5. SAN (T031) + dịch vụ + phiên bản
+2026-11-25T20:03:58Z T031 SAN PASS (3 cert có đủ IP mgmt, IP tailnet, FQDN tailnet)
+2026-11-25T20:03:58Z == 6. egress-check sau
+2026-11-25T20:03:58Z   … egress-check (tối đa 200s)
+2026-11-25T20:03:59Z egress-check sau: PASS
+2026-11-25T20:03:59Z KẾT THÚC rc=0

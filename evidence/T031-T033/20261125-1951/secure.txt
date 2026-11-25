@@ -1,0 +1,24 @@
+2026-11-25T20:03:00Z   … secure.sh (tối đa 900s)
+2026-11-25T20:03:00Z secure: đổi mật khẩu indexer admin
+25/11/2026 20:03:07 INFO: A backup of the internal users has been saved in the /etc/wazuh-indexer/internalusers-backup folder.
+25/11/2026 20:03:10 INFO: The filebeat.yml file has been updated to use the Filebeat Keystore username and password.
+25/11/2026 20:03:33 WARNING: Password changed. Remember to update the password in the Wazuh dashboard, Wazuh server, and Filebeat nodes if necessary, and restart the services.
+2026-11-25T20:03:33Z secure: đổi mật khẩu kibanaserver
+25/11/2026 20:03:35 INFO: Updating the internal users.
+25/11/2026 20:03:37 INFO: A backup of the internal users has been saved in the /etc/wazuh-indexer/internalusers-backup folder.
+25/11/2026 20:03:45 WARNING: Password changed. Remember to update the password in the Wazuh dashboard, Wazuh server, and Filebeat nodes if necessary, and restart the services.
+2026-11-25T20:03:45Z secure: đổi mật khẩu API wazuh
+25/11/2026 20:03:48 INFO: The password for Wazuh API user wazuh is <API_PW>
+2026-11-25T20:03:49Z secure: đổi mật khẩu API wazuh-wui
+25/11/2026 20:03:52 INFO: The password for Wazuh API user wazuh-wui is <WUI_PW>
+25/11/2026 20:03:52 INFO: Updated wazuh-wui user password in wazuh dashboard. Remember to restart the service.
+2026-11-25T20:03:57Z secure: ISM soc-lab-alerts-30d: HTTP 201 (201 tạo mới, 409 đã có)
+indexer admin:admin (mặc định)  → kỳ vọng 401 401
+indexer admin:<.env>             → kỳ vọng 200 200
+indexer kibanaserver:kibanaserver → kỳ vọng 401 401
+API wazuh:wazuh (mặc định)       → kỳ vọng 401 401
+API wazuh:<.env>                 → kỳ vọng 200 200
+API wazuh-wui:<.env>             → kỳ vọng 200 200
+GET ISM policy soc-lab-alerts-30d → kỳ vọng 200 200
+logall_json                                      <logall_json>no</logall_json>
+2026-11-25T20:03:58Z secure: XONG

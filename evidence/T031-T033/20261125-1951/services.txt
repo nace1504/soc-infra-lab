@@ -1,0 +1,13 @@
+wazuh-indexer active
+wazuh-manager active
+filebeat active
+wazuh-dashboard active
+filebeat 7.10.2-2
+wazuh-dashboard 4.14.11-1
+wazuh-indexer 4.14.11-1
+wazuh-manager 4.14.11-1
+filebeat
+tailscale
+wazuh-dashboard
+wazuh-indexer
+wazuh-manager

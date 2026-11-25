@@ -1,0 +1,10 @@
+/etc/wazuh-indexer/certs/wazuh-indexer.pem: IP Address:10.10.40.10, IP Address:<TAILNET_IP>, DNS:<TAILNET_FQDN>, DNS:wazuh01, DNS:wazuh-indexer
+  verify: OK
+/var/ossec/api/configuration/ssl/server.crt: IP Address:10.10.40.10, IP Address:<TAILNET_IP>, DNS:<TAILNET_FQDN>, DNS:wazuh01, DNS:wazuh-server
+  verify: OK
+/etc/wazuh-dashboard/certs/wazuh-dashboard.pem: IP Address:10.10.40.10, IP Address:<TAILNET_IP>, DNS:<TAILNET_FQDN>, DNS:wazuh01, DNS:wazuh-dashboard
+  verify: OK
+--- TLS thực tế (SAN cert đang phục vụ)
+  :9200 Verify return code: 0 (ok)
+  :55000 Verify return code: 0 (ok)
+  :443 Verify return code: 0 (ok)

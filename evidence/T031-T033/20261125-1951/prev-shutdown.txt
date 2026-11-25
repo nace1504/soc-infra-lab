@@ -1,0 +1,37 @@
+### journalctl -b -1 (30 dòng cuối)
+2026-11-25T19:23:20+0000 wazuh01 systemd-resolved[908]: Using degraded feature set UDP instead of TCP for DNS server 10.10.40.254.
+2026-11-25T19:23:26+0000 wazuh01 systemd-resolved[908]: Using degraded feature set TCP instead of UDP for DNS server 10.10.40.254.
+2026-11-25T19:23:26+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=64 TOS=0x00 PREC=0x00 TTL=64 ID=39886 DF PROTO=TCP SPT=55222 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-25T19:23:43+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=60 TOS=0x00 PREC=0x00 TTL=64 ID=30071 DF PROTO=TCP SPT=43924 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-25T19:23:46+0000 wazuh01 systemd-resolved[908]: Using degraded feature set UDP instead of TCP for DNS server 10.10.40.254.
+2026-11-25T19:23:52+0000 wazuh01 systemd-resolved[908]: Using degraded feature set TCP instead of UDP for DNS server 10.10.40.254.
+2026-11-25T19:24:02+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=64 TOS=0x00 PREC=0x00 TTL=64 ID=50649 DF PROTO=TCP SPT=60546 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-25T19:24:12+0000 wazuh01 systemd-resolved[908]: Using degraded feature set UDP instead of TCP for DNS server 10.10.40.254.
+2026-11-25T19:24:18+0000 wazuh01 systemd-resolved[908]: Using degraded feature set TCP instead of UDP for DNS server 10.10.40.254.
+2026-11-25T19:24:25+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=60 TOS=0x00 PREC=0x00 TTL=64 ID=63764 DF PROTO=TCP SPT=36174 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-25T19:24:38+0000 wazuh01 systemd-resolved[908]: Using degraded feature set UDP instead of TCP for DNS server 10.10.40.254.
+2026-11-25T19:24:44+0000 wazuh01 systemd-resolved[908]: Using degraded feature set TCP instead of UDP for DNS server 10.10.40.254.
+2026-11-25T19:24:44+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=64 TOS=0x00 PREC=0x00 TTL=64 ID=40462 DF PROTO=TCP SPT=43550 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-25T19:25:04+0000 wazuh01 systemd-resolved[908]: Using degraded feature set UDP instead of TCP for DNS server 10.10.40.254.
+2026-11-25T19:25:10+0000 wazuh01 systemd-resolved[908]: Using degraded feature set TCP instead of UDP for DNS server 10.10.40.254.
+2026-11-25T19:25:10+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=64 TOS=0x00 PREC=0x00 TTL=64 ID=1900 DF PROTO=TCP SPT=43538 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-25T19:25:23+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=60 TOS=0x00 PREC=0x00 TTL=64 ID=63183 DF PROTO=TCP SPT=39850 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-25T19:25:30+0000 wazuh01 systemd-resolved[908]: Using degraded feature set UDP instead of TCP for DNS server 10.10.40.254.
+2026-11-25T19:25:36+0000 wazuh01 systemd-resolved[908]: Using degraded feature set TCP instead of UDP for DNS server 10.10.40.254.
+2026-11-25T19:25:44+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=60 TOS=0x00 PREC=0x00 TTL=64 ID=56636 DF PROTO=TCP SPT=43284 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-25T19:25:56+0000 wazuh01 systemd-resolved[908]: Using degraded feature set UDP instead of TCP for DNS server 10.10.40.254.
+2026-11-25T19:26:03+0000 wazuh01 systemd-resolved[908]: Using degraded feature set TCP instead of UDP for DNS server 10.10.40.254.
+2026-11-25T19:26:03+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=64 TOS=0x00 PREC=0x00 TTL=64 ID=2417 DF PROTO=TCP SPT=55496 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-25T19:26:23+0000 wazuh01 systemd-resolved[908]: Using degraded feature set UDP instead of TCP for DNS server 10.10.40.254.
+2026-11-25T19:26:29+0000 wazuh01 systemd-resolved[908]: Using degraded feature set TCP instead of UDP for DNS server 10.10.40.254.
+2026-11-25T19:26:29+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=64 TOS=0x00 PREC=0x00 TTL=64 ID=54231 DF PROTO=TCP SPT=58746 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-25T19:26:42+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=60 TOS=0x00 PREC=0x00 TTL=64 ID=1623 DF PROTO=TCP SPT=36522 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+2026-11-25T19:26:49+0000 wazuh01 systemd-resolved[908]: Using degraded feature set UDP instead of TCP for DNS server 10.10.40.254.
+2026-11-25T19:26:55+0000 wazuh01 systemd-resolved[908]: Using degraded feature set TCP instead of UDP for DNS server 10.10.40.254.
+2026-11-25T19:27:02+0000 wazuh01 kernel: [UFW BLOCK] IN= OUT=ens32 SRC=10.10.40.10 DST=10.10.40.254 LEN=60 TOS=0x00 PREC=0x00 TTL=64 ID=9931 DF PROTO=TCP SPT=46622 DPT=53 WINDOW=64240 RES=0x00 SYN URGP=0 
+### fsck/EXT4 lần boot này
+Nov 25 19:45:57 wazuh01 kernel: raid6: using avx2x2 recovery algorithm
+Nov 25 19:45:57 wazuh01 kernel: EXT4-fs (dm-0): mounted filesystem with ordered data mode. Opts: (null). Quota mode: none.
+Nov 25 19:45:57 wazuh01 systemd[1]: Created slice Slice /system/systemd-fsck.
+Nov 25 19:45:57 wazuh01 systemd[1]: Listening on fsck to fsckd communication Socket.
+Nov 25 19:45:57 wazuh01 kernel: EXT4-fs (dm-0): re-mounted. Opts: (null). Quota mode: none.

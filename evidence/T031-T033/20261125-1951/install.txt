@@ -1,0 +1,57 @@
+2026-11-25T19:51:27Z   … install.sh (tối đa 5400s)
+2026-11-25T19:51:45Z install: installer 4.14
+2026-11-25T19:51:45Z install: wazuh-install.sh sha256=562387455e91b7bad06e7cb6fb21fc1cc3666c7e4dce7500c93c5286785ebf35
+wazuh-indexer: subject=CN=wazuh-indexer,OU=Wazuh,O=Wazuh,L=California,C=US
+  SAN: IP Address:10.10.40.10, IP Address:<TAILNET_IP>, DNS:<TAILNET_FQDN>, DNS:wazuh01, DNS:wazuh-indexer
+wazuh-server: subject=CN=wazuh-server,OU=Wazuh,O=Wazuh,L=California,C=US
+  SAN: IP Address:10.10.40.10, IP Address:<TAILNET_IP>, DNS:<TAILNET_FQDN>, DNS:wazuh01, DNS:wazuh-server
+wazuh-dashboard: subject=CN=wazuh-dashboard,OU=Wazuh,O=Wazuh,L=California,C=US
+  SAN: IP Address:10.10.40.10, IP Address:<TAILNET_IP>, DNS:<TAILNET_FQDN>, DNS:wazuh01, DNS:wazuh-dashboard
+gen-certs: OK — đã ký lại 3 cert node trong /root/soc-lab-wazuh/wazuh-install-files.tar (bản gốc .orig-*)
+2026-11-25T19:52:01Z install: == --wazuh-indexer wazuh-indexer
+25/11/2026 19:52:24 INFO: Starting Wazuh indexer installation.
+25/11/2026 19:54:41 INFO: Wazuh indexer installation finished.
+25/11/2026 19:54:41 INFO: Wazuh indexer post-install configuration finished.
+25/11/2026 19:54:41 INFO: Starting service wazuh-indexer.
+25/11/2026 19:54:54 INFO: wazuh-indexer service started.
+25/11/2026 19:54:54 INFO: Initializing Wazuh indexer cluster security settings.
+25/11/2026 19:54:56 INFO: Wazuh indexer cluster initialized.
+25/11/2026 19:54:56 INFO: Installation finished.
+2026-11-25T19:54:56Z install: == --start-cluster
+25/11/2026 19:54:56 INFO: Starting Wazuh installation assistant. Wazuh version: 4.14.11
+25/11/2026 19:54:56 INFO: Verbose logging redirected to /var/log/wazuh-install.log
+25/11/2026 19:55:04 WARNING: Hardware checks ignored.
+25/11/2026 19:55:07 INFO: Wazuh indexer cluster security configuration initialized.
+25/11/2026 19:55:15 INFO: Updating the internal users.
+25/11/2026 19:55:17 INFO: A backup of the internal users has been saved in the /etc/wazuh-indexer/internalusers-backup folder.
+25/11/2026 19:55:25 INFO: Wazuh indexer cluster started.
+2026-11-25T19:55:25Z install: == --wazuh-server wazuh-server
+25/11/2026 19:58:55 INFO: wazuh-manager service started.
+25/11/2026 19:58:55 INFO: Starting Filebeat installation.
+25/11/2026 19:59:12 INFO: Filebeat installation finished.
+25/11/2026 19:59:13 INFO: Filebeat post-install configuration finished.
+25/11/2026 19:59:18 INFO: The filebeat.yml file has been updated to use the Filebeat Keystore username and password.
+25/11/2026 19:59:44 INFO: Starting service filebeat.
+25/11/2026 19:59:46 INFO: filebeat service started.
+25/11/2026 19:59:46 INFO: Installation finished.
+2026-11-25T19:59:46Z install: == --wazuh-dashboard wazuh-dashboard
+25/11/2026 20:01:47 INFO: Wazuh dashboard post-install configuration finished.
+25/11/2026 20:01:47 INFO: Starting service wazuh-dashboard.
+25/11/2026 20:01:48 INFO: wazuh-dashboard service started.
+25/11/2026 20:02:18 INFO: Initializing Wazuh dashboard web application.
+25/11/2026 20:02:19 INFO: Wazuh dashboard web application initialized.
+25/11/2026 20:02:19 INFO: --- Summary ---
+25/11/2026 20:02:19 INFO: You can access the web interface https://10.10.40.10:443
+25/11/2026 20:02:19 INFO: Installation finished.
+2026-11-25T20:02:42Z install: heap: -Xms1g -Xmx1g; network.host: 0.0.0.0 network.publish_host: 10.10.40.10
+2026-11-25T20:03:00Z install: API: thay cert bằng wazuh-server.pem (SAN T031) + restart wazuh-manager
+2026-11-25T20:03:00Z install: api.yaml: không đặt host → mặc định của Wazuh API (0.0.0.0)
+filebeat 7.10.2-2
+wazuh-dashboard 4.14.11-1
+wazuh-indexer 4.14.11-1
+wazuh-manager 4.14.11-1
+2026-11-25T20:03:00Z install: wazuh-indexer: active
+2026-11-25T20:03:00Z install: wazuh-manager: active
+2026-11-25T20:03:00Z install: filebeat: active
+2026-11-25T20:03:00Z install: wazuh-dashboard: active
+2026-11-25T20:03:00Z install: XONG
