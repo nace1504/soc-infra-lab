@@ -35,64 +35,66 @@ ip route replace default via "$GW" dev "$NAT"
 resolvectl dns "$NAT" "$GW"; resolvectl domain "$NAT" '~.'
 say "NAT: $(ip -br addr show $NAT | awk '{print $3}') gw $GW"
 
-say "== 2. gói"
+say "== 2. gói (Ubuntu 22.04 KHÔNG có libnginx-mod-http-modsecurity → WAF = Apache mod_security2 sau Nginx, như data-model)"
 timeout 600 apt-get update -q >/dev/null 2>&1 || { say "apt-get update lỗi"; exit 1; }
-timeout 1500 apt-get install -y -q nginx libnginx-mod-http-modsecurity modsecurity-crs php-fpm php-mysql php-gd mariadb-server git curl gnupg >> "$LOG.apt" 2>&1 \
-  || { say "apt install lỗi (xem web01-t046.txt.apt)"; tail -5 "$LOG.apt"; exit 1; }
-say "gói OK: nginx $(dpkg-query -W -f='${Version}' nginx), modsec-nginx $(dpkg-query -W -f='${Version}' libnginx-mod-http-modsecurity), crs $(dpkg-query -W -f='${Version}' modsecurity-crs)"
+printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d; chmod 755 /usr/sbin/policy-rc.d   # không tự start dịch vụ khi cài (tranh cổng 80)
+timeout 1500 apt-get install -y -q nginx apache2 libapache2-mod-php php-mysql php-gd libapache2-mod-security2 modsecurity-crs mariadb-server git curl gnupg >> "$LOG.apt" 2>&1; ar=$?
+rm -f /usr/sbin/policy-rc.d
+(( ar == 0 )) || { say "apt install lỗi (xem web01-t046.txt.apt)"; tail -5 "$LOG.apt"; exit 1; }
+say "gói OK: nginx $(dpkg-query -W -f='${Version}' nginx), apache2 $(dpkg-query -W -f='${Version}' apache2), mod-security2 $(dpkg-query -W -f='${Version}' libapache2-mod-security2), crs $(dpkg-query -W -f='${Version}' modsecurity-crs)"
 
 say "== 3. DVWA"
 if [[ ! -d /var/www/dvwa ]]; then timeout 300 git clone -q --depth 1 https://github.com/digininja/DVWA.git /var/www/dvwa || { say "git clone DVWA lỗi"; exit 1; }; fi
 cp /var/www/dvwa/config/config.inc.php.dist /var/www/dvwa/config/config.inc.php
-sed -i -E "s/^(\\\$_DVWA\[ 'db_password' \] *= *).*/\1'$DBPW';/; s/^(\\\$_DVWA\[ 'db_user' \] *= *).*/\1'dvwa';/; s/^(\\\$_DVWA\[ 'db_server' \] *= *).*/\1'127.0.0.1';/; s/^(\\\$_DVWA\[ 'default_security_level' \] *= *).*/\1'low';/" /var/www/dvwa/config/config.inc.php
+sed -i -E "s/^(\\$_DVWA\[ 'db_password' \] *= *).*/\1'$DBPW';/; s/^(\\$_DVWA\[ 'db_user' \] *= *).*/\1'dvwa';/; s/^(\\$_DVWA\[ 'db_server' \] *= *).*/\1'127.0.0.1';/; s/^(\\$_DVWA\[ 'default_security_level' \] *= *).*/\1'low';/" /var/www/dvwa/config/config.inc.php
 chown -R www-data:www-data /var/www/dvwa; chmod 640 /var/www/dvwa/config/config.inc.php
 systemctl enable --now mariadb >/dev/null 2>&1
 mysql -e "CREATE DATABASE IF NOT EXISTS dvwa; CREATE USER IF NOT EXISTS 'dvwa'@'127.0.0.1' IDENTIFIED BY '$DBPW'; ALTER USER 'dvwa'@'127.0.0.1' IDENTIFIED BY '$DBPW'; GRANT ALL ON dvwa.* TO 'dvwa'@'127.0.0.1'; FLUSH PRIVILEGES;"
 PHPV="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
-sed -i -E 's/^;?allow_url_include.*/allow_url_include = On/' /etc/php/$PHPV/fpm/php.ini
+sed -i -E 's/^;?allow_url_include.*/allow_url_include = On/' /etc/php/$PHPV/apache2/php.ini
 
-say "== 4. ModSecurity + CRS + nginx"
-install -d /etc/nginx/modsec
-CRSSETUP="$(ls /etc/modsecurity/crs/crs-setup.conf 2>/dev/null || ls /usr/share/modsecurity-crs/crs-setup.conf* 2>/dev/null | head -1)"
-CRSRULES="$(dirname "$(ls /usr/share/modsecurity-crs/rules/REQUEST-901-INITIALIZATION.conf 2>/dev/null | head -1)")"
-[[ -n "$CRSSETUP" && -d "$CRSRULES" ]] || { say "không thấy CRS ($CRSSETUP, $CRSRULES)"; exit 1; }
-cat > /etc/nginx/modsec/main.conf <<EOF
-# SOC-LAB T047: ModSecurity v3 + OWASP CRS mặc định (không tinh chỉnh). Chặn (403) khi anomaly score vượt ngưỡng mặc định.
-SecRuleEngine On
-SecRequestBodyAccess On
-SecResponseBodyAccess Off
-SecRequestBodyLimit 13107200
-SecRequestBodyNoFilesLimit 131072
-SecAuditEngine RelevantOnly
-SecAuditLogRelevantStatus "^(?:5|4(?!04))"
-SecAuditLogParts ABIJDEFHZ
-SecAuditLogType Serial
-SecAuditLogFormat JSON
-SecAuditLog /var/log/nginx/modsec_audit.log
-SecArgumentSeparator &
-SecCookieFormat 0
-SecStatusEngine Off
-Include $CRSSETUP
-Include $CRSRULES/*.conf
+say "== 4. Apache 127.0.0.1:8080 + mod_security2 + CRS mặc định; Nginx :80 reverse proxy"
+[[ -f /etc/modsecurity/modsecurity.conf ]] || cp /etc/modsecurity/modsecurity.conf-recommended /etc/modsecurity/modsecurity.conf
+sed -i -E 's/^SecRuleEngine .*/SecRuleEngine On/' /etc/modsecurity/modsecurity.conf
+grep -q 'modsecurity-crs' /etc/apache2/mods-available/security2.conf || say "CẢNH BÁO: security2.conf không nạp CRS"
+echo 'Listen 127.0.0.1:8080' > /etc/apache2/ports.conf
+cat > /etc/apache2/sites-available/dvwa.conf <<'EOF'
+# SOC-LAB T046/T047: DVWA sau Nginx. RemoteIP: IP client thật (X-Forwarded-For từ Nginx) cho ModSecurity + log.
+<VirtualHost 127.0.0.1:8080>
+    DocumentRoot /var/www/dvwa
+    RemoteIPHeader X-Forwarded-For
+    RemoteIPInternalProxy 127.0.0.1
+    <Directory /var/www/dvwa>
+        AllowOverride All
+        Require all granted
+    </Directory>
+    ErrorLog ${APACHE_LOG_DIR}/error.log
+    LogFormat "%a %l %u %t \"%r\" %>s %b \"%{Referer}i\" \"%{User-Agent}i\"" soccombined
+    CustomLog ${APACHE_LOG_DIR}/access.log soccombined
+</VirtualHost>
 EOF
-cat > /etc/nginx/sites-available/dvwa <<EOF
+a2dissite -q 000-default >/dev/null 2>&1; a2enmod -q security2 remoteip headers "php$PHPV" >/dev/null; a2ensite -q dvwa >/dev/null
+apache2ctl configtest >> "$LOG" 2>&1 || { say "apache2ctl configtest lỗi"; tail -5 "$LOG"; exit 1; }
+cat > /etc/nginx/sites-available/dvwa <<'EOF'
+# SOC-LAB T046: Nginx :80 → Apache 127.0.0.1:8080 (WAF ModSecurity ở Apache)
 server {
     listen 80 default_server;
     server_name _;
-    root /var/www/dvwa;
-    index index.php;
-    modsecurity on;
-    modsecurity_rules_file /etc/nginx/modsec/main.conf;
-    location / { try_files \$uri \$uri/ =404; }
-    location ~ \.php\$ { include snippets/fastcgi-php.conf; fastcgi_pass unix:/run/php/php$PHPV-fpm.sock; }
+    client_max_body_size 10m;
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
 }
 EOF
 ln -sf /etc/nginx/sites-available/dvwa /etc/nginx/sites-enabled/dvwa; rm -f /etc/nginx/sites-enabled/default
 nginx -t >> "$LOG" 2>&1 || { say "nginx -t lỗi"; tail -5 "$LOG"; exit 1; }
-for s in nginx php$PHPV-fpm mariadb; do
+for s in nginx apache2 mariadb; do
   install -d /etc/systemd/system/$s.service.d; printf '[Service]\nRestart=always\nRestartSec=5\n' > /etc/systemd/system/$s.service.d/20-soc-restart.conf
 done
-systemctl daemon-reload; systemctl enable nginx php$PHPV-fpm mariadb >/dev/null 2>&1; systemctl restart php$PHPV-fpm nginx
+systemctl daemon-reload; systemctl enable nginx apache2 mariadb >/dev/null 2>&1; systemctl restart apache2 nginx
 
 say "== 5. wazuh-agent $WVER"
 if ! dpkg -s wazuh-agent >/dev/null 2>&1; then
@@ -103,7 +105,7 @@ if ! dpkg -s wazuh-agent >/dev/null 2>&1; then
 fi
 apt-mark hold wazuh-agent >/dev/null; sed -i 's/^deb /#deb /' /etc/apt/sources.list.d/wazuh.list
 A=/var/ossec/etc/ossec.conf
-for lf in "/var/log/nginx/access.log:syslog" "/var/log/nginx/error.log:syslog"; do   # syslog = dòng thô → decoder nginx có sẵn
+for lf in "/var/log/nginx/access.log:syslog" "/var/log/apache2/error.log:apache" "/var/log/apache2/access.log:syslog"; do   # apache = error log Apache (ModSecurity); syslog = dòng thô
   f="${lf%%:*}"; fmt="${lf##*:}"
   grep -q "<location>$f</location>" "$A" || sed -i "s|</ossec_config>|  <localfile>\n    <log_format>$fmt</log_format>\n    <location>$f</location>\n  </localfile>\n</ossec_config>|" "$A"
 done
@@ -112,7 +114,7 @@ systemctl daemon-reload; systemctl enable wazuh-agent >/dev/null 2>&1; systemctl
 
 say "== 6. kiểm"
 sleep 3
-say "nginx $(systemctl is-active nginx), php-fpm $(systemctl is-active php$PHPV-fpm), mariadb $(systemctl is-active mariadb), wazuh-agent $(systemctl is-active wazuh-agent)"
+say "nginx $(systemctl is-active nginx), apache2 $(systemctl is-active apache2), mariadb $(systemctl is-active mariadb), wazuh-agent $(systemctl is-active wazuh-agent)"
 say "GET / → $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/login.php); SQLi thử → $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1/vulnerabilities/sqli/?id=1%27%20OR%201=1--%20-&Submit=Submit") (kỳ vọng 403)"
 chown -R "$U:$U" "$OUT"
 say "XONG (cửa sổ sẽ đóng bởi trap)"
