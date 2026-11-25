@@ -25,7 +25,7 @@
   .\scripts\host\sync-to-wazuh01.ps1 -Apply
 #>
 [CmdletBinding()]
-param([switch]$Apply, [switch]$Verify, [string]$RunRoot, [switch]$Nat)
+param([switch]$Apply, [switch]$Verify, [string]$RunRoot, [switch]$Nat, [string]$SudoFromEnv)
 if ((@($Apply, $Verify, [bool]$RunRoot) | Where-Object { $_ }).Count -gt 1) { throw 'Chọn MỘT trong -Apply, -Verify, -RunRoot.' }
 if ($RunRoot -and $RunRoot -notmatch '^[a-z0-9-]+-run\.sh$') { throw "-RunRoot phải là tên file tests/wazuh01/<x>-run.sh (vd. t031-t033-run.sh)" }
 if ($Nat -and -not $RunRoot) { throw '-Nat chỉ dùng với -RunRoot.' }
@@ -145,10 +145,19 @@ try {
             Write-Run "NỐI NIC NAT: carrier=$(Invoke-Ssh "cat /sys/class/net/$natIf/carrier") (kỳ vọng 1)"
             Add-SnapshotNote -Vm 'wazuh01' -Text "$($RunRoot): NỐI ethernet1 (bộ lọc egress đã áp)"
         }
-        Write-Run "PHIÊN SSH tương tác (root): $RunRoot"
-        Write-Host "`n>>> Nhập mật khẩu sudo MỘT lần. <<<`n" -ForegroundColor Yellow
-        & ssh @iArgs -t $ssh.Target "sudo bash ~/soc-lab-staging/tests/wazuh01/$RunRoot"
-        $runExit = $LASTEXITCODE
+        if ($SudoFromEnv) {
+            # Không người: mật khẩu sudo từ .env qua STDIN (sudo -S), không nằm trong tham số/log. Keepalive phát hiện mất kết nối.
+            if (-not $labEnv[$SudoFromEnv]) { throw "Thiếu $SudoFromEnv trong .env" }
+            Write-Run "PHIÊN SSH không tương tác (root, sudo -S từ $SudoFromEnv): $RunRoot"
+            $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            $labEnv[$SudoFromEnv] | & ssh @($ssh.Args) -o ServerAliveInterval=30 -o ServerAliveCountMax=6 $ssh.Target "sudo -S -p '' bash ~/soc-lab-staging/tests/wazuh01/$RunRoot" 2>&1 | ForEach-Object { "$_" }
+            $runExit = $LASTEXITCODE; $ErrorActionPreference = $old
+        } else {
+            Write-Run "PHIÊN SSH tương tác (root): $RunRoot"
+            Write-Host "`n>>> Nhập mật khẩu sudo MỘT lần. <<<`n" -ForegroundColor Yellow
+            & ssh @iArgs -t $ssh.Target "sudo bash ~/soc-lab-staging/tests/wazuh01/$RunRoot"
+            $runExit = $LASTEXITCODE
+        }
         Write-Run "$RunRoot exit=$runExit"
         if ($runExit -ne 0) { $script:fails++ }
         $null = Invoke-Native 'scp' (@($ssh.Args) + @('-q', "$($ssh.Target):soc-lab-run/*.txt", $ev))
