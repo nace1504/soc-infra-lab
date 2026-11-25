@@ -1,0 +1,17 @@
+2026-11-25T18:47:33Z MODE=apply; NIC NAT (ens33) carrier=0 (kỳ vọng 0)
+2026-11-25T18:47:33Z STAGING xong (~/soc-lab-staging)
+2026-11-25T18:47:34Z APPLY: phiên SSH tương tác (t013-run.sh)
+2026-11-25T18:51:48Z JOB: 2026-11-25T18:47:48Z dead-man xác nhận bằng SSH MỚI chỉ khoá (sshd nghe: 10.10.40.10:22)
+2026-11-25T18:51:48Z t013-run.sh exit=0
+2026-11-25T18:51:49Z == Kiểm từ host 10.10.40.1
+2026-11-25T18:51:49Z PASS SSH không khoá: exit 255, 'nguyen@10.10.40.10: Permission denied (publickey).' (kỳ vọng exit 255 + Permission denied (publickey))
+2026-11-25T18:51:49Z PASS TCP 10.10.40.10:22    → OPEN     (kỳ vọng OPEN)
+2026-11-25T18:51:51Z PASS TCP 10.10.40.10:443   → REFUSED  (kỳ vọng REFUSED)
+2026-11-25T18:51:53Z PASS TCP 10.10.40.10:9200  → REFUSED  (kỳ vọng REFUSED)
+2026-11-25T18:51:55Z PASS TCP 10.10.40.10:55000 → REFUSED  (kỳ vọng REFUSED)
+2026-11-25T18:51:58Z PASS TCP 10.10.40.10:514   → TIMEOUT  (kỳ vọng TIMEOUT)
+2026-11-25T18:52:01Z PASS TCP 10.10.40.10:1514  → TIMEOUT  (kỳ vọng TIMEOUT)
+2026-11-25T18:52:04Z PASS TCP 10.10.40.10:8080  → TIMEOUT  (kỳ vọng TIMEOUT)
+2026-11-25T18:52:04Z   ghi chú: 443/9200/55000 REFUSED vì Wazuh chưa cài (T032); 514/1514 chỉ mở cho fw01/web01/dc01 → từ host TIMEOUT
+2026-11-25T18:52:04Z NIC NAT cuối: carrier=0 (vẫn ngắt; T015 cắm riêng)
+2026-11-25T18:52:04Z KẾT QUẢ apply: PASS

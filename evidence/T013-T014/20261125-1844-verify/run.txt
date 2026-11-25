@@ -1,0 +1,9 @@
+2026-11-25T18:44:51Z == MODE=verify
+2026-11-25T18:44:55Z   … bootstrap (tối đa 120s)
+2026-11-25T18:44:55Z BOOTSTRAP OK
+2026-11-25T18:44:55Z ENV PASS: -rw------- root:root /opt/soc-lab/.env.wazuh01
+2026-11-25T18:44:55Z PERM PASS: /opt/soc-lab không có file/thư mục ghi được bởi nhóm/người khác hoặc không thuộc root:root
+2026-11-25T18:44:55Z   … egress-check (tối đa 120s)
+2026-11-25T18:44:56Z EGRESS-CHECK FAIL (exit 1)
+2026-11-25T18:44:56Z   … harden --status (tối đa 30s)
+2026-11-25T18:44:56Z KẾT THÚC rc=1
