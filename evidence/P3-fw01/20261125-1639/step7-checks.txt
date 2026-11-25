@@ -1,0 +1,43 @@
+# T028 bước 7 (P15 floating) — 2026-11-25T16:39:23Z
+## rule P15 trong config
+  fcc50294-4252-4ae9-be18-26c313e01de6 enabled=1 if=opt1,opt2,wan floating=None quick=1 dir=in action=block log=1 dst=TAILNET descr=P15 block → tailnet
+  3d1577fe-6c59-40ed-80c8-6b6cc0782c66 enabled=1 if=opt1,opt2,wan floating=None quick=1 dir=in action=block log=1 dst=NAT_VMNET descr=P15 block → NAT VMnet8
+## pfctl: vị trí rule P15 so với rule interface đầu tiên
+25:block drop in log quick on em1 inet from any to <TAILNET> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+26:block drop in log quick on em2 inet from any to <TAILNET> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+27:block drop in log quick on em0 inet from any to <TAILNET> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+28:block drop in log quick on em1 inet from any to <NAT_VMNET> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+29:block drop in log quick on em2 inet from any to <NAT_VMNET> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+30:block drop in log quick on em0 inet from any to <NAT_VMNET> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+-- rule đầu tiên có 'on em':
+25:block drop in log quick on em1 inet from any to <TAILNET> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+## từ kali@10.10.10.66
+  tcp 192.168.111.10 22: → FAIL rc=1 (0.0 s; 124=timeout)
+  tcp 100.100.100.100 53: → FAIL rc=1 (0.0 s; 124=timeout)
+## từ nguyen@10.10.20.10
+  tcp 192.168.111.10:22 → FAIL rc=124 (6.0 s; 124=timeout)
+  tcp 100.100.100.100:53 → FAIL rc=124 (6.0 s; 124=timeout)
+## filterlog: gói tới 192.168.111.10 / 100.100.100.100 (6 dòng cuối, label = UUID rule)
+  3d1577fe-6c59-40ed-80c8-6b6cc0782c66,em1,block,in,10.10.20.10,192.168.111.10,22
+  3d1577fe-6c59-40ed-80c8-6b6cc0782c66,em1,block,in,10.10.20.10,192.168.111.10,22
+  3d1577fe-6c59-40ed-80c8-6b6cc0782c66,em1,block,in,10.10.20.10,192.168.111.10,22
+  fcc50294-4252-4ae9-be18-26c313e01de6,em1,block,in,10.10.20.10,100.100.100.100,53
+  fcc50294-4252-4ae9-be18-26c313e01de6,em1,block,in,10.10.20.10,100.100.100.100,53
+  fcc50294-4252-4ae9-be18-26c313e01de6,em1,block,in,10.10.20.10,100.100.100.100,53
+## từ kali@10.10.10.66 (chạy lại qua bash -s — lần trên zsh không tách $t nên lỗi ngay, không gửi gói)
+  route: default via 10.10.10.254 dev eth0 proto static metric 100 
+  route: 10.10.10.0/24 dev eth0 proto kernel scope link src 10.10.10.66 metric 100 
+  tcp 192.168.111.10:22 → FAIL rc=124 (6.0 s; 124=timeout)
+  tcp 100.100.100.100:53 → FAIL rc=124 (6.0 s; 124=timeout)
+  fcc50294-4252-4ae9-be18-26c313e01de6,em0,block,in,10.10.10.66,100.100.100.100,53
+  fcc50294-4252-4ae9-be18-26c313e01de6,em0,block,in,10.10.10.66,100.100.100.100,53
+  fcc50294-4252-4ae9-be18-26c313e01de6,em0,block,in,10.10.10.66,100.100.100.100,53
+  fcc50294-4252-4ae9-be18-26c313e01de6,em0,block,in,10.10.10.66,100.100.100.100,53
+  3d1577fe-6c59-40ed-80c8-6b6cc0782c66,em0,block,in,10.10.10.66,192.168.111.10,22
+  3d1577fe-6c59-40ed-80c8-6b6cc0782c66,em0,block,in,10.10.10.66,192.168.111.10,22
+
+## Kết luận bước 7: PASS
+- P15 = 2 rule floating (quick, in, block, log) trên WAN/DMZ/INT (em0/em1/em2): fcc50294… → TAILNET, 3d1577fe… → NAT_VMNET;
+  trong pf là rule #25–30, đứng TRƯỚC mọi rule interface (đầu tiên có "on em").
+- kali01 (WAN) và web01 (DMZ) → 192.168.111.10:22 và 100.100.100.100:53: timeout 6 s; filterlog ghi block với đúng UUID P15
+  (không phải default deny) trên em0 (kali01) và em1 (web01). INT (em2) chưa thử — dc01 tắt; kiểm ở bước 10.

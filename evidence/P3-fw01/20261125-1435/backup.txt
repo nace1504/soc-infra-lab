@@ -34,3 +34,7 @@ sha256 : 13ed215f2ba8e5e4fe6399b0651a69f29c14bccb97d11282b909e5e0bd63add4
 # backup after-step6b (2026-11-25T16:29:43Z, scp /conf/config.xml)
 file   : D:\VMs\soc-lab\backups\fw01\config-after-step6b-20261125-162943.xml (57435 byte)
 sha256 : 84b5dfea3687c77da237a7f597171357854f590fd9ca961292b3cb5b68c70d3a
+
+# backup after-step7 (2026-11-25T16:40:13Z, scp /conf/config.xml)
+file   : D:\VMs\soc-lab\backups\fw01\config-after-step7-20261125-164013.xml (61021 byte)
+sha256 : 0b91a0fd5aa75e98b5a5f2367973fb5950e3ff4c724e1dd3c7c6f95ca10d817b
