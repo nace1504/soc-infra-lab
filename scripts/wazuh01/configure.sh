@@ -34,6 +34,15 @@ PY
   changed=1; log "thêm <remote> syslog tcp/514 từ 10.10.40.254"
 fi
 
+# 1b. vulnerability-detection cần tải feed từ Internet (không có) → chỉ báo lỗi + sinh nhiễu egress; tắt
+if grep -qzP '<vulnerability-detection>\s*<enabled>yes</enabled>' "$O"; then
+  python3 - "$O" <<'PY'
+import re,sys; p=sys.argv[1]; s=open(p).read()
+s=re.sub(r'(<vulnerability-detection>\s*<enabled>)yes(</enabled>)', r'\1no\2', s, count=1); open(p,'w').write(s)
+PY
+  changed=1; log "vulnerability-detection → no (không có Internet)"
+fi
+
 # 2. rule + decoder của lab
 for d in rules decoders; do
   for f in "$CW/$d"/*.xml; do

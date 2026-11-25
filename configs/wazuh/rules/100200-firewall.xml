@@ -1,7 +1,9 @@
 <!-- SOC-LAB T039/T063/T064 (chế độ nhanh): alert từ filterlog của fw01 (OPNsense 26.7, syslog TCP 514 BSD).
      Decoder có sẵn `pf` (0455-pfsense_decoders.xml) tách đúng: action, srcip, dstip, dstport, protocol, id (= UUID rule OPNsense,
      bảng UUID ↔ Pxx ở docs/network/policy-matrix.md). Kiểm bằng wazuh-logtest 2026-11-25: dòng block thật → 87701.
-     Level ≥ 10 được integration custom-socwebhook đẩy tới SOAR. -->
+     Level ≥ 10 được integration custom-socwebhook đẩy tới SOAR.
+     LƯU Ý (2026-11-26): `<srcip>!10.10.40.0/24</srcip>` KHÔNG phải phủ định trong bản này (khớp như "trong dải") → mỗi
+     cặp vùng nguồn → đích là một rule với điều kiện nguồn khẳng định. Nguồn SOC (host quản trị, wazuh01) không sinh S6. -->
 <group name="soc_lab,opnsense,firewall,">
 
   <rule id="100200" level="3">
@@ -17,20 +19,42 @@
     <group>scan,recon,</group>
   </rule>
 
-  <!-- S6: truy cập trái phép vào Internal / SOC từ vùng khác (WAN-sim, DMZ). Bỏ nguồn SOC (host quản trị, NetBIOS của Windows). -->
+  <!-- S6: truy cập trái phép bị chặn — đích Internal (10.10.30.0/24) -->
   <rule id="100202" level="10">
     <if_sid>100200</if_sid>
+    <srcip>10.10.10.0/24</srcip>
     <dstip>10.10.30.0/24</dstip>
-    <srcip>!10.10.40.0/24</srcip>
-    <description>S6 truy cập trái phép vào Internal bị chặn: $(srcip) → $(dstip):$(dstport)</description>
+    <description>S6 WAN → Internal bị chặn: $(srcip) → $(dstip):$(dstport)</description>
+    <group>policy_violation,</group>
+  </rule>
+  <rule id="100204" level="10">
+    <if_sid>100200</if_sid>
+    <srcip>10.10.20.0/24</srcip>
+    <dstip>10.10.30.0/24</dstip>
+    <description>S6 DMZ → Internal bị chặn (P05): $(srcip) → $(dstip):$(dstport)</description>
     <group>policy_violation,</group>
   </rule>
 
+  <!-- S6: đích vùng SOC (10.10.40.0/24) từ WAN / DMZ / Internal -->
   <rule id="100203" level="10">
     <if_sid>100200</if_sid>
+    <srcip>10.10.10.0/24</srcip>
     <dstip>10.10.40.0/24</dstip>
-    <srcip>!10.10.40.0/24</srcip>
-    <description>S6 truy cập trái phép vào vùng SOC bị chặn: $(srcip) → $(dstip):$(dstport)</description>
+    <description>S6 WAN → SOC bị chặn: $(srcip) → $(dstip):$(dstport)</description>
+    <group>policy_violation,</group>
+  </rule>
+  <rule id="100205" level="10">
+    <if_sid>100200</if_sid>
+    <srcip>10.10.20.0/24</srcip>
+    <dstip>10.10.40.0/24</dstip>
+    <description>S6 DMZ → SOC bị chặn: $(srcip) → $(dstip):$(dstport)</description>
+    <group>policy_violation,</group>
+  </rule>
+  <rule id="100206" level="10">
+    <if_sid>100200</if_sid>
+    <srcip>10.10.30.0/24</srcip>
+    <dstip>10.10.40.0/24</dstip>
+    <description>S6 Internal → SOC bị chặn: $(srcip) → $(dstip):$(dstport)</description>
     <group>policy_violation,</group>
   </rule>
 
