@@ -1,0 +1,31 @@
+# T029 sanitize config.xml fw01 — 2026-11-25T17:58:39Z
+## nguồn (ngoài repo): config-after-step11-20261125-175052.xml, sha256 648f2f4f1ab18c36e22f0696b42d7fe113b3be54804b7d1902bb1a8575a3e7b8 (= trạng thái snapshot 01-policy)
+Ngu?n : D:\VMs\soc-lab\backups\fw01\config-after-step11-20261125-175052.xml
+D�ch  : D:\DOANHUUNGUYEN\Project\DATN\soc-infra-lab\configs\opnsense\config.sanitized.xml
+Da che (cha/th?  s? l?n):
+  alias/password                                16
+  cert/prv                                      1
+  general/httpdPassword                         1
+  general/password                              1
+  hasync/password                               1
+  user/apikeys                                  1
+  user/authorizedkeys                           1
+  user/password                                 1
+D�ng kh?p 'password|privatekey|apikey|secret': 21 - t?t c? REDACTED: CO
+SANITIZE: PASS
+exit=0
+## Nghiệm thu T029: Select-String -Pattern 'password|privatekey|apikey|secret' (giá trị duy nhất)
+   19 x <password>REDACTED</password>
+    1 x <apikeys>REDACTED</apikeys>
+    1 x <httpdPassword>REDACTED</httpdPassword>
+## Kiểm độc lập (python)
+## số phần tử gốc/đã che: 2083 2083 (cùng cấu trúc)
+## thẻ bị đổi giá trị: ['apikeys', 'authorizedkeys', 'httpdPassword', 'password', 'prv'] — tổng 23
+## email: 2 
+## IP LAN nhà 192.168.0.x: 2 
+## tailnet *.ts.net: 0 
+## tskey: 0 
+## bcrypt $2y$: 0 
+## chuỗi base64 dài >= 200: 1 trong thẻ ['crt']
+  → 2 'email' = root@localhost.local (người nhận mặc định của monit); 2 '192.168.0.' = homenet IDS + privateaddress Unbound (dải RFC1918 mặc định) — không phải dữ liệu thật; base64 dài duy nhất = <crt> (chứng chỉ công khai của GUI, không bí mật)
+## sha256 bản đã che: f4ef51c02883d258473ddfe05298d8e43cfa65bd95b09d9cb9df6785e6b06ac2
