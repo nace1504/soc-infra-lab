@@ -46,7 +46,7 @@ say "gói OK: nginx $(dpkg-query -W -f='${Version}' nginx), apache2 $(dpkg-query
 say "== 3. DVWA"
 if [[ ! -d /var/www/dvwa ]]; then timeout 300 git clone -q --depth 1 https://github.com/digininja/DVWA.git /var/www/dvwa || { say "git clone DVWA lỗi"; exit 1; }; fi
 cp /var/www/dvwa/config/config.inc.php.dist /var/www/dvwa/config/config.inc.php
-sed -i -E "s/('db_password' *\] *= *).*/'$DBPW';/; s/('db_user' *\] *= *).*/'dvwa';/; s/('db_server' *\] *= *).*/'127.0.0.1';/; s/('default_security_level' *\] *= *).*/'low';/" /var/www/dvwa/config/config.inc.php
+sed -i -E "s/('db_password' *\] *= *).*/\1'$DBPW';/; s/('db_user' *\] *= *).*/\1'dvwa';/; s/('db_server' *\] *= *).*/\1'127.0.0.1';/; s/('default_security_level' *\] *= *).*/\1'low';/" /var/www/dvwa/config/config.inc.php
 chown -R www-data:www-data /var/www/dvwa; chmod 640 /var/www/dvwa/config/config.inc.php
 systemctl enable --now mariadb >/dev/null 2>&1
 mysql -e "CREATE DATABASE IF NOT EXISTS dvwa; CREATE USER IF NOT EXISTS 'dvwa'@'127.0.0.1' IDENTIFIED BY '$DBPW'; ALTER USER 'dvwa'@'127.0.0.1' IDENTIFIED BY '$DBPW'; GRANT ALL ON dvwa.* TO 'dvwa'@'127.0.0.1'; FLUSH PRIVILEGES;"
