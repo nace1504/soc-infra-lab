@@ -1,0 +1,9 @@
+### s5 bắt đầu 2026-11-25T22:34:27Z từ kali 10.10.10.66/24
+Nmap scan report for 10.10.20.10
+Host is up (0.0020s latency).
+Not shown: 198 filtered tcp ports (no-response)
+80/tcp  open   http
+Nmap scan report for 10.10.10.254
+Host is up (0.00054s latency).
+Not shown: 200 filtered tcp ports (no-response)
+### s5 kết thúc 2026-11-25T22:35:01Z

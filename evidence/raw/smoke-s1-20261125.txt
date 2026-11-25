@@ -1,0 +1,11 @@
+### s1 bắt đầu 2026-11-25T22:33:57Z từ kali 10.10.10.66/24
+  curl sqli [1' OR '1'='1] → HTTP 403
+  curl sqli [1' UNION SELECT user,password FROM users-- -] → HTTP 403
+  curl sqli [1 AND 1=1-- -] → HTTP 403
+  curl sqli [1' AND SLEEP(1)-- -] → HTTP 403
+[17:33:58] [WARNING] the web server responded with an HTTP error code (403) which could interfere with the results of the tests
+[17:33:58] [INFO] checking if the target is protected by some kind of WAF/IPS
+[17:33:59] [WARNING] heuristic (basic) test shows that GET parameter 'id' might not be injectable
+[17:33:59] [WARNING] GET parameter 'id' does not seem to be injectable
+[17:33:59] [WARNING] heuristic (basic) test shows that GET parameter 'Submit' might not be injectable
+### s1 kết thúc 2026-11-25T22:33:59Z

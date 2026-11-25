@@ -1,0 +1,4 @@
+### s4 bắt đầu 2026-11-25T22:34:00Z từ kali 10.10.10.66/24
+[DATA] attacking http-post-form://10.10.20.10:80/login.php:username=^USER^&password=^PASS^&Login=Login:Login failed
+1 of 1 target completed, 0 valid password found
+### s4 kết thúc 2026-11-25T22:34:03Z

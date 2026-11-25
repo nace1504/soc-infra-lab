@@ -1,0 +1,8 @@
+### s2 bắt đầu 2026-11-25T22:33:59Z từ kali 10.10.10.66/24
+  XSS phản xạ [<script>alert(1)</script>] → HTTP 403
+  XSS lưu trữ [<script>alert(1)</script>] → HTTP 403
+  XSS phản xạ [<img src=x onerror=alert(document.cookie)>] → HTTP 403
+  XSS lưu trữ [<img src=x onerror=alert(document.cookie)>] → HTTP 403
+  XSS phản xạ [<svg/onload=alert('xss')>] → HTTP 403
+  XSS lưu trữ [<svg/onload=alert('xss')>] → HTTP 403
+### s2 kết thúc 2026-11-25T22:33:59Z
