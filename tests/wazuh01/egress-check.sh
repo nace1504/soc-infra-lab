@@ -48,8 +48,10 @@ for ch in ufw-user-input ufw-user-output; do
 done
 iptables -w -S ufw-after-logging-output 2>/dev/null | grep -q 'UFW BLOCK' || c21+="(d) thiếu LOG [UFW BLOCK] trong ufw-after-logging-output (E06); "
 nin="$(iptables -w -S ufw-user-input 2>/dev/null | grep -c '^-A ')"; nout="$(iptables -w -S ufw-user-output 2>/dev/null | grep -c '^-A ')"
-if [[ -z "$c21" ]]; then ok C21-mgmt-allowlist "in $nin + out $nout luật == render, tuple khớp; E06 = policy DROP + LOG của ufw"
-else bad C21-mgmt-allowlist "$c21"; fi
+# Thông tin thêm (không quyết định PASS): user.rules còn chú thích/luật thô của bản cài đầu không? 0 = ufw đã viết lại file.
+raw="chú thích T013: $(grep -c '^# SOC-LAB T013' /etc/ufw/user.rules 2>/dev/null), LOG thô ufw-user-output: $(grep -c '^-A ufw-user-output .*-j LOG' /etc/ufw/user.rules 2>/dev/null)"
+if [[ -z "$c21" ]]; then ok C21-mgmt-allowlist "in $nin + out $nout luật == render, tuple khớp; E06 = policy DROP + LOG của ufw ($raw)"
+else bad C21-mgmt-allowlist "$c21($raw)"; fi
 chk C05-ufw-conf            "/etc/ufw/ufw.conf == repo"          same "$CFG/ufw/ufw.conf" /etc/ufw/ufw.conf
 chk C06-default-ufw         "/etc/default/ufw == repo"           same "$CFG/default/ufw" /etc/default/ufw
 chk C07-nat-drop            "-o $NAT_IF jump+LOG+DROP có"        bash -c "iptables -w -C ufw-before-output -o $NAT_IF -j ufw-soc-tailscaled-out && iptables -w -C ufw-before-output -o $NAT_IF -j DROP"
