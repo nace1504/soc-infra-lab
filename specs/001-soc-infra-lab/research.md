@@ -395,6 +395,24 @@ Thuộc phương án host-router (lần 2). Không còn cần: `tailscaled` ch�
   không thấy alert của profile `ad` lúc diễn ra và phụ thuộc lịch bật kênh — người dùng chọn bỏ; bật kênh
   nhưng tạm ngắt trong lúc chạy mỗi kịch bản — mất đúng dữ liệu nhóm SOAR cần, phức tạp hơn.
 
+## R-22. Đồng hồ VM khi host ngủ (Modern Standby) — resync từ host
+
+- **Phát hiện** (T027, 2026-11-25): `fw01` lệch **−2400.6 s** sau khi host vào Modern Standby 2 lần (40.3 phút,
+  Kernel-Power 506/507). VM bị dừng khi host ngủ; khi chạy lại, đồng hồ guest **không tự bắt kịp**: không có VMware Tools
+  time sync (`tools.syncTime=FALSE` mọi VM; OPNsense không có open-vm-tools), `fw01` không có upstream NTP (không ra
+  Internet). Mọi VM bị như nhau → chrony nội bộ từ `fw01` (T037) giữ các VM khớp **nhau** nhưng cả lab lệch khỏi UTC
+  thật → mốc giờ evidence (lấy từ host) không khớp log, FAIL V-02 (FR-017).
+- **Decision** (chủ dự án, 2026-11-25): (1) **không cho host ngủ** khi lab chạy (`powercfg /change standby-timeout-ac 0`,
+  cắm sạc); (2) **resync từ host**: `scripts/host/lab-timesync.ps1` (T108) đặt giờ từng VM theo UTC của host qua SSH
+  (dc01: guest ops), chạy cuối `lab-up.ps1` và mỗi khi host vừa ngủ dậy; in lệch trước/sau. T037 giữ nguyên (chrony →
+  fw01); nguồn giờ gốc = host qua bước resync.
+- **Alternatives considered**: host làm NTP server cho `fw01` (Windows Time `NtpServer`, mở UDP 123 vào VMnet5) — **loại**:
+  thêm luồng vào host, trái vai trò "host chỉ là trạm quản trị" trong data-model; bật `tools.syncTime` — **loại**: OPNsense
+  không có Tools, và VM có Tools sẽ có hai nguồn giờ tranh nhau với chrony.
+- **Rủi ro / cần xác minh**: đồng hồ host lúc phát hiện **không** đồng bộ NTP (`w32tm`: `Local CMOS Clock`), lệch so với
+  header `Date` HTTPS ≈ −0.4 s ± 1 s — chủ dự án bật *Set time automatically* / `w32tm /resync` để giữ host đúng giờ;
+  resync bằng `date` có độ phân giải 1 s (canh đầu giây, đo được −0.006 s ± 0.065 s); dc01 cần mật khẩu cho guest ops.
+
 ## R-15. Điều khiển VM và snapshot
 
 - **Decision**: `vmrun -T ws` (start/stop/snapshot/revertToSnapshot/connectNamedDevice/

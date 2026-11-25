@@ -32,6 +32,11 @@ cách làm, cách kiểm.
 - **Hệ quả phụ**: file tạo khi đồng hồ còn lệch có mtime ở tương lai cho tới khi giờ thật vượt qua; vô hại,
   nhưng nên áp sửa **trước khi cài OS** để tránh hẳn.
 
+- **Bổ sung T027 (2026-11-25) — host ngủ**: `rtc.diffFromUTC=0` chỉ đúng **lúc boot**. Khi host vào Modern Standby,
+  VM bị dừng và đồng hồ guest tụt đúng bằng thời gian ngủ (fw01 −2400.6 s sau 40 phút) — không có Tools time sync/NTP
+  upstream để bắt kịp. Cách xử lý: không cho host ngủ khi lab chạy; resync giờ từ host (`lab-timesync.ps1`, T108;
+  research R-22).
+
 ## 2. web01 (T023, 2026-11-24) — ghi chú khi dựng
 
 | Mục | Giá trị / ghi chú |

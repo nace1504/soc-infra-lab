@@ -1,0 +1,20 @@
+# Resync giờ fw01 từ UTC của host — 2026-11-25T14:58:27Z (quyết định 1+3; nguồn = đồng hồ host, Windows Time đồng bộ Internet)
+## Trước
+  fw01−host = -2400.623 s (±0.067 s)
+  fw01−host = -2400.624 s (±0.066 s)
+  fw01−host = -2400.621 s (±0.067 s)
+## Đặt: date -u -f %s 1795618710  (RTT ssh ≈ 0.122308s, gửi sớm 0.0978464s)
+Wed Nov 25 14:58:30 UTC 2026
+## Sau
+  fw01−host = -0.006 s (±0.065 s)
+  fw01−host = -0.006 s (±0.065 s)
+  fw01−host = +0.136 s (±0.208 s)
+## Nguồn giờ của host (w32tm /query /status)
+  Leap Indicator: 3(not synchronized)
+  Stratum: 0 (unspecified)
+  Last Successful Sync Time: unspecified
+  Source: Local CMOS Clock
+## Host power: chống ngủ khi chạy lab = quyết định 1 (chủ dự án tự chạy powercfg /change standby-timeout-ac 0)
+## Host so với giờ thật (header Date HTTPS, độ phân giải 1 s)
+  https://www.cloudflare.com: server−host = -0.4 s (sai số ~±1 s)
+  https://time.windows.com: không lấy được Date
