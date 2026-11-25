@@ -1,0 +1,102 @@
+# Interface cho nhóm SOAR/AI — nhận alert từ Wazuh (push webhook + pull API)
+
+Bản chế độ nhanh (2026-11-26). Giá trị bí mật (mật khẩu, secret HMAC, IP/tên tailnet) **không** nằm trong repo: lấy từ
+chủ dự án (file `.env` của lab) qua kênh riêng.
+
+## 1. Địa chỉ và cổng
+
+| Mục | Giá trị |
+|---|---|
+| Máy Wazuh | `wazuh01` — trên tailnet: `${WAZUH_TAILNET_FQDN}` / `${WAZUH_TAILNET_IP}` (thiết bị `tag:wazuh`) |
+| Bên SOAR | thiết bị `tag:soar` trên cùng tailnet (ACL chỉ cho `tag:soar` → `tag:wazuh`:9200, :55000 và `tag:wazuh` → `tag:soar`:`${SOAR_WEBHOOK_PORT}`) |
+| Pull alert | **OpenSearch/Wazuh Indexer** `https://${WAZUH_TAILNET_FQDN}:9200` — index `wazuh-alerts-*` |
+| (tuỳ chọn) Wazuh server API | `https://${WAZUH_TAILNET_FQDN}:55000` (agent, rule; KHÔNG chứa alert) |
+| Push webhook | Wazuh gọi `POST ${SOAR_WEBHOOK_URL}` (HTTP, trong tailnet) cho mọi alert **level ≥ 10** |
+| TLS | chứng chỉ do root CA của lab ký, SAN gồm IP + FQDN tailnet → kiểm bằng [`root-ca.pem`](root-ca.pem) (công khai, hạn 2036) |
+
+## 2. Pull (API) — user dùng chung
+
+User **`soar`** (mật khẩu `SOAR_API_PASSWORD`), role `soar_read`: **chỉ đọc** `wazuh-alerts-*` (ghi → 403).
+
+```bash
+# alert mới nhất level >= 10 trong 15 phút qua
+curl --cacert root-ca.pem -u "soar:$SOAR_API_PASSWORD" -H 'Content-Type: application/json'   "https://$WAZUH_TAILNET_FQDN:9200/wazuh-alerts-*/_search" -d '{
+  "size": 50, "sort": [{"timestamp": "desc"}],
+  "query": {"bool": {"filter": [
+    {"range": {"timestamp": {"gte": "now-15m"}}},
+    {"range": {"rule.level": {"gte": 10}}} ]}}}'
+```
+Kéo tăng dần: lưu `timestamp` của alert cuối, lần sau dùng `"gt": "<timestamp>"`. Khoá duy nhất của alert: trường `id`.
+
+## 3. Push (webhook)
+
+- Method `POST`, `Content-Type: application/json`, body = **alert JSON nguyên bản của Wazuh** (mẫu ở §4).
+- Header:
+  - `X-SOC-Signature: sha256=<hex>` — HMAC-SHA256 của **body thô** với khoá `SOAR_WEBHOOK_SECRET`
+  - `X-SOC-Timestamp` (Unix giây), `X-SOC-Alert-Id` (= `id` của alert), `X-SOC-Rule-Id`
+- Trả **2xx** = đã nhận. Lỗi mạng hoặc **5xx** → Wazuh thử lại 4 lần (0, 2, 4, 8 s); **4xx** → không thử lại.
+  Có thể nhận trùng khi thử lại → khử trùng theo `X-SOC-Alert-Id`.
+
+Kiểm chữ ký (Python):
+```python
+import hmac, hashlib
+def verify(body: bytes, header: str, secret: str) -> bool:
+    want = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(want, header or "")
+```
+Mock receiver tham khảo (chạy được): [`configs/wazuh/integrations/webhook-mock.py`](../../configs/wazuh/integrations/webhook-mock.py).
+Hiện lab đẩy tới mock trên chính wazuh01 (`http://127.0.0.1:8443/wazuh`) cho tới khi có URL thật của SOAR.
+
+## 4. Mẫu alert (thật, S1 SQLi — rút gọn)
+
+```json
+{
+  "timestamp": "2026-11-25T20:34:47.127+0000",
+  "rule": {
+    "id": "100101",
+    "level": 10,
+    "description": "S1 SQLi vào DVWA bị WAF phát hiện từ 10.10.10.66 (CRS 942xxx)",
+    "groups": [
+      "soc_lab",
+      "web",
+      "attack",
+      "sqlinjection",
+      "modsecurity"
+    ],
+    "firedtimes": 69
+  },
+  "agent": {
+    "id": "001",
+    "name": "web01",
+    "ip": "10.10.20.10"
+  },
+  "manager": {
+    "name": "wazuh01"
+  },
+  "id": "1795638887.3508210",
+  "decoder": {
+    "parent": "apache-errorlog",
+    "name": "apache-errorlog"
+  },
+  "data": {
+    "srcip": "10.10.10.66",
+    "id": "ModSecurity"
+  },
+  "location": "/var/log/apache2/error.log",
+  "full_log": "[Wed Nov 25 20:34:44.701935 2026] [:error] [pid 16184] [client 10.10.10.66:0] [client 10.10.10.66] ModSecurity: Warning. Pattern match \"(?i:(?:^[\\\\\\\\W\\\\\\\\d]+\\\\\\\\s*?(?:(?:alter\\\\\\\\s*(?:a(?:(?:pplication\\\\\\\\s*rol|ggregat)e..."
+}
+```
+
+## 5. Rule ID theo kịch bản
+
+| Kịch bản | Rule | Level | Nguồn |
+|---|---|---|---|
+| S1 SQLi vào DVWA | 100101 (WAF phát hiện), 100110 (WAF chặn 403) | 10 | web01 (ModSecurity/CRS) |
+| S2 XSS | 100103 (+100110) | 10 | web01 |
+| S4 brute force đăng nhập DVWA | 100120 | 10 | web01 (access log) |
+| S5 quét cổng | 100201 | 10 | fw01 (filterlog) |
+| S6 truy cập trái phép | 100202, 100203 (WAN→INT/SOC), 100204–100206 | 10 | fw01 |
+| S7 brute force AD / S8 thêm Domain Admins | 1003xx (đang làm) | 10 | dc01 |
+
+Trường hay dùng: `rule.id`, `rule.level`, `rule.description`, `agent.name`, `data.srcip`, `data.dstip`,
+`data.dstport`, `timestamp` (UTC), `full_log`.
