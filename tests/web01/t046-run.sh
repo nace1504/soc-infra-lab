@@ -27,6 +27,9 @@ ip link set "$NAT" up
 command -v dhclient >/dev/null || { say "không có dhclient"; exit 1; }
 timeout 40 dhclient -1 "$NAT" || { say "DHCP thất bại"; exit 1; }
 GW="$(ip route show dev "$NAT" | awk '/default/ {print $3; exit}')"; [[ -n "$GW" ]] || GW=192.168.111.2
+# Giữ đường về SOC qua fw01 TRƯỚC khi đổi default: phiên SSH của host (10.10.40.1) đi qua fw01 — nếu trả lời theo default
+# mới (NAT) thì bất đối xứng, kết nối bị reset (lần chạy 2026-11-25 20:24Z).
+ip route replace 10.10.40.0/24 via 10.10.20.254 dev ens32
 ip route del default via 10.10.20.254 2>/dev/null || true
 ip route replace default via "$GW" dev "$NAT"
 resolvectl dns "$NAT" "$GW"; resolvectl domain "$NAT" '~.'
