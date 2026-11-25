@@ -6,8 +6,10 @@
 # Mục tiêu (constitution I, research R-18, docs/spikes/SP1-cgroup-egress.md):
 #   - Trên ${WAZUH_NAT_IFACE} (VMnet8 NAT): CHỈ tiến trình trong cgroup system.slice/tailscaled.service được
 #     gửi ra; mọi thứ khác ghi log (giới hạn tốc độ) rồi DROP — kể cả luồng ESTABLISHED có từ trước.
-#   - ${WAZUH_MGMT_IFACE} (VMnet5 mgmt/SOC): hành vi KHÔNG đổi so với khi chưa bật ufw (accept in/out) →
-#     không khoá SSH từ host, không chặn đường Wazuh (agent/syslog/dashboard).
+#   - ${WAZUH_MGMT_IFACE} (VMnet5 mgmt/SOC): từ T013 KHÔNG còn accept-all ([M1] cũ) — lọc bằng danh sách cho phép
+#     trong /etc/ufw/user.rules (configs/wazuh01-os/ufw/user-rules.tmpl, data-model §4.3 E05/E06 + §2), phần còn lại
+#     theo policy mặc định DROP. Trước T013, [M1] đứng trước user.rules và policy → "deny (incoming)" KHÔNG áp cho
+#     NIC mgmt: gói tới cổng không ai nghe được nhận rồi kernel trả RST (thấy ở T028: fw01 → 514 nhận RST).
 #   - tailscale0: in chỉ TCP 55000, 9200 (contract T01/T02); out chỉ webhook ${SOAR_WEBHOOK_PORT} (T03) +
 #     DNS tới MagicDNS 100.100.100.100.
 #
@@ -45,12 +47,15 @@
 # mở; còn lại log (≤ 6/phút, burst 20) + DROP.
 -A ufw-before-output -o ${WAZUH_NAT_IFACE} -j ufw-soc-tailscaled-out
 -A ufw-before-output -o ${WAZUH_NAT_IFACE} -j ufw-soc-egress-window
+# SOC-LAB [Q4] (T013, phương án A — SP1 §8.6): gói TCP 443 không phải SYN và KHÔNG thuộc socket userspace nào = RST/ACK
+# do kernel gửi thay kết nối đã đóng của tailscaled (TIME_WAIT/đã huỷ) → DROP KHÔNG log (bỏ nhiễu 100410). Không mở
+# đường nào: gói của mọi tiến trình thật đều có socket nên vẫn đi tiếp xuống LOG + DROP [E1].
+-A ufw-before-output -o ${WAZUH_NAT_IFACE} -p tcp -m tcp --dport 443 ! --tcp-flags FIN,SYN,RST,ACK SYN -m owner ! --socket-exists -m comment --comment "SOC-LAB Q4 kernel-sent no-socket quiet drop" -j DROP
 -A ufw-before-output -o ${WAZUH_NAT_IFACE} -m limit --limit 6/min --limit-burst 20 -j LOG --log-prefix "[UFW EGRESS BLOCK] " --log-level 4
 -A ufw-before-output -o ${WAZUH_NAT_IFACE} -j DROP
 
-# SOC-LAB [M1] NIC mgmt: giữ nguyên hành vi trước ufw (SSH host, agent 1514/1515, syslog 514, dashboard 443, NTP/DNS fw01)
--A ufw-before-input -i ${WAZUH_MGMT_IFACE} -j ACCEPT
--A ufw-before-output -o ${WAZUH_MGMT_IFACE} -j ACCEPT
+# SOC-LAB [M1] (ĐÃ BỎ ở T013): trước đây accept mọi gói in/out trên ${WAZUH_MGMT_IFACE} tại đây. Nay NIC mgmt đi
+# qua: ESTABLISHED (ngay dưới) → user.rules (danh sách cho phép E05 + dịch vụ §2, [E06] LOG+DROP ra) → policy DROP.
 
 # quickly process packets for which we already have a connection
 -A ufw-before-input -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT

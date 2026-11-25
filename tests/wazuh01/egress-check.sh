@@ -23,9 +23,19 @@ same() { cmp -s <(sed 's/\r$//' "$1") "$2"; }
 echo "### egress-check wazuh01 $(date -u +%FT%TZ)"
 st="$(ufw status verbose 2>/dev/null)"
 chk C01-ufw-active          "ufw Status: active"                 grep -q '^Status: active' <<<"$st"
-chk C02-ufw-default         "deny incoming/outgoing"             grep -qE 'Default: deny \(incoming\), deny \(outgoing\), (deny|disabled) \(routed\)' <<<"$st"
+# C02 chỉ là policy CUỐI CHUỖI: gói khớp luật trước đó (before.rules, user.rules) không tới policy. Trước T013, [M1]
+# accept-all trên NIC mgmt nằm trong before.rules → C02 PASS mà NIC mgmt vẫn nhận mọi gói (RST thay vì DROP). Việc
+# NIC mgmt thật sự lọc được kiểm ở C03 (không còn [M1]) + C21 (danh sách cho phép trong user.rules).
+chk C02-ufw-default         "policy deny in/out (mgmt: xem C21)" grep -qE 'Default: deny \(incoming\), deny \(outgoing\), (deny|disabled) \(routed\)' <<<"$st"
 chk C03-before-rules        "/etc/ufw/before.rules == render"    cmp -s /etc/ufw/before.rules <("$HE" --render before.rules)
 chk C04-before6-rules       "/etc/ufw/before6.rules == render"   cmp -s /etc/ufw/before6.rules <("$HE" --render before6.rules)
+# C21 (T013): khối giữa "### RULES ###" và "### END RULES ###" của user.rules == render (danh sách cho phép NIC mgmt)
+# VÀ ufw thực sự nạp nó (luật SSH từ host có trong chain ufw-user-input).
+ur_block() { sed -n '/^### RULES ###$/,/^### END RULES ###$/p' /etc/ufw/user.rules 2>/dev/null | sed '1d;$d'; }
+MGMT_IF="$(get_env WAZUH_MGMT_IFACE)"
+if cmp -s <(ur_block) <("$HE" --render user.rules) && iptables -w -C ufw-user-input -i "$MGMT_IF" -p tcp --dport 22 -s 10.10.40.1 -j ACCEPT 2>/dev/null; then
+  ok C21-mgmt-allowlist "user.rules RULES == render ($(ur_block | grep -c '^-A') luật), đã nạp"
+else bad C21-mgmt-allowlist "user.rules khác render hoặc chưa nạp (harden-egress.sh --apply)"; fi
 chk C05-ufw-conf            "/etc/ufw/ufw.conf == repo"          same "$CFG/ufw/ufw.conf" /etc/ufw/ufw.conf
 chk C06-default-ufw         "/etc/default/ufw == repo"           same "$CFG/default/ufw" /etc/default/ufw
 chk C07-nat-drop            "-o $NAT_IF jump+LOG+DROP có"        bash -c "iptables -w -C ufw-before-output -o $NAT_IF -j ufw-soc-tailscaled-out && iptables -w -C ufw-before-output -o $NAT_IF -j DROP"
@@ -85,6 +95,12 @@ chk C14-antispoof          "[T0] 100.64/10 ! tailscale0 DROP"   iptables -w -C u
 
 listen="$(ss -ltnH 'sport = :22' | awk '{print $4}' | sort -u | tr '\n' ' ')"
 if [[ "$listen" == "$MGMT_IP:22 " ]]; then ok C15-sshd-listen "sshd chỉ nghe $MGMT_IP:22"; else bad C15-sshd-listen "sshd nghe: $listen"; fi
+# C20 (T014): SSH chỉ khoá — drop-in == repo VÀ cấu hình HIỆU LỰC của sshd (sshd -T) tắt mật khẩu + keyboard-interactive
+eff="$(sshd -T 2>/dev/null | grep -E '^(passwordauthentication|kbdinteractiveauthentication) ' | sort | tr '\n' ' ')"
+if same "$CFG/ssh/sshd_config.d/10-soc-nopass.conf" /etc/ssh/sshd_config.d/10-soc-nopass.conf \
+   && [[ "$eff" == "kbdinteractiveauthentication no passwordauthentication no " ]]; then
+  ok C20-sshd-keyonly "10-soc-nopass.conf == repo; sshd -T: $eff"
+else bad C20-sshd-keyonly "sshd -T: ${eff:-không đọc được} (cần 10-soc-nopass.conf + reload ssh)"; fi
 
 # C16/C17: có --require-online thì CHỜ trước rồi mới đánh giá (T009: tailscaled boot khi NIC NAT ngắt ở NoState
 # "logged out" cho tới khi tới được control; vừa cắm NIC thì cần vài giây để đăng ký lại → kiểm ngay sẽ FAIL oan).

@@ -364,6 +364,8 @@ match nạp bằng `iptables-restore` làm `iptables -S` báo "incompatible" →
 | Hỗ trợ kỹ thuật | `-m owner ! --socket-exists`: một bản gộp nạp qua `iptables-restore` làm `iptables -S` báo "incompatible" (netns, T010) → phải thử lại đúng cú pháp; nếu không ổn → biến thể theo cờ TCP + độ dài | Đơn giản, chắc chắn chạy |
 | Đóng TCP sạch | Không (RST bị DROP; phía server tự timeout — vô hại) | Có |
 
+**CHỐT 2026-11-25 (chủ dự án): A** — `before.rules.tmpl` [Q4] `-p tcp -m tcp --dport 443 ! --tcp-flags FIN,SYN,RST,ACK SYN -m owner ! --socket-exists -j DROP`; `harden-egress.sh --apply` nạp thử trong netns và dừng nếu `iptables -S` báo "incompatible".
+
 Khuyến nghị: **A** (giữ nguyên các bảo đảm fail-closed và đóng cửa sổ đã kiểm ở T008); B chỉ chấp nhận nếu A không làm được
 về cú pháp, và khi đó phải giới hạn `-p tcp --dport 443 -m cgroup … ` không được (gói không có socket) → B thực tế không thu hẹp
 được về tailscaled. Chốt ở T013.

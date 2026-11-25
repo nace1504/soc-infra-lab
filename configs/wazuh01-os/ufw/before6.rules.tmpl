@@ -27,9 +27,8 @@
 -A ufw6-before-output -o ${WAZUH_NAT_IFACE} -j DROP
 -A ufw6-before-input -i ${WAZUH_NAT_IFACE} -j DROP
 
-# SOC-LAB [M1] NIC mgmt: giữ nguyên hành vi (hiện không có địa chỉ v6; không chặn thêm)
--A ufw6-before-input -i ${WAZUH_MGMT_IFACE} -j ACCEPT
--A ufw6-before-output -o ${WAZUH_MGMT_IFACE} -j ACCEPT
+# SOC-LAB [M1] v6 (ĐÃ BỎ ở T013): NIC mgmt chỉ dùng IPv4 (data-model §1); v6 trên ${WAZUH_MGMT_IFACE} theo policy
+# mặc định DROP (ICMPv6 ND/link-local vẫn qua các luật gốc của ufw bên dưới). user6.rules không thêm gì.
 
 # SOC-LAB [T1/T2] tailscale0 (IPv6 tailnet): vào chỉ 55000/9200; ra chỉ webhook + MagicDNS v6
 -A ufw6-before-input -i tailscale0 -p tcp -m multiport --dports 55000,9200 -j ACCEPT
