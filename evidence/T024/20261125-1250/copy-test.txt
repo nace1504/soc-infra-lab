@@ -1,0 +1,5 @@
+﻿# T024 D1 dc01 — 2026-11-25T12:50:55Z — vmx D:\VMs\soc-lab\dc01\dc01.vmx
+host  SHA256 1C2F881D5C088C0D12E12E64A2489E8AFE186A9E0FF73BE685B1ECB07F52F500  C:\Users\Admin\AppData\Local\Temp\t024-copy-test.txt
+vmrun CopyFileFromHostToGuest → exit 0 
+vmrun runProgramInGuest → exit 0 
+vmrun CopyFileFromGuestToHost → exit 0 

@@ -1,0 +1,38 @@
+﻿# T024 dc01 vmx-final — 2026-11-25T12:43:05Z
+# vmrun list:
+Total running VMs: 0
+# .\scripts\host\vmx-nic-map.ps1 -Vm dc01 -ExpectVnets VMnet4
+VM dc01 — D:\VMs\soc-lab\dc01\dc01.vmx
+guestOS = windows2019srvnext-64; rtc.diffFromUTC = (chưa đặt)
+
+NIC       ConnType VMnet  Dev    AddrType MAC               PciSlot StartConnected 
+---       -------- -----  ---    -------- ---               ------- -------------- 
+ethernet0 custom   VMnet4 e1000e static   00:50:56:0A:04:04 160     TRUE (mặc định)
+
+
+
+PASS ethernet0 = VMnet4
+
+# exit=0 (không FAIL)
+# Key settings:
+firmware = "efi"
+guestOS = "windows2019srvnext-64"
+tools.syncTime = "FALSE"
+numvcpus = "2"
+cpuid.coresPerSocket = "2"
+memsize = "3072"
+sata0:1.fileName = "C:\iso\ISO_DIR\SERVER_EVAL_x64FRE_en-us.iso"
+sound.present = "FALSE"
+usb.vbluetooth.startConnected = "FALSE"
+isolation.tools.hgfs.disable = "TRUE"
+uefi.secureBoot.enabled = "TRUE"
+sata0:1.startConnected = "FALSE"
+# rtc.diffFromUTC lines: 0 (kỳ vọng 0)
+# ethernet1.* còn sót (NIC NAT tạm để kích hoạt, đã gỡ trong GUI; không có ethernet1.present → không có mặt):
+ethernet1.connectionType = "nat"
+ethernet1.addressType = "generated"
+ethernet1.virtualDev = "e1000e"
+ethernet1.pciSlotNumber = "224"
+ethernet1.generatedAddress = "00:0c:29:1b:e9:c0"
+ethernet1.generatedAddressOffset = "10"
+# ethernet1.present lines: 0

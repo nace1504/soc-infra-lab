@@ -80,3 +80,19 @@ Bằng chứng: `evidence/T025/20261125-1117/vmx-prep.txt`.
 | ICMP | ping `10.10.10.254` (fw01 WAN) **timeout là bình thường**: OPNsense chặn ICMP vào WAN. Kiểm L2 bằng ARP (`ip neigh` → `00:50:56:0a:01:02` REACHABLE) |
 | SSH từ host | **chưa được**: host không có adapter VMnet2 và chưa có route `10.10.10.0/24 via 10.10.40.254`; cần rule fw01 `HOST_MGMT → 10.10.10.66:22` — ghi ở T027 (2)/(3), **không** đổi host/fw01 lúc này |
 | lab-netcheck khi chưa SSH | `nat-state-readable:kali01/ethernet1` sẽ **FAIL (an toàn)** nếu kali01 chạy. Thay thế tạm: `.vmx` `ethernet1.startConnected=FALSE` + `vmrun list`. **Giới hạn**: chỉ thấy cấu hình tĩnh — không phát hiện NIC NAT được cắm lúc chạy từ GUI. `vmrun -gu/-gp` (guest ops, cần open-vm-tools) đọc được `/sys/class/net/eth1/carrier` nhưng phải đưa mật khẩu guest lên dòng lệnh → không dùng trong script |
+
+## 4. dc01 (T024, 2026-11-25) — ghi chú khi dựng
+
+Runbook: `docs/runbooks/T024-dc01.md`. Ảnh chụp `docs/snapshots/dc01.md`.
+
+| Mục | Giá trị / ghi chú |
+|---|---|
+| OS | Windows Server 2022 Standard Evaluation (Desktop Experience), build 20348.587, ISO `SERVER_EVAL_x64FRE_en-us.iso` |
+| Wizard VMware | Custom, *install OS later* (không Easy Install), guestOS `windows2019srvnext-64` (= Server 2022), UEFI; Secure Boot **không** được tick trong wizard → Claude bật bằng `.vmx` (`uefi.secureBoot.enabled`) trước khi cài. Wizard bỏ luôn USB controller → chuột/bàn phím PS/2, không ảnh hưởng |
+| GUI giữ khoá `.vmx.lck` | sửa `.vmx` khi `vmware.exe` còn giữ khoá vẫn được giữ lại (đã kiểm lại sau cài); vẫn phải đóng/mở lại tab để GUI nạp |
+| Đồng hồ | **không** `rtc.diffFromUTC` (Windows coi RTC là giờ địa phương); múi giờ Windows **phải = host** (`SE Asia Standard Time`) — mặc định en-us là Pacific → UTC lệch 15 h. `w32time` Stop + Disabled (không có NTP; tránh tự chỉnh sai) — bật lại và trỏ fw01 ở T037 |
+| **Bài học: Evaluation chỉ có 10 ngày grace** | ISO Evaluation **không** có ngay 180 ngày: chưa kích hoạt online thì chỉ ~10 ngày, hết hạn → tắt máy mỗi giờ. Cách đã làm (ngoại lệ **một lần** với nguyên tắc "chỉ wazuh01 nằm trên NAT"): thêm **tạm** NIC NAT (VMnet8) → `slmgr /ato` → *Licensed*, còn 259199 phút (180 ngày từ 2026-11-25 → **~2027-05-24**), rearm count 6 → **gỡ NIC**. GUI để lại 6 dòng `ethernet1.*` không có `.present` (vô hại) → đã xoá trước snapshot. Bằng chứng `slmgr-activated.png` |
+| Gia hạn | trước 2027-05-24: `slmgr /rearm` (cần reboot; còn 6 lần) hoặc lặp lại kích hoạt qua NAT tạm — task T107. Khi dựng lại dc01 từ ISO: kích hoạt **ngay sau khi cài** (cửa sổ NAT tạm, gỡ NIC xong mới snapshot) |
+| VMware Tools / vmrun | `vmrun checkToolsState` báo `installed` (không phải `running`) và `getGuestIPAddress` báo "Tools not running" dù Tools chạy (`guestinfo.ip` = `10.10.30.10`, heartbeat trong `vmware.log`); guest ops có mật khẩu (`CopyFileFromHostToGuest`, `runProgramInGuest`) **vẫn chạy** — đừng dựa vào `checkToolsState` để chờ Tools |
+| `runProgramInGuest` + PowerShell | PS 5.1 trên host không escape `"` khi truyền đối số cho exe native, và xuống dòng trong `-Command` tách lệnh → dùng **`-EncodedCommand`** (base64 UTF-16LE) cho lệnh chạy trong guest (`scripts/host/dc01-t024-d1.ps1`) |
+| RDP | bật (NLA), tường lửa nhóm *Remote Desktop*; chưa kiểm từ host — chờ route `10.10.30.0/24` + rule fw01 (T027/T028) |

@@ -1,0 +1,12 @@
+﻿# T024 D1 dc01 — 2026-11-25T12:57:16Z — vmx D:\VMs\soc-lab\dc01\dc01.vmx
+host  SHA256 CD16B564CE6DB6179788276F2F59683D6BD0DB4A3FD2D0F275EF9DF0524DE679  C:\Users\Admin\AppData\Local\Temp\t024-copy-test.txt
+vmrun CopyFileFromHostToGuest → exit 0 
+vmrun runProgramInGuest → exit 0 
+vmrun CopyFileFromGuestToHost → exit 0 
+file kết quả guest (2 dòng): HASH=CD16B564CE6DB6179788276F2F59683D6BD0DB4A3FD2D0F275EF9DF0524DE679 | UTC=2026-11-25T12:57:18.1810265Z
+guest SHA256 CD16B564CE6DB6179788276F2F59683D6BD0DB4A3FD2D0F275EF9DF0524DE679  C:\Users\Administrator\t024-copy-test.txt
+hash: PASS (khớp)
+giờ: host trước 2026-11-25T12:57:16.7329245Z | guest 2026-11-25T12:57:18.1810265Z | host sau 2026-11-25T12:57:18.2229298Z
+lệch guest − host = +0.70 s (± 0.75 s = nửa thời gian chạy vmrun) → PASS (≤ 2 s)
+vmrun deleteFileInGuest → exit 0 
+vmrun deleteFileInGuest → exit 0 
