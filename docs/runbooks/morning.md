@@ -1,34 +1,44 @@
-# Sáng nay — trạng thái chạy qua đêm (dừng 2026-11-25 ~20:35Z vì hết quota)
+# Sáng nay — kết quả chạy qua đêm (2026-11-25 → 26, chế độ nhanh)
 
 ## Tóm tắt
+**Mục tiêu đạt**: S1, S2, S4, S5, S6, S7, S8 mỗi kịch bản chạy 3 lần liên tiếp đều có alert Wazuh tới webhook (HMAC hợp lệ);
+smoke cuối (profile web) S1/S2/S4/S5/S6 lại PASS. Pull API: user Indexer `soar` chỉ đọc.
+
 | Hạng mục | Trạng thái |
 |---|---|
-| T018 snapshot wazuh01 `05-egress-hardened`, xoá 03 | **XONG** |
-| T031–T033 Wazuh 4.14.11 (SAN tailnet, mật khẩu .env, ISM 30d) | **XONG** |
-| T034 + T084 (webhook HMAC + retry) + T085 (mock 127.0.0.1:8443 trên wazuh01, vì .env không có SOAR_WEBHOOK_URL thật) | **XONG** |
-| T038/T039/T063/T064 fw01 → Wazuh → webhook | **XONG**: S5 3/3, S6 3/3 |
-| T046–T050 web01 (Nginx :80 → Apache mod_security2 + CRS 3.3.2 + DVWA, agent web01 Active) | **XONG** (jammy không có module ModSecurity cho Nginx → WAF ở Apache sau Nginx, đúng data-model) |
-| T051–T054 rule web 100101/100103/100110/100120, S1/S2/S4 | **XONG**: S1 3/3, S2 3/3, S4 3/3 |
-| T093 docs/interface/README.md, user API `soar` chỉ đọc | **CHƯA LÀM** |
-| AD: T070–T075 (S7, S8) | **CHƯA LÀM** |
-| Smoke cuối | **CHƯA LÀM** |
+| T018 snapshot wazuh01 `05-egress-hardened`, xoá 03 | XONG |
+| T031–T034 Wazuh 4.14.11 (SAN tailnet, mật khẩu .env, ISM 30d, syslog fw01, Restart=always) | XONG |
+| T038/T039/T063/T064 fw01 → Wazuh: S5 (100201), S6 (100202–100206) | XONG 3/3 |
+| T046–T054 web01: Nginx :80 → Apache mod_security2 + CRS 3.3.2 + DVWA, agent; S1 (100101/100110), S2 (100103), S4 (100120) | XONG 3/3 |
+| T084 webhook HMAC + retry; T085 mock (vì .env không có SOAR_WEBHOOK_URL thật) | XONG |
+| T093 `docs/interface/README.md` + `root-ca.pem`; user Indexer `soar` (đọc 200, ghi 403) | XONG |
+| T070–T075 AD `corp.internal`: audit 4625/4720/4728/4732, agent dc01, users; S7 (100301), S8 (100304/100305) | XONG 3/3 |
+| Smoke cuối | XONG (profile web 22:34Z; AD 3/3 lúc 22:24–22:33Z) |
+| Bỏ qua (đúng phạm vi) | S3; mọi task DEFERRED trong tasks.md |
 
-VM đang bật: fw01, wazuh01, web01, kali01. RAM host chỉ còn khoảng 150 MB trống (ứng dụng trên host chiếm khoảng 9 GB), nên đóng bớt ứng dụng trước khi chạy tiếp.
+**VM đang bật**: fw01, wazuh01, web01, kali01 (profile `web`). dc01 tắt. RAM host rất thấp (~150 MB trống) — đóng bớt ứng dụng.
 
 ## Việc bạn làm sáng nay (theo thứ tự)
-1. Xem kết quả S1/S2/S4. Nếu chưa có, chạy lại, mỗi kịch bản 3 lần:
-   ```bash
-   S=scripts/... # helper tạm: C:/Users/Admin/AppData/Local/Temp/claude/.../scratchpad/run3.sh (scratchpad có thể đã bị xoá)
-   ssh -i ~/.ssh/soc-lab_ed25519 kali@10.10.10.66 "bash scenarios.sh s2"   # rồi s4
-   ssh -i ~/.ssh/soc-lab_ed25519 nguyen@10.10.40.10 "tail -5 /var/log/soc-webhook-mock/alerts.jsonl"
+1. Khi nhóm SOAR có thiết bị `tag:soar` trên tailnet: điền `.env`
+   `SOAR_WEBHOOK_URL=http://<IP tailnet SOAR>:<SOAR_WEBHOOK_PORT>/<path>`, `SOAR_WEBHOOK_MOCK=0`, rồi:
+   ```powershell
+   .\scripts\host\sync-to-wazuh01.ps1 -RunRoot t034-run.sh -SudoFromEnv WAZUH01_SUDO_PASSWORD
    ```
-   Kỳ vọng: rule 100103 (S2) và 100120 (S4) xuất hiện với `"sig_ok": true`.
-2. Khi có máy SOAR thật: điền `SOAR_WEBHOOK_URL` (http://<IP tailnet 100.x>:<SOAR_WEBHOOK_PORT>/...) và đặt `SOAR_WEBHOOK_MOCK=0` trong `.env`, rồi chạy:
-   `.\scripts\host\sync-to-wazuh01.ps1 -RunRoot t034-run.sh -SudoFromEnv WAZUH01_SUDO_PASSWORD`
-3. Các phần còn lại cần một phiên Claude mới: T093 (README interface + user `soar` chỉ đọc trên Indexer), AD S7/S8 (profile `ad`: tắt web01, chuyển kali01 sang VMnet4 10.10.30.66), smoke cuối.
+   (NIC NAT của wazuh01 phải nối để webhook/pull qua tailnet chạy: `vmrun -T ws connectNamedDevice D:\VMs\soc-lab\wazuh01\wazuh01.vmx ethernet1`.)
+2. Giao cho nhóm SOAR qua kênh riêng: `SOAR_API_PASSWORD` (user `soar`), `SOAR_WEBHOOK_SECRET`, `WAZUH_TAILNET_FQDN`; tài liệu `docs/interface/README.md`.
+3. Chạy lại một kịch bản (ví dụ S1) — Git Bash:
+   ```bash
+   ssh -i ~/.ssh/soc-lab_ed25519 kali@10.10.10.66 "bash scenarios.sh s1"
+   ssh -i ~/.ssh/soc-lab_ed25519 nguyen@10.10.40.10 "tail -3 /var/log/soc-webhook-mock/alerts.jsonl"
+   ```
+   Profile AD (S7/S8): tắt web01; trên kali `nmcli con mod lab-vmnet2 ipv4.addresses 10.10.30.66/24 ipv4.gateway 10.10.30.254`,
+   tắt kali, đổi `ethernet0.vnet = "VMnet4"` trong `kali01.vmx`, bật dc01 + kali; SSH kali qua `-o HostKeyAlias=10.10.10.66 kali@10.10.30.66`;
+   S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Trả về: làm ngược lại (10.10.10.66, VMnet2).
+4. Khi tắt lab: chụp snapshot sau cùng cho từng VM (đang tắt, không RAM).
 
-## Ghi chú kỹ thuật đã học
-- Truyền mật khẩu sudo không cần người: `tests/wazuh01/sudo-run.sh`. PowerShell 5.1 thêm BOM và CRLF khi pipe vào exe; không dùng `sudo -v` rồi `sudo -n` khi không có tty.
-- web01 mở cửa sổ NAT: phải giữ route `10.10.40.0/24 via 10.10.20.254`, nếu không SSH của host bị reset.
-- Rule Wazuh: `<srcip>!x</srcip>` không phải phủ định, dùng rule riêng cho từng vùng nguồn.
-- wazuh01: tắt bằng `sudo systemctl poweroff` (lệnh `vmrun stop soft` → halt không cắt nguồn).
+## Ghi chú kỹ thuật
+- Snapshot mới: web01 `pre-T046`, kali01 `pre-ad`, dc01 `pre-ad` (trước khi promote AD), wazuh01 `05-egress-hardened` (trước khi cài Wazuh).
+- dc01 đồng hồ nhanh ~+5 s so với host (V-02 deferred); dc01 sinh nhiều gói ra ngoài bị chặn → đã giới hạn 100201 chỉ nguồn WAN.
+- Không người: `tests/wazuh01/sudo-run.sh` (PowerShell 5.1 thêm BOM + CRLF khi pipe); web01 cửa sổ NAT phải giữ route SOC qua fw01.
+- Rule Wazuh: `<srcip>!x</srcip>` không phải phủ định. Indexer: role `readall` reserved → role riêng `soar_read`.
+- Tắt wazuh01 bằng `sudo systemctl poweroff` (`vmrun stop soft` → halt không cắt nguồn).
