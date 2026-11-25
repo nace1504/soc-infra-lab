@@ -1,0 +1,10 @@
+  netns ok: user.rules
+  netns ok: before.rules
+  netns ok: v6-logging
+  netns ok: before6.rules
+  NETNS-TEST PASS
+2026-11-25T19:02:19Z APPLY bắt đầu (backup /var/backups/soc-lab/ufw/20261125-190219)
+2026-11-25T19:02:20Z ufw: Status: active
+tailscaled-egress-refresh: OK — ufw-soc-tailscaled-out = [R1 R3] DIAG=no, cgroup system.slice/tailscaled.service inode 3503, ra ens33
+2026-11-25T19:02:21Z sshd nghe: 10.10.40.10:22 ; passwordauthentication no kbdinteractiveauthentication no 
+2026-11-25T19:02:21Z APPLY xong

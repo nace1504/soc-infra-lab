@@ -1,0 +1,23 @@
+### egress-check wazuh01 2026-11-25T19:01:39Z
+PASS C01-ufw-active                     ufw Status: active
+PASS C02-ufw-default                    policy deny in/out (mgmt: xem C21)
+PASS C03-before-rules                   /etc/ufw/before.rules == render
+PASS C04-before6-rules                  /etc/ufw/before6.rules == render
+PASS C21-mgmt-allowlist                 in 9 + out 2 luật == render, tuple khớp; E06 = policy DROP + LOG của ufw (chú thích T013: 0, LOG thô ufw-user-output: 0)
+PASS C05-ufw-conf                       /etc/ufw/ufw.conf == repo
+PASS C06-default-ufw                    /etc/default/ufw == repo
+PASS C07-nat-drop                       -o ens33 jump+LOG+DROP có
+PASS C08-tailscaled-chain               CHECK PASS: ufw-soc-tailscaled-out = [R1 R3] DIAG=no, cgroup system.slice/tailscaled.service inode 3503 khớp lúc nạp
+PASS C09-window-closed                  cửa sổ egress đóng (chain rỗng, không state)
+PASS C10-dropin-tailscaled              drop-in ExecStartPre == repo
+PASS C18-tailscaled-nologs              drop-in == repo, tiến trình có TS_NO_LOGS_NO_SUPPORT=true
+PASS C11-no-forward                     ip_forward=0, v6 forwarding=0
+PASS C12-tailscale-prefs                routes rỗng, RouteAll/RunSSH false, tag:wazuh, netfilter off
+PASS C13-tailscale0-input               không chain ts-*, tailscale0 chỉ accept 55000,9200
+PASS C19-tailscale0-dns                 tailscale0 -DefaultRoute, không có domain ~. (chỉ tên tailnet)
+PASS C14-antispoof                      [T0] 100.64/10 ! tailscale0 DROP
+PASS C15-sshd-listen                    sshd chỉ nghe 10.10.40.10:22
+PASS C20-sshd-keyonly                   10-soc-nopass.conf == repo; sshd -T: kbdinteractiveauthentication no passwordauthentication no 
+PASS C16-tailscale-running              BackendState=Running sau 0s
+PASS C17-tailscale-online               online sau 0s
+### KẾT QUẢ: PASS

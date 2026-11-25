@@ -30,9 +30,15 @@ trong `evidence/T005/20261124-1008/window.txt`.
 - 2026-11-24 10:08 UTC — MỞ cửa sổ provisioning (ethernet1 kết nối) — T005 cài/join Tailscale
 - 2026-11-24 10:09 UTC — ĐÓNG cửa sổ provisioning (ethernet1 ngắt; carrier=0 qua SSH) — T005 join exit=0
 
+- 2026-11-25 ≤18:56:34 UTC — NỐI ethernet1 (chủ dự án, `vmrun connectNamedDevice`) — T015/T014, **bộ lọc egress đã áp** (T013/T014)
+- 2026-11-25 ≤19:02:17 UTC — NGẮT ethernet1 (`vmrun disconnectNamedDevice`; carrier=0 lúc 19:02:17Z) — trước kiểm âm T016
+
 | Cửa sổ | Mở (UTC) | Đóng (UTC) | Thời lượng | Việc | Egress filter | Kiểm đóng |
 |---|---|---|---|---|---|---|
 | W1 | 2026-11-24 10:08:47 | 2026-11-24 10:09:42 | **55 s** | T005: thêm repo apt Tailscale, cài 1.104.7 (hold), `tailscale up` tag:wazuh | **không có** (ufw/`harden-egress.sh` chưa có — T014); DNS tạm qua gateway VMnet8, tự revert | carrier `ens33`=0 qua SSH trên NIC1; không default route |
+| W2a | 2026-11-25 ~18:57 | ~18:58 | ~1 phút | T014 nghiệm thu lần 1 (tiêu chí apt sai → chạy lại); giờ chính xác trong `/var/log/soc-lab/egress-window.log` trên wazuh01 | **có** (`harden-egress.sh` + ufw, T013/T014) | egress-check sau đóng PASS (`evidence/P1-egress-check/20261125-1902/online.log`) |
+| W2 | 2026-11-25 19:00:42 | 2026-11-25 19:00:47 | **5 s** | T014 nghiệm thu: `apt-get update` (5 Get/Hit) | **có** | apt sau đóng: 0 Get/Hit, 10 lỗi tải; egress-check PASS (`apt-window.txt`) |
+| W3 | 2026-11-25 19:02:23 | 2026-11-25 19:02:24 | 1 s | T016 (d) kiểm âm — **NIC NAT đang ngắt** (không có đường ra) | **có** | egress-check PASS sau `--close` (`negative.txt`) |
 
 ## 03-tailscale-joined — 2026-11-24 10:13–10:14 UTC (T005)
 

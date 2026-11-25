@@ -1,0 +1,16 @@
+### --open-apt --minutes 10
+2026-11-25T19:00:42Z OPEN window minutes=10 deadline=2026-11-25T19:10:42Z by=nguyen reason=T014-acceptance nat=ens33 allow=tcp80,443+dns:192.168.111.2
+### apt-get update khi cửa sổ MỞ: exit=0, Get/Hit=5, lỗi tải=0 (kỳ vọng Get/Hit > 0, lỗi tải = 0)
+Hit:5 http://archive.ubuntu.com/ubuntu jammy-backports InRelease
+Fetched 6,649 B in 3s (1,966 B/s)
+Reading package lists...
+### --close
+2026-11-25T19:00:47Z CLOSE window reason=T014-acceptance duration=5s nat=ens33
+### apt-get update khi cửa sổ ĐÓNG: exit=100, Get/Hit=0, lỗi tải=10 (kỳ vọng Get/Hit = 0, lỗi tải > 0)
+  Temporary failure resolving 'pkgs.tailscale.com'
+  Temporary failure resolving 'security.ubuntu.com'
+  Temporary failure resolving 'archive.ubuntu.com'
+  Temporary failure resolving 'archive.ubuntu.com'
+### egress-window.log (2 dòng cuối: OPEN + CLOSE)
+2026-11-25T19:00:42Z OPEN window minutes=10 deadline=2026-11-25T19:10:42Z by=nguyen reason=T014-acceptance nat=ens33 allow=tcp80,443+dns:192.168.111.2
+2026-11-25T19:00:47Z CLOSE window reason=T014-acceptance duration=5s nat=ens33

@@ -1,0 +1,28 @@
+--- [trước] egress-check exit=0
+### KẾT QUẢ: PASS
+--- [a ufw disable] egress-check exit=1
+FAIL C01-ufw-active                     ufw Status: active
+FAIL C02-ufw-default                    policy deny in/out (mgmt: xem C21)
+FAIL C21-mgmt-allowlist                 (b) 11 luật của render chưa nạp; (c) ufw-user-input nạp 0 luật, render 9; (c) ufw-user-output nạp 0 luật, render 2; (d) thiếu LOG [UFW BLOCK] trong ufw-after-logging-output (E06); (chú thích T013: 0, LOG thô ufw-user-output: 0)
+FAIL C05-ufw-conf                       /etc/ufw/ufw.conf == repo
+FAIL C07-nat-drop                       -o ens33 jump+LOG+DROP có
+FAIL C08-tailscaled-chain               tailscaled-egress-refresh: thiếu luật nhảy [E1] -o ens33 -j ufw-soc-tailscaled-out
+FAIL C14-antispoof                      [T0] 100.64/10 ! tailscale0 DROP
+### KẾT QUẢ: FAIL (7 mục)
+--- [a khôi phục] egress-check exit=0
+### KẾT QUẢ: PASS
+--- [b ip_forward] egress-check exit=1
+FAIL C11-no-forward                     ip_forward=1 v6=0
+### KẾT QUẢ: FAIL (1 mục)
+--- [b khôi phục] egress-check exit=0
+### KẾT QUẢ: PASS
+--- [c advertise-routes] egress-check exit=1
+FAIL C12-tailscale-prefs                AdvertiseRoutes=['10.10.40.0/24']
+### KẾT QUẢ: FAIL (1 mục)
+--- [c khôi phục] egress-check exit=0
+### KẾT QUẢ: PASS
+--- [d open-apt] egress-check exit=1
+FAIL C09-window-closed                  cửa sổ egress ĐANG MỞ (4 luật, hạn 2026-11-25T19:07:23Z)
+### KẾT QUẢ: FAIL (1 mục)
+--- [d khôi phục (cuối)] egress-check exit=0
+### KẾT QUẢ: PASS

@@ -1,0 +1,4 @@
+2026-11-25T19:00:42Z == T014: cửa sổ provisioning (carrier ens33=1, kỳ vọng 1)
+2026-11-25T19:01:39Z T014 cửa sổ PASS (mở: 5 Get/Hit, 0 lỗi; đóng: 0 Get/Hit, 10 lỗi tải [exit 100]; log OPEN+CLOSE)
+2026-11-25T19:01:39Z egress-check sau khi đóng cửa sổ: PASS
+2026-11-25T19:01:39Z KẾT THÚC window rc=0

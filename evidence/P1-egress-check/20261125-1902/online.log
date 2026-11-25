@@ -1,0 +1,6 @@
+2026-11-25T18:56:34Z == T015: carrier ens33=1 (kỳ vọng 1)
+2026-11-25T18:56:59Z T015 PASS (egress-check --require-online, C17 online)
+2026-11-25T18:56:59Z == T014: cửa sổ provisioning
+2026-11-25T18:58:08Z T014 cửa sổ FAIL (mở exit=0, đóng exit=0, log OPEN=1 CLOSE=1)
+2026-11-25T18:58:09Z egress-check sau khi đóng cửa sổ: PASS
+2026-11-25T18:58:09Z KẾT THÚC online rc=1

@@ -1,0 +1,16 @@
+2026-11-25T19:02:17Z == T016 kiểm âm (carrier ens33=0, kỳ vọng 0: không có đường ra khi ufw tắt)
+2026-11-25T19:02:17Z   [trước] PASS như kỳ vọng
+2026-11-25T19:02:17Z (a) ufw disable
+2026-11-25T19:02:19Z   [a ufw disable] FAIL đúng mục C01
+2026-11-25T19:02:19Z     khôi phục: harden --apply --no-deadman (cấu hình y hệt bản đã qua dead-man 18:51Z; phiên SSH giữ bằng ESTABLISHED)
+2026-11-25T19:02:21Z   [a khôi phục] PASS như kỳ vọng
+2026-11-25T19:02:21Z (b) ip_forward=1
+2026-11-25T19:02:22Z   [b ip_forward] FAIL đúng mục C11
+2026-11-25T19:02:22Z   [b khôi phục] PASS như kỳ vọng
+2026-11-25T19:02:22Z (c) advertise-routes 10.10.40.0/24
+2026-11-25T19:02:23Z   [c advertise-routes] FAIL đúng mục C12
+2026-11-25T19:02:23Z   [c khôi phục] PASS như kỳ vọng
+2026-11-25T19:02:23Z (d) --open-apt
+2026-11-25T19:02:24Z   [d open-apt] FAIL đúng mục C09
+2026-11-25T19:02:24Z   [d khôi phục (cuối)] PASS như kỳ vọng
+2026-11-25T19:02:24Z KẾT THÚC negative rc=0
