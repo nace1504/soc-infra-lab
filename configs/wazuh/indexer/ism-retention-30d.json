@@ -1,0 +1,19 @@
+{
+  "policy": {
+    "description": "SOC-LAB T033: xoá index wazuh-alerts-* sau 30 ngày (data-model, research R-16)",
+    "default_state": "hot",
+    "states": [
+      {
+        "name": "hot",
+        "actions": [],
+        "transitions": [ { "state_name": "delete", "conditions": { "min_index_age": "30d" } } ]
+      },
+      {
+        "name": "delete",
+        "actions": [ { "delete": {} } ],
+        "transitions": []
+      }
+    ],
+    "ism_template": [ { "index_patterns": ["wazuh-alerts-*"], "priority": 100 } ]
+  }
+}

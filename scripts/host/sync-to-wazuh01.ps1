@@ -25,8 +25,10 @@
   .\scripts\host\sync-to-wazuh01.ps1 -Apply
 #>
 [CmdletBinding()]
-param([switch]$Apply, [switch]$Verify)
-if ($Apply -and $Verify) { throw 'Chọn -Apply HOẶC -Verify.' }
+param([switch]$Apply, [switch]$Verify, [string]$RunRoot, [switch]$Nat)
+if ((@($Apply, $Verify, [bool]$RunRoot) | Where-Object { $_ }).Count -gt 1) { throw 'Chọn MỘT trong -Apply, -Verify, -RunRoot.' }
+if ($RunRoot -and $RunRoot -notmatch '^[a-z0-9-]+-run\.sh$') { throw "-RunRoot phải là tên file tests/wazuh01/<x>-run.sh (vd. t031-t033-run.sh)" }
+if ($Nat -and -not $RunRoot) { throw '-Nat chỉ dùng với -RunRoot.' }
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'LabCommon.psm1') -Force
@@ -39,14 +41,17 @@ $vmx = (Resolve-Path -LiteralPath (Get-LabVmxPath -LabEnv $labEnv -Vm 'wazuh01')
 $ssh = Get-LabSshArgs -LabEnv $labEnv
 $keys = @('WAZUH_MGMT_IFACE', 'WAZUH_NAT_IFACE', 'WAZUH_NAT_IP', 'NAT_VMNET_CIDR', 'NAT_VMNET_GW', 'SOAR_WEBHOOK_PORT')
 foreach ($k in $keys) { if (-not $labEnv[$k]) { throw "Thiếu $k trong .env." } }
+# Khoá tuỳ chọn (T031–T033): có trong .env thì đưa vào .env.wazuh01 (600 root trên wazuh01). Gồm MẬT KHẨU — staging xoá ở cuối.
+$optKeys = @('WAZUH_TAILNET_IP', 'WAZUH_TAILNET_FQDN', 'INDEXER_ADMIN_USER', 'INDEXER_ADMIN_PASSWORD', 'INDEXER_KIBANASERVER_PASSWORD', 'WAZUH_API_PASSWORD', 'WAZUH_WUI_PASSWORD', 'WAZUH_INSTALLER_VERSION')
 $natIf = $labEnv['WAZUH_NAT_IFACE']
 $wazuhIp = ($ssh.Target -split '@')[1]
 
 if (-not (Test-VmRunning -RunningPaths @(Get-RunningVmxPaths -Vmrun $vmrun) -VmxPath $vmx)) { throw 'wazuh01 chưa chạy.' }
 
 $ts = (Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmm')
-$mode = if ($Apply) { 'apply' } elseif ($Verify) { 'verify' } else { 'sync' }
-$ev = Join-Path $repo ("evidence\" + $(if ($mode -eq 'sync') { 'T017' } else { 'T013-T014' }) + "\$ts" + $(if ($Verify) { '-verify' } else { '' }))
+$mode = if ($Apply) { 'apply' } elseif ($Verify) { 'verify' } elseif ($RunRoot) { 'run' } else { 'sync' }
+$evTask = switch ($mode) { 'sync' { 'T017' } 'run' { ($RunRoot -replace '-run\.sh$', '').ToUpper() } default { 'T013-T014' } }
+$ev = Join-Path $repo ("evidence\$evTask\$ts" + $(if ($Verify) { '-verify' } else { '' }))
 New-Item -ItemType Directory -Force -Path $ev | Out-Null
 $log = Join-Path $ev 'host-run.txt'
 $script:fails = 0
@@ -83,14 +88,22 @@ function Invoke-HostChecks {
     # ALLOW mà chưa có dịch vụ → RST = REFUSED; không được phép → DROP = TIMEOUT. Trước T013 ([M1]) mọi cổng là REFUSED.
     # Mảng cặp (cổng, kỳ vọng) — KHÔNG dùng [ordered]@{22=...}: OrderedDictionary với khoá số coi $d[22] là CHỈ SỐ vị trí
     # → $null → cột kỳ vọng trống, mọi dòng FAIL (lỗi lần -Verify 2026-11-25).
-    $expect = @(@(22, 'OPEN'), @(443, 'REFUSED'), @(9200, 'REFUSED'), @(55000, 'REFUSED'), @(514, 'TIMEOUT'), @(1514, 'TIMEOUT'), @(8080, 'TIMEOUT'))
+    # Sau T032 (Wazuh đã cài: /var/ossec có) thì 443/9200/55000 có dịch vụ → OPEN; trước đó REFUSED (ALLOW, không ai nghe)
+    $svc = if ((Invoke-Native 'ssh' (@($ssh.Args) + @($ssh.Target, 'test -d /var/ossec'))).Code -eq 0) { 'OPEN' } else { 'REFUSED' }
+    Write-Run "  Wazuh $(if ($svc -eq 'OPEN') { 'đã' } else { 'chưa' }) cài → 443/9200/55000 kỳ vọng $svc"
+    $expect = @(@(22, 'OPEN'), @(443, $svc), @(9200, $svc), @(55000, $svc), @(514, 'TIMEOUT'), @(1514, 'TIMEOUT'), @(8080, 'TIMEOUT'))
     foreach ($e in $expect) {
         $p = [int]$e[0]; $want = [string]$e[1]
         $got = Test-Tcp $wazuhIp $p
         $ok = ($got -eq $want); if (-not $ok) { $script:fails++ }
         Write-Run ("{0} TCP {1}:{2,-5} → {3,-8} (kỳ vọng {4})" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $wazuhIp, $p, $got, $want)
     }
-    Write-Run '  ghi chú: 443/9200/55000 REFUSED vì Wazuh chưa cài (T032); 514/1514 chỉ mở cho fw01/web01/dc01 → từ host TIMEOUT'
+    Write-Run '  ghi chú: 514/1514 chỉ mở cho fw01/web01/dc01 → từ host TIMEOUT'
+    if ($svc -eq 'OPEN') {
+        $r = Invoke-Native 'curl.exe' @('-sk', '-o', 'NUL', '-w', '%{http_code}', '-m', '15', "https://$wazuhIp/")
+        $ok = ($r.Out -in @('200', '302')); if (-not $ok) { $script:fails++ }
+        Write-Run ("{0} Dashboard https://{1}/ → HTTP {2} (kỳ vọng 200/302)" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $wazuhIp, $r.Out)
+    }
 }
 
 # --- 1. NIC NAT ngắt suốt quá trình ---
@@ -110,6 +123,7 @@ foreach ($d in @('configs\wazuh01-os', 'configs\wazuh', 'scripts\wazuh01', 'test
 }
 $envLines = @("# .env.wazuh01 — sinh bởi sync-to-wazuh01.ps1 từ .env (chỉ khoá không bí mật) $ts")
 foreach ($k in $keys) { $envLines += "$k=$($labEnv[$k])" }
+foreach ($k in $optKeys) { if ($labEnv[$k]) { $envLines += "$k=$($labEnv[$k])" } }
 $envLines += "WAZUH_ADMIN_USER=$(($ssh.Target -split '@')[0])"
 Set-LabUtf8File -Path (Join-Path $stage '.env.wazuh01') -Text (($envLines -join "`n") + "`n")
 $null = Invoke-Ssh 'rm -rf ~/soc-lab-staging'
@@ -123,6 +137,24 @@ Write-Run 'STAGING xong (~/soc-lab-staging)'
 $iArgs = @($ssh.Args | ForEach-Object { if ($_ -eq 'BatchMode=yes') { 'BatchMode=no' } else { $_ } })
 $job = $null
 try {
+    if ($RunRoot) {
+        # --- 3c. Chạy script ROOT trên wazuh01 (bootstrap nằm trong script đó), tuỳ chọn nối NIC NAT trước
+        if ($Nat) {
+            $null = Invoke-Vmrun -Vmrun $vmrun -Arguments @('connectNamedDevice', $vmx, 'ethernet1')
+            Start-Sleep -Seconds 3
+            Write-Run "NỐI NIC NAT: carrier=$(Invoke-Ssh "cat /sys/class/net/$natIf/carrier") (kỳ vọng 1)"
+            Add-SnapshotNote -Vm 'wazuh01' -Text "$($RunRoot): NỐI ethernet1 (bộ lọc egress đã áp)"
+        }
+        Write-Run "PHIÊN SSH tương tác (root): $RunRoot"
+        Write-Host "`n>>> Nhập mật khẩu sudo MỘT lần. <<<`n" -ForegroundColor Yellow
+        & ssh @iArgs -t $ssh.Target "sudo bash ~/soc-lab-staging/tests/wazuh01/$RunRoot"
+        $runExit = $LASTEXITCODE
+        Write-Run "$RunRoot exit=$runExit"
+        if ($runExit -ne 0) { $script:fails++ }
+        $null = Invoke-Native 'scp' (@($ssh.Args) + @('-q', "$($ssh.Target):soc-lab-run/*.txt", $ev))
+        Invoke-HostChecks
+        return
+    }
     if (-not $Apply) {
         # --- 3. Đồng bộ (không apply): mọi việc phía wazuh01 trong t017-verify.sh, CÙNG một phiên ssh -t, sudo -v một lần.
         # Không dựa vào NOPASSWD (lần trước `sudo -n timeout … egress-check.sh` không khớp mục NOPASSWD vì lệnh là
@@ -175,6 +207,12 @@ try {
 }
 finally {
     if ($job) { Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue }
+    $null = Invoke-Ssh 'rm -f ~/soc-lab-staging/.env.wazuh01'   # có mật khẩu — không để lại trong home
+    if ($Nat) {
+        $null = Invoke-Vmrun -Vmrun $vmrun -Arguments @('disconnectNamedDevice', $vmx, 'ethernet1') -AllowFail
+        Start-Sleep -Seconds 3
+        Add-SnapshotNote -Vm 'wazuh01' -Text "$($RunRoot): NGẮT ethernet1 (carrier=$(Invoke-Ssh "cat /sys/class/net/$natIf/carrier"))"
+    }
     Write-Run "NIC NAT cuối: carrier=$(Invoke-Ssh "cat /sys/class/net/$natIf/carrier") (vẫn ngắt; T015 cắm riêng)"
     Write-Run ("KẾT QUẢ {0}: {1}" -f $mode, $(if ($script:fails -eq 0) { 'PASS' } else { "FAIL ($($script:fails) mục)" }))
     Write-Host "Bằng chứng: $ev" -ForegroundColor Green

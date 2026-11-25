@@ -1,0 +1,15 @@
+# configs/wazuh/certs/config.yml.tmpl — T031. Đầu vào của `wazuh-install.sh -g` (wazuh-certs-tool bên trong) trên wazuh01.
+# Ba thành phần trên CÙNG máy nhưng tên node khác nhau (tên file cert = tên node, không được trùng).
+# SAN: tool chỉ ghi được IP mgmt; scripts/wazuh01/gen-certs.sh KÝ LẠI 3 cert node (giữ nguyên khoá + subject, cùng root CA
+# trong wazuh-install-files.tar) với SAN đủ: IP 10.10.40.10, IP ${WAZUH_TAILNET_IP}, DNS ${WAZUH_TAILNET_FQDN}, DNS wazuh01,
+# DNS <tên node> (research R-14: SOAR gọi API/Indexer qua tailnet, TLS phải khớp tên/IP tailnet).
+nodes:
+  indexer:
+    - name: wazuh-indexer
+      ip: "10.10.40.10"
+  server:
+    - name: wazuh-server
+      ip: "10.10.40.10"
+  dashboard:
+    - name: wazuh-dashboard
+      ip: "10.10.40.10"
