@@ -1,0 +1,359 @@
+# fw01 pf — 2026-11-25T17:52:13Z — fw01.lab.local 15.1-RELEASE-p1
+## pfctl -sr (thứ tự đánh giá)
+     1	scrub in all fragment reassemble
+     2	block drop in log on ! em1 inet from 10.10.20.0/24 to any
+     3	block drop in log inet from 10.10.20.254 to any
+     4	block drop in log on ! em2 inet from 10.10.30.0/24 to any
+     5	block drop in log inet from 10.10.30.254 to any
+     6	block drop in log on ! em3 inet from 10.10.40.0/24 to any
+     7	block drop in log inet from 10.10.40.254 to any
+     8	block drop in log on ! em0 inet from 10.10.10.0/24 to any
+     9	block drop in log inet from 10.10.10.254 to any
+    10	block drop in log quick inet6 all label "97a4b05767f50fda0c6db9a40db7d47b"
+    11	block drop in log inet all label "02f4bab031b57d1e30553ce08e0ec131"
+    12	block drop in log inet6 all label "02f4bab031b57d1e30553ce08e0ec131"
+    13	block drop in log quick inet proto tcp from any port = 0 to any label "b477ac1c8f5237a59ee416b9d819ce58"
+    14	block drop in log quick inet proto udp from any port = 0 to any label "b477ac1c8f5237a59ee416b9d819ce58"
+    15	block drop in log quick inet6 proto tcp from any port = 0 to any label "b477ac1c8f5237a59ee416b9d819ce58"
+    16	block drop in log quick inet6 proto udp from any port = 0 to any label "b477ac1c8f5237a59ee416b9d819ce58"
+    17	block drop in log quick inet proto tcp from any to any port = 0 label "b454844853f2346167ad77449b79ad8e"
+    18	block drop in log quick inet proto udp from any to any port = 0 label "b454844853f2346167ad77449b79ad8e"
+    19	block drop in log quick inet6 proto tcp from any to any port = 0 label "b454844853f2346167ad77449b79ad8e"
+    20	block drop in log quick inet6 proto udp from any to any port = 0 label "b454844853f2346167ad77449b79ad8e"
+    21	block drop in log quick proto tcp from <sshlockout> to (self) port = ssh label "8b59cf89872747f657c42f9e93dd52e0"
+    22	block drop in log quick proto tcp from <sshlockout> to (self) port = https label "27ad7dee30c19305dc0187bf0e87cd4e"
+    23	block drop in log quick from <virusprot> to any label "add09fc915886757c300419fc2ecc1e6"
+    24	pass out log all flags S/SA keep state allow-opts label "fae559338f65e11c53669fc3642c93c2"
+    25	block drop in log quick on em1 inet from any to <TAILNET> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+    26	block drop in log quick on em2 inet from any to <TAILNET> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+    27	block drop in log quick on em0 inet from any to <TAILNET> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+    28	block drop in log quick on em1 inet from any to <NAT_VMNET> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+    29	block drop in log quick on em2 inet from any to <NAT_VMNET> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+    30	block drop in log quick on em0 inet from any to <NAT_VMNET> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+    31	pass in log quick on em3 inet proto tcp from <HOST_MGMT> to (em3) port = https flags S/SA keep state label "536060e7-0ff0-48fe-99e6-072b6a307b95"
+    32	pass in log quick on em3 inet proto tcp from <HOST_MGMT> to (em3) port = ssh flags S/SA keep state label "536060e7-0ff0-48fe-99e6-072b6a307b95"
+    33	pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_DMZ> port = ssh flags S/SA keep state label "482c17b8-4a01-436f-80de-f1e8447ece4d"
+    34	pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_DMZ> port = ms-wbt-server flags S/SA keep state label "482c17b8-4a01-436f-80de-f1e8447ece4d"
+    35	pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_DMZ> port = 5985 flags S/SA keep state label "482c17b8-4a01-436f-80de-f1e8447ece4d"
+    36	pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_INT> port = ssh flags S/SA keep state label "ed38f024-7d0e-45b7-a4d1-6582e3327b4f"
+    37	pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_INT> port = ms-wbt-server flags S/SA keep state label "ed38f024-7d0e-45b7-a4d1-6582e3327b4f"
+    38	pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_INT> port = 5985 flags S/SA keep state label "ed38f024-7d0e-45b7-a4d1-6582e3327b4f"
+    39	pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <KALI01> port = ssh flags S/SA keep state label "0ebe1a9a-8b0f-48c4-a9c4-789fd87b5ca8"
+    40	pass in quick on em3 inet proto udp from <WAZUH> to (em3) port = domain keep state label "7199bd28-2752-48e7-b1c0-1e10f62094d0"
+    41	pass in quick on em3 inet proto udp from <WAZUH> to (em3) port = ntp keep state label "7199bd28-2752-48e7-b1c0-1e10f62094d0"
+    42	block drop in log quick on em3 inet all label "9f8fafe0-37c7-42f6-9413-80f85b4d8bec"
+    43	pass in log quick on em0 inet proto tcp from any to <WEB01> port = http flags S/SA keep state label "ae058b51-8432-4f38-bef1-30e92ba71b4f"
+    44	pass in log quick on em0 inet proto tcp from any to <WEB01> port = https flags S/SA keep state label "ae058b51-8432-4f38-bef1-30e92ba71b4f"
+    45	block drop in log quick on em0 inet all label "1a04871c-7d1c-44b3-b898-96731737a455"
+    46	pass in quick on em1 inet proto tcp from <WEB01> to <WAZUH> port = 1514 flags S/SA keep state label "a0522424-a620-4e5b-b451-e24c96489040"
+    47	pass in quick on em1 inet proto tcp from <WEB01> to <WAZUH> port = 1515 flags S/SA keep state label "a0522424-a620-4e5b-b451-e24c96489040"
+    48	pass in quick on em1 inet proto udp from <LAB_DMZ> to (em1) port = domain keep state label "bae6cf53-88cc-45ab-9d1d-30d36fadf1d9"
+    49	pass in quick on em1 inet proto udp from <LAB_DMZ> to (em1) port = ntp keep state label "bae6cf53-88cc-45ab-9d1d-30d36fadf1d9"
+    50	block drop in log quick on em1 inet from <LAB_DMZ> to <LAB_INT> label "ceb6324c-e6f8-4193-9f93-f5bf24bf96d9"
+    51	block drop in log quick on em1 inet all label "14094d0e-2f2b-4a54-a2db-fb97d9c867af"
+    52	pass in quick on em2 inet proto tcp from <DC01> to <WAZUH> port = 1514 flags S/SA keep state label "43f26d29-91e3-4dc4-91b7-c7f7b2b33cca"
+    53	pass in quick on em2 inet proto tcp from <DC01> to <WAZUH> port = 1515 flags S/SA keep state label "43f26d29-91e3-4dc4-91b7-c7f7b2b33cca"
+    54	pass in quick on em2 inet proto udp from <LAB_INT> to (em2) port = ntp keep state label "15271300-4bc0-41d8-8781-ceac1ef2d707"
+    55	block drop in log quick on em2 inet all label "2f442f0b-2cc0-4865-bcbd-7d3fc2a91106"
+
+## pfctl -vvsr (bộ đếm)
+@0 scrub in all fragment reassemble
+  [ Evaluations: 9659      Packets: 3429      Bytes: 187973      States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@0 block drop in log on ! em1 inet from 10.10.20.0/24 to any
+  [ Evaluations: 796       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@1 block drop in log inet from 10.10.20.254 to any
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@2 block drop in log on ! em2 inet from 10.10.30.0/24 to any
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@3 block drop in log inet from 10.10.30.254 to any
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@4 block drop in log on ! em3 inet from 10.10.40.0/24 to any
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@5 block drop in log inet from 10.10.40.254 to any
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@6 block drop in log on ! em0 inet from 10.10.10.0/24 to any
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@7 block drop in log inet from 10.10.10.254 to any
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@8 block drop in log quick inet6 all label "97a4b05767f50fda0c6db9a40db7d47b"
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@9 block drop in log inet all label "02f4bab031b57d1e30553ce08e0ec131"
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@10 block drop in log inet6 all label "02f4bab031b57d1e30553ce08e0ec131"
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@11 block drop in log quick inet proto tcp from any port = 0 to any label "b477ac1c8f5237a59ee416b9d819ce58"
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@12 block drop in log quick inet proto udp from any port = 0 to any label "b477ac1c8f5237a59ee416b9d819ce58"
+  [ Evaluations: 704       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@13 block drop in log quick inet6 proto tcp from any port = 0 to any label "b477ac1c8f5237a59ee416b9d819ce58"
+  [ Evaluations: 12        Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@14 block drop in log quick inet6 proto udp from any port = 0 to any label "b477ac1c8f5237a59ee416b9d819ce58"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@15 block drop in log quick inet proto tcp from any to any port = 0 label "b454844853f2346167ad77449b79ad8e"
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@16 block drop in log quick inet proto udp from any to any port = 0 label "b454844853f2346167ad77449b79ad8e"
+  [ Evaluations: 704       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@17 block drop in log quick inet6 proto tcp from any to any port = 0 label "b454844853f2346167ad77449b79ad8e"
+  [ Evaluations: 12        Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@18 block drop in log quick inet6 proto udp from any to any port = 0 label "b454844853f2346167ad77449b79ad8e"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@19 block drop in log quick proto tcp from <sshlockout:0> to (self:7) port = ssh label "8b59cf89872747f657c42f9e93dd52e0"
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@20 block drop in log quick proto tcp from <sshlockout:0> to (self:7) port = https label "27ad7dee30c19305dc0187bf0e87cd4e"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@21 block drop in log quick from <virusprot:0> to any label "add09fc915886757c300419fc2ecc1e6"
+  [ Evaluations: 781       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@22 pass out log all flags S/SA keep state allow-opts label "fae559338f65e11c53669fc3642c93c2"
+  [ Evaluations: 796       Packets: 71        Bytes: 3884        States: 1     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 15    ]
+  [ Last Active Time: Wed Nov 25 17:51:40 2026 ]
+@23 block drop in log quick on em1 inet from any to <TAILNET:1> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+  [ Evaluations: 796       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@24 block drop in log quick on em2 inet from any to <TAILNET:1> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+  [ Evaluations: 796       Packets: 6         Bytes: 320         States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: Wed Nov 25 17:21:43 2026 ]
+@25 block drop in log quick on em0 inet from any to <TAILNET:1> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+  [ Evaluations: 753       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@26 block drop in log quick on em1 inet from any to <NAT_VMNET:1> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+  [ Evaluations: 788       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@27 block drop in log quick on em2 inet from any to <NAT_VMNET:1> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+  [ Evaluations: 788       Packets: 6         Bytes: 320         States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: Wed Nov 25 17:21:15 2026 ]
+@28 block drop in log quick on em0 inet from any to <NAT_VMNET:1> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+  [ Evaluations: 753       Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@29 pass in log quick on em3 inet proto tcp from <HOST_MGMT:1> to (em3:1) port = https flags S/SA keep state label "536060e7-0ff0-48fe-99e6-072b6a307b95"
+  [ Evaluations: 782       Packets: 2296      Bytes: 2069156     States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 37    ]
+  [ Last Active Time: Wed Nov 25 17:46:01 2026 ]
+@30 pass in log quick on em3 inet proto tcp from <HOST_MGMT:1> to (em3:1) port = ssh flags S/SA keep state label "536060e7-0ff0-48fe-99e6-072b6a307b95"
+  [ Evaluations: 12        Packets: 962       Bytes: 341840      States: 3     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 12    ]
+  [ Last Active Time: Wed Nov 25 17:52:13 2026 ]
+@31 pass in log quick on em3 inet proto tcp from <HOST_MGMT:1> to <LAB_DMZ:1> port = ssh flags S/SA keep state label "482c17b8-4a01-436f-80de-f1e8447ece4d"
+  [ Evaluations: 7         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@32 pass in log quick on em3 inet proto tcp from <HOST_MGMT:1> to <LAB_DMZ:1> port = ms-wbt-server flags S/SA keep state label "482c17b8-4a01-436f-80de-f1e8447ece4d"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@33 pass in log quick on em3 inet proto tcp from <HOST_MGMT:1> to <LAB_DMZ:1> port = 5985 flags S/SA keep state label "482c17b8-4a01-436f-80de-f1e8447ece4d"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@34 pass in log quick on em3 inet proto tcp from <HOST_MGMT:1> to <LAB_INT:1> port = ssh flags S/SA keep state label "ed38f024-7d0e-45b7-a4d1-6582e3327b4f"
+  [ Evaluations: 7         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@35 pass in log quick on em3 inet proto tcp from <HOST_MGMT:1> to <LAB_INT:1> port = ms-wbt-server flags S/SA keep state label "ed38f024-7d0e-45b7-a4d1-6582e3327b4f"
+  [ Evaluations: 7         Packets: 6         Bytes: 264         States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 1     ]
+  [ Last Active Time: Wed Nov 25 17:26:26 2026 ]
+@36 pass in log quick on em3 inet proto tcp from <HOST_MGMT:1> to <LAB_INT:1> port = 5985 flags S/SA keep state label "ed38f024-7d0e-45b7-a4d1-6582e3327b4f"
+  [ Evaluations: 6         Packets: 5         Bytes: 260         States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 1     ]
+  [ Last Active Time: Wed Nov 25 17:24:52 2026 ]
+@37 pass in log quick on em3 inet proto tcp from <HOST_MGMT:1> to <KALI01:1> port = ssh flags S/SA keep state label "0ebe1a9a-8b0f-48c4-a9c4-789fd87b5ca8"
+  [ Evaluations: 5         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@38 pass in quick on em3 inet proto udp from <WAZUH:1> to (em3:1) port = domain keep state label "7199bd28-2752-48e7-b1c0-1e10f62094d0"
+  [ Evaluations: 689       Packets: 2616      Bytes: 177512      States: 128   ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 435   ]
+  [ Last Active Time: Wed Nov 25 17:52:13 2026 ]
+@39 pass in quick on em3 inet proto udp from <WAZUH:1> to (em3:1) port = ntp keep state label "7199bd28-2752-48e7-b1c0-1e10f62094d0"
+  [ Evaluations: 223       Packets: 10        Bytes: 760         States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 5     ]
+  [ Last Active Time: Wed Nov 25 17:50:51 2026 ]
+@40 block drop in log quick on em3 inet all label "9f8fafe0-37c7-42f6-9413-80f85b4d8bec"
+  [ Evaluations: 249       Packets: 249       Bytes: 15608       States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: Wed Nov 25 17:52:11 2026 ]
+@41 pass in log quick on em0 inet proto tcp from any to <WEB01:1> port = http flags S/SA keep state label "ae058b51-8432-4f38-bef1-30e92ba71b4f"
+  [ Evaluations: 29        Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@42 pass in log quick on em0 inet proto tcp from any to <WEB01:1> port = https flags S/SA keep state label "ae058b51-8432-4f38-bef1-30e92ba71b4f"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@43 block drop in log quick on em0 inet all label "1a04871c-7d1c-44b3-b898-96731737a455"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@44 pass in quick on em1 inet proto tcp from <WEB01:1> to <WAZUH:1> port = 1514 flags S/SA keep state label "a0522424-a620-4e5b-b451-e24c96489040"
+  [ Evaluations: 29        Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@45 pass in quick on em1 inet proto tcp from <WEB01:1> to <WAZUH:1> port = 1515 flags S/SA keep state label "a0522424-a620-4e5b-b451-e24c96489040"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@46 pass in quick on em1 inet proto udp from <LAB_DMZ:1> to (em1:1) port = domain keep state label "bae6cf53-88cc-45ab-9d1d-30d36fadf1d9"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@47 pass in quick on em1 inet proto udp from <LAB_DMZ:1> to (em1:1) port = ntp keep state label "bae6cf53-88cc-45ab-9d1d-30d36fadf1d9"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@48 block drop in log quick on em1 inet from <LAB_DMZ:1> to <LAB_INT:1> label "ceb6324c-e6f8-4193-9f93-f5bf24bf96d9"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@49 block drop in log quick on em1 inet all label "14094d0e-2f2b-4a54-a2db-fb97d9c867af"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@50 pass in quick on em2 inet proto tcp from <DC01:1> to <WAZUH:1> port = 1514 flags S/SA keep state label "43f26d29-91e3-4dc4-91b7-c7f7b2b33cca"
+  [ Evaluations: 29        Packets: 5         Bytes: 260         States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 1     ]
+  [ Last Active Time: Wed Nov 25 17:19:42 2026 ]
+@51 pass in quick on em2 inet proto tcp from <DC01:1> to <WAZUH:1> port = 1515 flags S/SA keep state label "43f26d29-91e3-4dc4-91b7-c7f7b2b33cca"
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: N/A ]
+@52 pass in quick on em2 inet proto udp from <LAB_INT:1> to (em2:1) port = ntp keep state label "15271300-4bc0-41d8-8781-ceac1ef2d707"
+  [ Evaluations: 28        Packets: 20        Bytes: 1520        States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 15    ]
+  [ Last Active Time: Wed Nov 25 17:45:46 2026 ]
+@53 block drop in log quick on em2 inet all label "2f442f0b-2cc0-4865-bcbd-7d3fc2a91106"
+  [ Evaluations: 13        Packets: 13        Bytes: 700         States: 0     ]
+  [ Source Nodes: 0      Limit: 0      NAT/RDR: 0      Route: 0      ]
+  [ Inserted: uid 0 pid 0 State Creations: 0     ]
+  [ Last Active Time: Wed Nov 25 17:20:47 2026 ]
+
+## pfctl -sn
+no nat proto carp all
+no rdr proto carp all
+
+## rule MVC trong config.xml (uuid | enabled | interface | seq | action | proto | src → dst:port | log | descr)
+9077812f-d18f-446b-a4ff-1932da4e22a3 | 0 | lan | 1 | pass | any | lan → any: | 0 | Default allow LAN to any rule
+bdac38f8-6dbd-49ae-8451-a13a01bec60a | 0 | lan | 11 | pass | any | lan → any: | 0 | Default allow LAN IPv6 to any rule
+536060e7-0ff0-48fe-99e6-072b6a307b95 | 1 | lan | 111 | pass | TCP | HOST_MGMT → lanip:P_FWMGMT | 1 | P11 host → fw01 GUI/SSH
+482c17b8-4a01-436f-80de-f1e8447ece4d | 1 | lan | 211 | pass | TCP | HOST_MGMT → LAB_DMZ:P_MGMT | 1 | P10 host → DMZ mgmt
+ed38f024-7d0e-45b7-a4d1-6582e3327b4f | 1 | lan | 311 | pass | TCP | HOST_MGMT → LAB_INT:P_MGMT | 1 | P10 host → INT mgmt
+0ebe1a9a-8b0f-48c4-a9c4-789fd87b5ca8 | 1 | lan | 411 | pass | TCP | HOST_MGMT → KALI01:ssh | 1 | P10k host → kali01 SSH
+7199bd28-2752-48e7-b1c0-1e10f62094d0 | 1 | lan | 511 | pass | UDP | WAZUH → lanip:P_DNSNTP | 0 | P12 wazuh01 → fw01 DNS/NTP
+9f8fafe0-37c7-42f6-9413-80f85b4d8bec | 1 | lan | 611 | block | any | any → any: | 1 | P13 SOC default deny
+fcc50294-4252-4ae9-be18-26c313e01de6 | 1 | opt1,opt2,wan | 711 | block | any | any → TAILNET: | 1 | P15 block → tailnet
+3d1577fe-6c59-40ed-80c8-6b6cc0782c66 | 1 | opt1,opt2,wan | 811 | block | any | any → NAT_VMNET: | 1 | P15 block → NAT VMnet8
+ae058b51-8432-4f38-bef1-30e92ba71b4f | 1 | wan | 911 | pass | TCP | any → WEB01:P_WEB | 1 | P01 WAN → web01 HTTP/HTTPS (WAF)
+1a04871c-7d1c-44b3-b898-96731737a455 | 1 | wan | 1011 | block | any | any → any: | 1 | P02 WAN default deny
+a0522424-a620-4e5b-b451-e24c96489040 | 1 | opt1 | 1111 | pass | TCP | WEB01 → WAZUH:P_AGENT | 0 | P03 web01 → wazuh01 agent
+bae6cf53-88cc-45ab-9d1d-30d36fadf1d9 | 1 | opt1 | 1211 | pass | UDP | LAB_DMZ → opt1ip:P_DNSNTP | 0 | P04 DMZ → fw01 DNS/NTP
+ceb6324c-e6f8-4193-9f93-f5bf24bf96d9 | 1 | opt1 | 1311 | block | any | LAB_DMZ → LAB_INT: | 1 | P05 DMZ → INT block
+14094d0e-2f2b-4a54-a2db-fb97d9c867af | 1 | opt1 | 1411 | block | any | any → any: | 1 | P06 DMZ default deny
+43f26d29-91e3-4dc4-91b7-c7f7b2b33cca | 1 | opt2 | 1511 | pass | TCP | DC01 → WAZUH:P_AGENT | 0 | P07 dc01 → wazuh01 agent
+15271300-4bc0-41d8-8781-ceac1ef2d707 | 1 | opt2 | 1611 | pass | UDP | LAB_INT → opt2ip:ntp | 0 | P08 INT → fw01 NTP
+2f442f0b-2cc0-4865-bcbd-7d3fc2a91106 | 1 | opt2 | 1711 | block | any | any → any: | 1 | P09 INT default deny
