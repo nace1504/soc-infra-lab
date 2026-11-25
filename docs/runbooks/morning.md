@@ -8,7 +8,7 @@
 | T034 + T084 (webhook HMAC + retry) + T085 (mock 127.0.0.1:8443 trên wazuh01, vì .env không có SOAR_WEBHOOK_URL thật) | **XONG** |
 | T038/T039/T063/T064 fw01 → Wazuh → webhook | **XONG**: S5 3/3, S6 3/3 |
 | T046–T050 web01 (Nginx :80 → Apache mod_security2 + CRS 3.3.2 + DVWA, agent web01 Active) | **XONG** (jammy không có module ModSecurity cho Nginx → WAF ở Apache sau Nginx, đúng data-model) |
-| T051–T054 rule web 100101/100103/100110/100120, S1/S2/S4 | **S1 ĐẠT 3/3** (48 alert/lần tới mock); S2, S4 chưa có kết quả lúc dừng |
+| T051–T054 rule web 100101/100103/100110/100120, S1/S2/S4 | **S1 ĐẠT 3/3** (48 alert/lần), **S2 ĐẠT 3/3** (32 alert/lần); S4 chưa có kết quả lúc dừng |
 | T093 docs/interface/README.md, user API `soar` chỉ đọc | **CHƯA LÀM** |
 | AD: T070–T075 (S7, S8) | **CHƯA LÀM** |
 | Smoke cuối | **CHƯA LÀM** |
