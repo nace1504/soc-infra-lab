@@ -87,6 +87,7 @@ Máy host (`10.10.40.1`) chỉ là trạm quản trị: không chạy Tailscale 
 | P08 | Internal | Internal net | `fw01` (INT IP) | UDP 123 | pass | không | NTP (DNS do `dc01` phục vụ) |
 | P09 | Internal | any | any | any | block | có | Default deny |
 | P10 | SOC | `10.10.40.1` (host) | DMZ net, Internal net | TCP 22, 3389, 5985 | pass | có | Quản trị/provisioning từ host |
+| P10k | SOC | `10.10.40.1` (host) | `kali01` `10.10.10.66` (WAN-sim) | TCP 22 | pass | có | `lab-netcheck` đọc carrier NIC NAT của kali01 qua SSH (SP5); chốt 2026-11-25 (T027 Q1) — kali01@Internal `10.10.30.66` đã thuộc P10 |
 | P11 | SOC | `10.10.40.1` (host) | `fw01` (SOC IP) | TCP 443, 22 | pass | có | GUI/SSH OPNsense |
 | P12 | SOC | `wazuh01` | `fw01` (SOC IP) | UDP 53, 123 | pass | không | DNS, NTP |
 | P13 | SOC | any | any | any | block | có | Default deny (SOC không ra WAN) |
