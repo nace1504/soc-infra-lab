@@ -68,3 +68,15 @@ Bằng chứng: `evidence/T025/20261125-1117/vmx-prep.txt`.
 | `annotation` | **đã xoá** (chứa user/pass mặc định `kali/kali`) |
 | Mật khẩu mặc định | `kali/kali` phải đổi ngay lần đăng nhập đầu sang `${KALI_USER_PASSWORD}` (chỉ trong trình quản lý mật khẩu); nghiệm thu: đăng nhập `kali/kali` thất bại |
 | Log Wazuh | **miễn trừ** (constitution III, v4.1.0): không cài agent, không mở 1514 từ WAN/Internal; bằng chứng attacker = output có mốc UTC + pcap trong `evidence/` |
+
+### kali01 — trong guest (2026-11-25, người dựng làm tay trên console)
+
+| Mục | Giá trị / ghi chú |
+|---|---|
+| NetworkManager | `eth0` (MAC `00:50:56:0a:05:02`) → profile **`lab-vmnet2`**: `10.10.10.66/24`, gw `10.10.10.254`, manual; `eth1` (MAC `00:50:56:0a:05:08`) → profile **`lab-nat-noaddr`**: `ipv4.method disabled`, `ipv6.method disabled` (UP không địa chỉ → đọc được `carrier`) |
+| Profile mặc định | "Wired connection 1/2" (DHCP tự sinh) **đã xoá** — nếu NM tự tạo lại sau khi đổi MAC/NIC thì xoá tiếp, nếu không eth1 sẽ xin DHCP khi NAT được cắm |
+| SSH | `systemctl enable --now ssh`; hiện còn đăng nhập mật khẩu (chuyển sang khoá khi host SSH tới được — sau T027) |
+| Kernel | 6.11.2-amd64 |
+| ICMP | ping `10.10.10.254` (fw01 WAN) **timeout là bình thường**: OPNsense chặn ICMP vào WAN. Kiểm L2 bằng ARP (`ip neigh` → `00:50:56:0a:01:02` REACHABLE) |
+| SSH từ host | **chưa được**: host không có adapter VMnet2 và chưa có route `10.10.10.0/24 via 10.10.40.254`; cần rule fw01 `HOST_MGMT → 10.10.10.66:22` — ghi ở T027 (2)/(3), **không** đổi host/fw01 lúc này |
+| lab-netcheck khi chưa SSH | `nat-state-readable:kali01/ethernet1` sẽ **FAIL (an toàn)** nếu kali01 chạy. Thay thế tạm: `.vmx` `ethernet1.startConnected=FALSE` + `vmrun list`. **Giới hạn**: chỉ thấy cấu hình tĩnh — không phát hiện NIC NAT được cắm lúc chạy từ GUI. `vmrun -gu/-gp` (guest ops, cần open-vm-tools) đọc được `/sys/class/net/eth1/carrier` nhưng phải đưa mật khẩu guest lên dòng lệnh → không dùng trong script |
