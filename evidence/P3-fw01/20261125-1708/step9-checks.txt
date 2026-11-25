@@ -1,0 +1,71 @@
+# T028 bước 9 (DMZ P03–P06 + Unbound) — 2026-11-25T17:08:14Z
+## lệch giờ (host vừa qua nửa đêm UTC+7 — kiểm có ngủ không)
+  root@10.10.40.254    -0.002 s (±0.071)
+  nguyen@10.10.20.10   -0.084 s (±0.356)
+## rule DMZ trong config
+  a0522424-a620-4e5b-b451-e24c96489040 en=1 if=opt1 quick=1 pass TCP WEB01 → WAZUH:P_AGENT log=0 | P03 web01 → wazuh01 agent
+  bae6cf53-88cc-45ab-9d1d-30d36fadf1d9 en=1 if=opt1 quick=1 pass UDP LAB_DMZ → opt1ip:P_DNSNTP log=0 | P04 DMZ → fw01 DNS/NTP
+  ceb6324c-e6f8-4193-9f93-f5bf24bf96d9 en=1 if=opt1 quick=1 block any LAB_DMZ → LAB_INT: log=1 | P05 DMZ → INT block
+  14094d0e-2f2b-4a54-a2db-fb97d9c867af en=1 if=opt1 quick=1 block any any → any: log=1 | P06 DMZ default deny
+  unbound active_interface = opt1,lan | regdhcp = 0 | regdhcpstatic = 0
+  override fw01.lab.local A 10.10.40.254 enabled=1
+  override wazuh01.lab.local A 10.10.40.10 enabled=1
+  override web01.lab.local A 10.10.20.10 enabled=1
+  override dc01.lab.local A 10.10.30.10 enabled=1
+  forward/DoT servers enabled: 0
+## pf em1 theo thứ tự
+25:block drop in log quick on em1 inet from any to <TAILNET> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+28:block drop in log quick on em1 inet from any to <NAT_VMNET> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+46:pass in quick on em1 inet proto tcp from <WEB01> to <WAZUH> port = 1514 flags S/SA keep state label "a0522424-a620-4e5b-b451-e24c96489040"
+47:pass in quick on em1 inet proto tcp from <WEB01> to <WAZUH> port = 1515 flags S/SA keep state label "a0522424-a620-4e5b-b451-e24c96489040"
+48:pass in quick on em1 inet proto udp from <LAB_DMZ> to (em1) port = domain keep state label "bae6cf53-88cc-45ab-9d1d-30d36fadf1d9"
+49:pass in quick on em1 inet proto udp from <LAB_DMZ> to (em1) port = ntp keep state label "bae6cf53-88cc-45ab-9d1d-30d36fadf1d9"
+50:block drop in log quick on em1 inet from <LAB_DMZ> to <LAB_INT> label "ceb6324c-e6f8-4193-9f93-f5bf24bf96d9"
+51:block drop in log quick on em1 inet all label "14094d0e-2f2b-4a54-a2db-fb97d9c867af"
+## unbound nghe
+unbound unbound     9958  5 udp4  127.0.0.1:53          *:*                  
+unbound unbound     9958  6 tcp4  127.0.0.1:53          *:*                  
+unbound unbound     9958  7 udp4  10.10.20.254:53       *:*                  
+unbound unbound     9958  8 tcp4  10.10.20.254:53       *:*                  
+unbound unbound     9958  9 udp4  10.10.40.254:53       *:*                  
+unbound unbound     9958 10 tcp4  10.10.40.254:53       *:*                  
+## từ web01
+  dig web01.lab.local    → 10.10.20.10
+  dig fw01.lab.local     → 10.10.20.254
+10.10.40.254
+  dig wazuh01.lab.local  → 10.10.40.10
+  dig dc01.lab.local     → 10.10.30.10
+  tcp 10.10.40.10:1514 → TIMEOUT (6.0 s)
+  tcp 10.10.30.10:445 → TIMEOUT (6.0 s)
+  tcp 10.10.10.66:80 → TIMEOUT (6.0 s)
+  tcp 10.10.40.254:443 → TIMEOUT (6.0 s)
+## P03: state + bộ đếm
+all tcp 10.10.40.10:1514 <- 10.10.20.10:56736       CLOSED:SYN_SENT
+all tcp 10.10.20.10:56736 -> 10.10.40.10:1514       SYN_SENT:CLOSED
+  [ Evaluations: 1425      Packets: 3         Bytes: 180         States: 1     ]
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+## P04: bộ đếm
+  [ Evaluations: 1424      Packets: 2826      Bytes: 170300      States: 92    ]
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+## filterlog từ 10.10.20.10 (mới nhất)
+    21 02f4bab031b57d1e30553ce08e0ec131,em1,block,in,10.10.20.10,10.10.20.254,53
+     3 14094d0e-2f2b-4a54-a2db-fb97d9c867af,em1,block,in,10.10.20.10,10.10.10.66,80
+     5 14094d0e-2f2b-4a54-a2db-fb97d9c867af,em1,block,in,10.10.20.10,10.10.20.254,53
+     3 14094d0e-2f2b-4a54-a2db-fb97d9c867af,em1,block,in,10.10.20.10,10.10.40.254,443
+     2 482c17b8-4a01-436f-80de-f1e8447ece4d,em3,pass,in,10.10.40.1,10.10.20.10,22
+     3 ceb6324c-e6f8-4193-9f93-f5bf24bf96d9,em1,block,in,10.10.20.10,10.10.30.10,445
+## (bổ sung) các lần chặn web01 → 10.10.20.254:53 (tóm tắt — bản đầy đủ ~1900 dòng không đưa vào evidence)
+- 15:41:08 → 17:00:36Z: UDP + TCP 53 bị chặn bởi 02f4bab031b57d1e30553ce08e0ec131 (= default deny ngầm của OPNsense) — lúc này
+  DMZ CHƯA có rule nào (trước bước 9) → đúng như mong đợi; systemd-resolved của web01 hỏi lại liên tục.
+- Từ 17:00:40Z (sau khi Apply P03–P06): chỉ còn 5 gói **TCP** 53 bị **P06** chặn (17:00:40–17:00:50), không còn UDP bị chặn.
+  Nguyên nhân: P04 = UDP 53/123 đúng data-model; resolved đã hạ xuống TCP sau chuỗi UDP thất bại trước đó, rồi dùng lại UDP.
+- systemd-resolved web01: Current DNS Server 10.10.20.254, DNSSEC=no, -DNSOverTLS; `dig` UDP → trả lời đúng.
+
+## Kết luận bước 9: PASS
+- pf em1: P15 (#25, #28) → P03 a0522424… (#46–47) → P04 bae6cf53… (#48–49) → P05 ceb6324c… (#50) → P06 14094d0e… (#51).
+- P03: web01 → 10.10.40.10:1514 tạo state (SYN_SENT — wazuh01 đang tắt nên timeout là đúng), bộ đếm P03 Packets 3, States 1.
+- P04: Unbound trả lời từ 10.10.20.254 cho web01/fw01/wazuh01/dc01.lab.local (override đúng); bộ đếm P04 tăng.
+  fw01.lab.local trả 2 bản ghi (10.10.20.254, 10.10.40.254) — Unbound tự đăng ký tên firewall theo IP interface đang nghe.
+- P05: web01 → dc01:445 TIMEOUT, filterlog block label P05 (nguồn cho 100203). P06: web01 → kali01:80 và → 10.10.40.254:443
+  TIMEOUT, label P06.
+- Unbound: chỉ nghe 127.0.0.1, 10.10.20.254, 10.10.40.254 (không còn *:53 / WAN); regdhcp=0; không forward/DoT.
