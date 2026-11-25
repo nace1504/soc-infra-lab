@@ -1,0 +1,32 @@
+# T027 bước 5 kiểm alias qua SSH — 2026-11-25T15:36:43Z
+## pfctl -t <alias> -T show
+LAB_WAN    10.10.10.0/24 
+LAB_DMZ    10.10.20.0/24 
+LAB_INT    10.10.30.0/24 
+LAB_SOC    10.10.40.0/24 
+HOST_MGMT  10.10.40.1 
+WAZUH      10.10.40.10 
+WEB01      10.10.20.10 
+DC01       10.10.30.10 
+KALI01     10.10.10.66 
+TAILNET    100.64.0.0/10 
+NAT_VMNET  192.168.111.0/24 
+## config.xml (alias OPNsense MVC)
+LAB_WAN    type=network enabled=1 content=10.10.10.0/24 descr=data-model §1/§2
+LAB_DMZ    type=network enabled=1 content=10.10.20.0/24 descr=data-model §1/§2
+LAB_INT    type=network enabled=1 content=10.10.30.0/24 descr=data-model §1/§2
+LAB_SOC    type=network enabled=1 content=10.10.40.0/24 descr=data-model §1/§2
+HOST_MGMT  type=host enabled=1 content=10.10.40.1 descr=data-model §1/§2
+WAZUH      type=host enabled=1 content=10.10.40.10 descr=data-model §1/§2
+WEB01      type=host enabled=1 content=10.10.20.10 descr=data-model §1/§2
+DC01       type=host enabled=1 content=10.10.30.10 descr=data-model §1/§2
+KALI01     type=host enabled=1 content=10.10.10.66 descr=data-model §1/§2
+TAILNET    type=network enabled=1 content=100.64.0.0/10 descr=data-model §1/§2
+NAT_VMNET  type=network enabled=1 content=192.168.111.0/24 descr=data-model §1/§2
+P_WEB      type=port enabled=1 content=80,443 descr=data-model §1/§2
+P_AGENT    type=port enabled=1 content=1514,1515 descr=data-model §1/§2
+P_MGMT     type=port enabled=1 content=22,3389,5985 descr=data-model §1/§2
+P_FWMGMT   type=port enabled=1 content=443,22 descr=data-model §1/§2
+
+## Kết luận bước 5: PASS — 15/15 alias khớp runbook §5 (11 host/network nạp vào bảng pf; 4 port trong config.xml).
+(Mô tả hiển thị "Â§" ở bản in đầu là lỗi mã hoá console của python trên fw01, đã thay bằng "§" — config.xml đúng UTF-8.)
