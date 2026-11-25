@@ -1,0 +1,9 @@
+ufw: Status: active
+chain ufw-soc-tailscaled-out: 4 luật
+chain ufw-soc-egress-window: 0 luật
+cửa sổ: đóng
+--- bộ đếm ufw-soc-tailscaled-out (từ lần nạp gần nhất: cgroup inode 3503)
+         0 pkts            0 bytes  SOC-LAB R1 tailscaled magicsock
+         0 pkts            0 bytes  SOC-LAB R3 tailscaled control+derp
+         0 pkts            0 bytes  SOC-LAB Q1 tailscaled upnp/nat-pmp probe quiet drop
+         0 pkts            0 bytes  SOC-LAB Q2 tailscaled captive-portal probe quiet drop

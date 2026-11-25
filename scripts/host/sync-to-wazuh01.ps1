@@ -81,11 +81,14 @@ function Invoke-HostChecks {
     Write-Run ("{0} SSH không khoá: exit {1}, '{2}' (kỳ vọng exit 255 + Permission denied (publickey))" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $r.Code, $r.Out)
     if (-not $ok) { $script:fails++ }
     # ALLOW mà chưa có dịch vụ → RST = REFUSED; không được phép → DROP = TIMEOUT. Trước T013 ([M1]) mọi cổng là REFUSED.
-    $expect = [ordered]@{ 22 = 'OPEN'; 443 = 'REFUSED'; 9200 = 'REFUSED'; 55000 = 'REFUSED'; 514 = 'TIMEOUT'; 1514 = 'TIMEOUT'; 8080 = 'TIMEOUT' }
-    foreach ($p in $expect.Keys) {
+    # Mảng cặp (cổng, kỳ vọng) — KHÔNG dùng [ordered]@{22=...}: OrderedDictionary với khoá số coi $d[22] là CHỈ SỐ vị trí
+    # → $null → cột kỳ vọng trống, mọi dòng FAIL (lỗi lần -Verify 2026-11-25).
+    $expect = @(@(22, 'OPEN'), @(443, 'REFUSED'), @(9200, 'REFUSED'), @(55000, 'REFUSED'), @(514, 'TIMEOUT'), @(1514, 'TIMEOUT'), @(8080, 'TIMEOUT'))
+    foreach ($e in $expect) {
+        $p = [int]$e[0]; $want = [string]$e[1]
         $got = Test-Tcp $wazuhIp $p
-        $ok = ($got -eq $expect[$p]); if (-not $ok) { $script:fails++ }
-        Write-Run ("{0} TCP {1}:{2,-5} → {3,-8} (kỳ vọng {4})" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $wazuhIp, $p, $got, $expect[$p])
+        $ok = ($got -eq $want); if (-not $ok) { $script:fails++ }
+        Write-Run ("{0} TCP {1}:{2,-5} → {3,-8} (kỳ vọng {4})" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $wazuhIp, $p, $got, $want)
     }
     Write-Run '  ghi chú: 443/9200/55000 REFUSED vì Wazuh chưa cài (T032); 514/1514 chỉ mở cho fw01/web01/dc01 → từ host TIMEOUT'
 }
@@ -121,20 +124,22 @@ $iArgs = @($ssh.Args | ForEach-Object { if ($_ -eq 'BatchMode=yes') { 'BatchMode
 $job = $null
 try {
     if (-not $Apply) {
-        # --- 3. Đồng bộ (không apply) ---
-        Write-Host "`n>>> Nhập mật khẩu sudo khi được hỏi (một lần). <<<`n" -ForegroundColor Yellow
-        & ssh @iArgs -t $ssh.Target 'sudo bash ~/soc-lab-staging/scripts/wazuh01/bootstrap-opt.sh < /dev/null > /dev/null && echo BOOTSTRAP OK && sudo stat -c "%A %U:%G %n" /opt/soc-lab/.env.wazuh01 && sudo find /opt/soc-lab \( -perm -g+w -o -perm -o+w -o ! -user root -o ! -group root \) -print | sed "s/^/PERM-BAD /"; echo PERM-CHECK xong'
-        $syncExit = $LASTEXITCODE
-        Write-Run "bootstrap exit=$syncExit"
-        if ($syncExit -ne 0) { $script:fails++ }
-        if ($Verify -and $syncExit -eq 0) {
-            $r = Invoke-Native 'ssh' (@($ssh.Args) + @($ssh.Target, 'sudo -n timeout 120 /opt/soc-lab/tests/wazuh01/egress-check.sh < /dev/null'))
-            Set-LabUtf8File -Path (Join-Path $ev 'egress-check.txt') -Text ($r.Out + "`n")
-            $r.Out -split "`n" | ForEach-Object { Write-Host $_ }
-            Write-Run "egress-check exit=$($r.Code)"
-            if ($r.Code -ne 0) { $script:fails++ }
-            $u = Invoke-Native 'ssh' (@($ssh.Args) + @($ssh.Target, 'sudo -n /opt/soc-lab/scripts/wazuh01/harden-egress.sh --status < /dev/null'))
-            Set-LabUtf8File -Path (Join-Path $ev 'harden-status.txt') -Text ($u.Out + "`n")
+        # --- 3. Đồng bộ (không apply): mọi việc phía wazuh01 trong t017-verify.sh, CÙNG một phiên ssh -t, sudo -v một lần.
+        # Không dựa vào NOPASSWD (lần trước `sudo -n timeout … egress-check.sh` không khớp mục NOPASSWD vì lệnh là
+        # `timeout`). Không đưa chuỗi có dấu " qua ssh (PS 5.1 làm mất → stat -c "%A %U:%G %n" hỏng).
+        $remoteMode = if ($Verify) { 'verify' } else { 'sync' }
+        Write-Run "PHIÊN SSH tương tác: t017-verify.sh $remoteMode"
+        Write-Host "`n>>> Nhập mật khẩu sudo MỘT lần (sudo -v). <<<`n" -ForegroundColor Yellow
+        & ssh @iArgs -t $ssh.Target "bash ~/soc-lab-staging/tests/wazuh01/t017-verify.sh $remoteMode"
+        $runExit = $LASTEXITCODE
+        Write-Run "t017-verify.sh $remoteMode exit=$runExit"
+        if ($runExit -ne 0) { $script:fails++ }
+        $null = Invoke-Native 'scp' (@($ssh.Args) + @('-q', "$($ssh.Target):soc-lab-run/*.txt", $ev))
+        $ecFile = Join-Path $ev 'egress-check.txt'
+        if ($Verify) {
+            if (Test-Path $ecFile) {
+                Get-Content $ecFile -Encoding UTF8 | Where-Object { $_ -match '^(FAIL|### KẾT QUẢ)|C16|C21' } | ForEach-Object { Write-Run "  $_" }
+            } else { Write-Run 'FAIL không lấy được egress-check.txt'; $script:fails++ }
             Invoke-HostChecks
         }
         return
