@@ -1,0 +1,20 @@
+Status: active
+Logging: on (low)
+Default: deny (incoming), deny (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp on ens32            ALLOW IN    10.10.40.1                
+443/tcp on ens32           ALLOW IN    10.10.40.1                
+55000/tcp on ens32         ALLOW IN    10.10.40.1                
+9200/tcp on ens32          ALLOW IN    10.10.40.1                
+1514/tcp on ens32          ALLOW IN    10.10.20.10               
+1515/tcp on ens32          ALLOW IN    10.10.20.10               
+1514/tcp on ens32          ALLOW IN    10.10.30.10               
+1515/tcp on ens32          ALLOW IN    10.10.30.10               
+514/tcp on ens32           ALLOW IN    10.10.40.254              
+
+10.10.40.254 53/udp        ALLOW OUT   Anywhere on ens32         
+10.10.40.254 123/udp       ALLOW OUT   Anywhere on ens32         
+
