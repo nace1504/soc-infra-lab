@@ -48,3 +48,23 @@ cách làm, cách kiểm.
 | Đường SSH từ host | route host `10.10.20.0/24 via 10.10.40.254` (admin, `-p`) + luật mặc định "LAN → any" của fw01 (T028 sẽ thay bằng luật cụ thể cho `10.10.40.1 → 10.10.20.10:22`) |
 | Đồng hồ | `rtc.diffFromUTC=0` trước khi cài; lệch so với host +0.58…+0.71 s (sai số ≤ RTT/2 ≈ 0.27 s); NTP chưa đồng bộ (chặn — chrony tới fw01 ở T037) |
 | CD/DVD | `sata0:1.startConnected = FALSE`; đã `vmrun disconnectNamedDevice sata0:1` lúc chạy (`sr0` báo 2097151 sector = giá trị giữ chỗ khi không có đĩa) |
+
+## 3. kali01 (T025, 2026-11-25) — chuẩn bị `.vmx` từ ảnh VMware dựng sẵn
+
+Không cài từ ISO: dùng ảnh chính thức `kali-linux-2024.4-vmware-amd64` (đĩa `twoGbMaxExtentSparse`, 41 extent).
+Bằng chứng: `evidence/T025/20261125-1117/vmx-prep.txt`.
+
+| Mục | Giá trị / ghi chú |
+|---|---|
+| Thư mục / file | `D:\VMs\soc-lab\kali01\kali01.vmx`; **giữ nguyên** tên `kali-linux-2024.4-vmware-amd64.vmdk` + `-s001..-s041.vmdk` (descriptor tham chiếu theo tên, đã kiểm đủ 41 dòng `RW` + 41 file). Bản gốc: `kali01.vmx.orig` cạnh file (không commit) |
+| Mở trong VMware | *File > Open* `kali01.vmx`; nếu hỏi *moved or copied* → chọn **I copied it** (sinh UUID mới) |
+| Phần cứng | 2 vCPU (`cpuid.coresPerSocket=1`), 2048 MB (theo data-model, ảnh gốc 4 vCPU/2 GB); `virtualHW.version=8` giữ nguyên; `guestOS=debian12-64` (gốc `debian10-64`) |
+| Đĩa | dung lượng ảo **~80 GB** (sparse, chiếm thực tế ~14 GB) — khác "40 GB" trong T025; giữ nguyên, không thu nhỏ |
+| NIC | `ethernet0` custom **VMnet2** (WAN), e1000, MAC tĩnh `00:50:56:0A:05:02`, `startConnected=TRUE`; `ethernet1` **NAT**, e1000, MAC `00:50:56:0A:05:08`, `startConnected=FALSE` (`vmx-nic-map.ps1 -ExpectVnets VMnet2,NAT` PASS) |
+| IP dự kiến | `eth0` `10.10.10.66/24`, gw `10.10.10.254` (WAN). Kịch bản `ad`: đổi `ethernet0` sang VMnet4 + `10.10.30.66` |
+| NIC NAT trong guest | phải **UP, không địa chỉ, không DHCP** (bài học web01 §2) để `lab-netcheck` đọc `carrier` qua SSH; tên NIC → `NAT_IFACE_KALI01` trong `.env` |
+| Đồng hồ | `rtc.diffFromUTC=0` (`vmx-set-rtc-utc.ps1`) trước lần bật đầu tiên; `tools.syncTime=FALSE` |
+| Tắt | sound (`sound.present=FALSE`), bluetooth ảo (`usb.vbluetooth.startConnected=FALSE`), shared folders (`isolation.tools.hgfs.disable=TRUE`) |
+| `annotation` | **đã xoá** (chứa user/pass mặc định `kali/kali`) |
+| Mật khẩu mặc định | `kali/kali` phải đổi ngay lần đăng nhập đầu sang `${KALI_USER_PASSWORD}` (chỉ trong trình quản lý mật khẩu); nghiệm thu: đăng nhập `kali/kali` thất bại |
+| Log Wazuh | **miễn trừ** (constitution III, v4.1.0): không cài agent, không mở 1514 từ WAN/Internal; bằng chứng attacker = output có mốc UTC + pcap trong `evidence/` |

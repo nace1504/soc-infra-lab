@@ -1,0 +1,33 @@
+﻿# T025 kali01 vmx-prep — 2026-11-25T11:17:00Z
+# .\scripts\host\vmx-nic-map.ps1 -Vm kali01 -ExpectVnets VMnet2,NAT
+VM kali01 — D:\VMs\soc-lab\kali01\kali01.vmx
+guestOS = debian12-64; rtc.diffFromUTC = 0
+
+NIC       ConnType VMnet        Dev   AddrType MAC               PciSlot StartConnected
+---       -------- -----        ---   -------- ---               ------- --------------
+ethernet0 custom   VMnet2       e1000 static   00:50:56:0A:05:02 33      TRUE          
+ethernet1 nat      VMnet8 (nat) e1000 static   00:50:56:0A:05:08         FALSE         
+
+
+
+PASS ethernet0 = VMnet2
+PASS ethernet1 = NAT
+
+# exit=0 (script không gọi exit 1 → không có FAIL)
+# Key settings (kali01.vmx):
+nvram = "kali01.nvram"
+displayName = "kali01"
+usb.vbluetooth.startConnected = "FALSE"
+guestOS = "debian12-64"
+tools.syncTime = "FALSE"
+sound.present = "FALSE"
+numvcpus = "2"
+cpuid.coresPerSocket = "1"
+memsize = "2048"
+scsi0:0.fileName = "kali-linux-2024.4-vmware-amd64.vmdk"
+isolation.tools.hgfs.disable = "TRUE"
+rtc.diffFromUTC = "0"
+# annotation lines: 0
+# descriptor kali-linux-2024.4-vmware-amd64.vmdk: RW extents = 41; files present s001..s041 = 41
+# vmrun list:
+Total running VMs: 0
