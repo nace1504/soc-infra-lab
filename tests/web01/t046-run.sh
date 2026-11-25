@@ -100,7 +100,7 @@ if ! dpkg -s wazuh-agent >/dev/null 2>&1; then
 fi
 apt-mark hold wazuh-agent >/dev/null; sed -i 's/^deb /#deb /' /etc/apt/sources.list.d/wazuh.list
 A=/var/ossec/etc/ossec.conf
-for lf in "/var/log/nginx/access.log:apache" "/var/log/nginx/error.log:apache" "/var/log/nginx/modsec_audit.log:json"; do
+for lf in "/var/log/nginx/access.log:syslog" "/var/log/nginx/error.log:syslog"; do   # syslog = dòng thô → decoder nginx có sẵn
   f="${lf%%:*}"; fmt="${lf##*:}"
   grep -q "<location>$f</location>" "$A" || sed -i "s|</ossec_config>|  <localfile>\n    <log_format>$fmt</log_format>\n    <location>$f</location>\n  </localfile>\n</ossec_config>|" "$A"
 done
