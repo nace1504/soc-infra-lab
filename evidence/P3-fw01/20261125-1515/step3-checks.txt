@@ -1,0 +1,74 @@
+# T027 bước 3 kiểm qua SSH — 2026-11-25T15:15:56Z
+## lệch giờ (fw01 epoch)
+1795619756.279
+## config.xml: interfaces
+wan: if=em0 descr= ip=10.10.10.254/24 ipv6=None gw=None blockpriv=None blockbogons=None enable=1
+lan: if=em3 descr=SOC ip=10.10.40.254/24 ipv6=None gw=None blockpriv=None blockbogons=None enable=1
+opt1: if=em1 descr=DMZ ip=10.10.20.254/24 ipv6=None gw=None blockpriv=None blockbogons=None enable=1
+opt2: if=em2 descr=INT ip=10.10.30.254/24 ipv6=None gw=None blockpriv=None blockbogons=None enable=1
+system.disableipv6 = None
+system/ipv6allow = None
+system/ipv6duid = None
+## ifconfig em0..em3
+em0: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	ether 00:50:56:0a:01:02
+	inet 10.10.10.254 netmask 0xffffff00 broadcast 10.10.10.255
+em1: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	ether 00:50:56:0a:01:03
+	inet 10.10.20.254 netmask 0xffffff00 broadcast 10.10.20.255
+em2: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	ether 00:50:56:0a:01:04
+	inet 10.10.30.254 netmask 0xffffff00 broadcast 10.10.30.255
+em3: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	ether 00:50:56:0a:01:05
+	inet 10.10.40.254 netmask 0xffffff00 broadcast 10.10.40.255
+## inet6 trên em* (kỳ vọng: không có hoặc chỉ link-local nếu chưa reboot)
+em3: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	inet6 ::1 prefixlen 128
+	inet6 fe80::1%lo0 prefixlen 64 scopeid 0x5
+## route mặc định
+(không có default — đúng)
+## pfctl: block private/bogon trên em0
+(không có rule private/bogon)
+## pfctl: rule inet6
+8
+block drop in log quick inet6 all label "97a4b05767f50fda0c6db9a40db7d47b"
+block drop in log inet6 all label "02f4bab031b57d1e30553ce08e0ec131"
+block drop in log quick inet6 proto tcp from any port = 0 to any label "b477ac1c8f5237a59ee416b9d819ce58"
+block drop in log quick inet6 proto udp from any port = 0 to any label "b477ac1c8f5237a59ee416b9d819ce58"
+block drop in log quick inet6 proto tcp from any to any port = 0 label "b454844853f2346167ad77449b79ad8e"
+block drop in log quick inet6 proto udp from any to any port = 0 label "b454844853f2346167ad77449b79ad8e"
+pass in quick on em3 inet6 from (em3:network) to any flags S/SA keep state label "bdac38f8-6dbd-49ae-8451-a13a01bec60a"
+pass in quick on em3 inet6 from fe80::/10 to any flags S/SA keep state label "bdac38f8-6dbd-49ae-8451-a13a01bec60a"
+## pfctl tổng số rule
+      29
+## sysctl ipv6
+net.inet6.ip6.forwarding: 1
+net.inet6.ip6.accept_rtadv: 0
+## (bổ sung) khoá IPv6 trong config.xml
+265:            <ipprotocol>inet6</ipprotocol>
+309:            <description>Default allow LAN IPv6 to any rule</description>
+518:        <disableipv6>1</disableipv6>
+582:          <mac_sources>ipv6-link-local</mac_sources>
+## (bổ sung) inet6 theo từng em*
+em0 inet6=0  options=48500b8<VLAN_MTU,VLAN_HWTAGGING,JUMBO_MTU,VLAN_HWCSUM,VLAN_HWFILTER,VLAN_HWTSO,HWSTATS,MEXTPG>  nd6 options=29<PERFORMNUD,IFDISABLED,AUTO_LINKLOCAL> 
+em1 inet6=0  options=48500b8<VLAN_MTU,VLAN_HWTAGGING,JUMBO_MTU,VLAN_HWCSUM,VLAN_HWFILTER,VLAN_HWTSO,HWSTATS,MEXTPG>  nd6 options=29<PERFORMNUD,IFDISABLED,AUTO_LINKLOCAL> 
+em2 inet6=0  options=48500b8<VLAN_MTU,VLAN_HWTAGGING,JUMBO_MTU,VLAN_HWCSUM,VLAN_HWFILTER,VLAN_HWTSO,HWSTATS,MEXTPG>  nd6 options=29<PERFORMNUD,IFDISABLED,AUTO_LINKLOCAL> 
+em3 inet6=0  options=48500b8<VLAN_MTU,VLAN_HWTAGGING,JUMBO_MTU,VLAN_HWCSUM,VLAN_HWFILTER,VLAN_HWTSO,HWSTATS,MEXTPG>  nd6 options=29<PERFORMNUD,IFDISABLED,AUTO_LINKLOCAL> 
+## (bổ sung) thứ tự: số dòng của 'block quick inet6 all' và các 'pass ... inet6'
+10:block drop in log quick inet6 all label "97a4b05767f50fda0c6db9a40db7d47b"
+12:block drop in log inet6 all label "02f4bab031b57d1e30553ce08e0ec131"
+15:block drop in log quick inet6 proto tcp from any port = 0 to any label "b477a
+16:block drop in log quick inet6 proto udp from any port = 0 to any label "b477a
+19:block drop in log quick inet6 proto tcp from any to any port = 0 label "b4548
+20:block drop in log quick inet6 proto udp from any to any port = 0 label "b4548
+28:pass in quick on em3 inet6 from (em3:network) to any flags S/SA keep state la
+29:pass in quick on em3 inet6 from fe80::/10 to any flags S/SA keep state label 
+## (bổ sung) disableipv6 nằm ở: ['settings/disableipv6']
+
+## Kết luận bước 3: PASS
+- WAN: không còn blockpriv/blockbogons trong config.xml; pfctl không còn rule private/bogon.
+- Mô tả: lan=SOC, opt1=DMZ, opt2=INT (wan để trống = tên mặc định WAN). IP/MAC em0..em3 đúng; không default route.
+- IPv6: <settings><disableipv6>1 trong config.xml (bản 26.7: Interfaces → Settings, không còn ở Firewall → Advanced);
+  nd6 IFDISABLED trên em0..em3, không địa chỉ inet6; pf rule #10 "block drop in log quick inet6 all" đứng trước 2 rule
+  pass inet6 của LAN (#28–29) → IPv6 bị chặn. Không cần reboot. Rule "Default allow LAN IPv6" disable ở bước 6.
