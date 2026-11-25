@@ -73,3 +73,23 @@ Byte `<VM>`: fw01=`01`, wazuh01=`02`, web01=`03`, dc01=`04`, kali01=`05`; byte c
 
 wazuh01 vẫn dùng MAC tự sinh (T003, chưa đổi — đổi sẽ đổi tên/khớp netplan; không cần).
 Bằng chứng: `evidence/T022/20261124-1249/vmx-nic-map.txt`, `evidence/T022/20261124-1650/host-checks.txt`.
+
+## Route trên host tới các vùng sau `fw01` (T027, 2026-11-25)
+
+Host chỉ có adapter VMnet5 (`10.10.40.1`); tới WAN-sim/DMZ/Internal đi qua `fw01` (`10.10.40.254`). Route **gắn vào
+adapter VMnet5** (`route -p add` không chỉ IF từng làm route bị áp cả lên Wi-Fi — đã dọn). PowerShell **admin**:
+
+```powershell
+$if = (Get-NetAdapter -Name 'VMware Network Adapter VMnet5').ifIndex
+foreach ($n in '10.10.10.0/24','10.10.20.0/24','10.10.30.0/24') {
+  New-NetRoute -DestinationPrefix $n -InterfaceIndex $if -NextHop 10.10.40.254 -PolicyStore PersistentStore }
+```
+
+| Đích | Next hop | Adapter | Store | Rule fw01 cho phép |
+|---|---|---|---|---|
+| `10.10.10.0/24` (WAN-sim) | `10.10.40.254` | VMnet5 | Persistent | P10k: chỉ `kali01` TCP 22 |
+| `10.10.20.0/24` (DMZ) | `10.10.40.254` | VMnet5 | Persistent | P10: TCP 22, 3389, 5985 |
+| `10.10.30.0/24` (Internal) | `10.10.40.254` | VMnet5 | Persistent | P10: TCP 22, 3389, 5985 |
+
+Kiểm: `Get-NetRoute -PolicyStore PersistentStore -DestinationPrefix '10.10.*'` — 3 dòng, đều VMnet5
+(`evidence/P3-fw01/20261125-1542/step6-checks.txt`). Mọi thứ khác từ host qua fw01 bị P13 chặn + log.

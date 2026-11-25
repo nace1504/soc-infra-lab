@@ -117,3 +117,36 @@ exit=1
 - lab-netcheck -Vms fw01,web01,kali01: mọi mục kali01/web01 PASS (nat-state-readable kali01 eth1 carrier=0 qua SSH).
   2 FAIL wazuh01-running / wazuh01/ethernet1-connected là ĐÚNG THIẾT KẾ của -Mode Run (wazuh01 đang tắt trong phiên này).
 - Giờ: fw01 +0.005 s, web01 −0.28 s, kali01 +0.30 s (≤ 2 s).
+# T027 bước 6 (tiếp): kali01 SSH chỉ khoá + tắt anti-lockout — 2026-11-25T16:29:18Z
+## kali01 không khoá (kỳ vọng Permission denied (publickey))
+kali@10.10.10.66: Permission denied (publickey).
+exit=255
+## kali01 có khoá
+kali
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+--- sshd -T (không cần sudo nếu được):
+(sshd -T cần root — dựa vào file drop-in + kết quả thử không khoá)
+## GUI + SSH fw01 qua P11
+https 200
+fw01.lab.local
+## pf: anti-lockout còn không? (from any to (self))
+0
+## pf em3 đầu danh sách
+25:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to (em3) port = https flags S/SA keep state label "536060e7-0ff0-48fe-99e6-072b6a307b95"
+26:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to (em3) port = ssh flags S/SA keep state label "536060e7-0ff0-48fe-99e6-072b6a307b95"
+27:pass in log quick on em3 inet proto tcp from <HOST_MGMT> to <LAB_DMZ> port = ssh flags S/SA keep state label "482c17b8-4a01-436f-80de-f1e8447ece4d"
+## noantilockout
+<noantilockout>1</noantilockout>
+## pfctl -sn rdr anti-lockout
+0
+## log P11 (label 536060e7) — 3 dòng cuối
+<134>1 2026-11-25T16:28:47+00:00 fw01.lab.local filterlog 90319 - [meta sequenceId="1779"] 23,,,536060e7-0ff0-48fe-99e6-072b6a307b95,em3,match,pass,in,4,0x0,,128,16412,0,DF,6,tcp,52,10.10.40.1,10.10.40.254,53961,443,0,S,1452056027
+<134>1 2026-11-25T16:28:47+00:00 fw01.lab.local filterlog 90319 - [meta sequenceId="1780"] 23,,,536060e7-0ff0-48fe-99e6-072b6a307b95,em3,match,pass,in,4,0x0,,128,16418,0,DF,6,tcp,52,10.10.40.1,10.10.40.254,63922,443,0,S,1361934063
+<134>1 2026-11-25T16:28:47+00:00 fw01.lab.local filterlog 90319 - [meta sequenceId="1781"] 23,,,536060e7-0ff0-48fe-99e6-072b6a307b95,em3,match,pass,in,4,0x0,,128,16426,0,DF,6,tcp,52,10.10.40.1,10.10.40.254,57761,443,0,S,3834839592
+
+## Kết luận bước 6 (tiếp): PASS
+- kali01: SSH không khoá → Permission denied (publickey); có khoá OK; drop-in /etc/ssh/sshd_config.d/10-soc-nopass.conf.
+- Anti-lockout TẮT (noantilockout=1): pf không còn "from any to (self)", pfctl -sn không còn rdr anti-lockout; GUI 200 + SSH
+  fw01 OK qua P11 (rule đầu tiên trên em3); filterlog ghi pass với label 536060e7… (= P11) từ 10.10.40.1 → 10.10.40.254:443.
+- Ảnh rules-soc.png (sau khi tắt anti-lockout) trong evidence/P3-fw01/20261125-1435/.
