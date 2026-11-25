@@ -25,6 +25,9 @@ get_env() { grep -E "^$1=" /opt/soc-lab/.env.wazuh01 | tail -n1 | cut -d= -f2- |
 TS_IP="$(get_env WAZUH_TAILNET_IP)"; TS_FQDN="$(get_env WAZUH_TAILNET_FQDN)"; TS_NET="${TS_FQDN#*.}"
 mask() { sed -e "s/${TS_IP//./\\.}/<TAILNET_IP>/g" -e "s/${TS_FQDN//./\\.}/<TAILNET_FQDN>/g" -e "s/${TS_NET//./\\.}/<TAILNET>/g"; }
 
+# T018: lần tắt trước bị "halt" không cắt nguồn → vmrun hard powerOff. Ghi lần boot trước dừng ở đâu + fsck lần này.
+{ echo "### journalctl -b -1 (30 dòng cuối)"; journalctl -b -1 -n 30 --no-pager -o short-iso 2>&1
+  echo "### fsck/EXT4 lần boot này"; journalctl -b 0 -k --no-pager 2>&1 | grep -iE 'EXT4-fs|fsck|recover' | head -5; } > "$OUT/prev-shutdown.txt"
 say "== 2. trước khi mở cửa sổ"
 NAT_IF="$(get_env WAZUH_NAT_IFACE)"; car="$(cat "/sys/class/net/$NAT_IF/carrier" 2>/dev/null)"
 [[ "$car" == 1 ]] || { say "NIC NAT $NAT_IF carrier=$car — host phải nối ethernet1 trước (-Nat)"; fin; exit 1; }
