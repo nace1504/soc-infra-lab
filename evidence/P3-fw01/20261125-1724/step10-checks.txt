@@ -1,0 +1,73 @@
+# T028 bước 10 (INT P07–P09) — 2026-11-25T17:24:24Z
+## vmrun list
+Total running VMs: 2
+D:\VMs\soc-lab\fw01\fw01.vmx
+D:\VMs\soc-lab\dc01\dc01.vmx
+## host → dc01 (P10)
+  10.10.30.10:3389 TcpTestSucceeded=True
+  10.10.30.10:5985 TcpTestSucceeded=False
+  10.10.30.10:445 TcpTestSucceeded=False
+## lệch giờ fw01
+  fw01 epoch 1795627547.210
+## rule INT trong config
+  43f26d29-91e3-4dc4-91b7-c7f7b2b33cca en=1 if=opt2 quick=1 pass TCP DC01 → WAZUH:P_AGENT log=0 | P07 dc01 → wazuh01 agent
+  15271300-4bc0-41d8-8781-ceac1ef2d707 en=1 if=opt2 quick=1 pass UDP LAB_INT → opt2ip:ntp log=0 | P08 INT → fw01 NTP
+  2f442f0b-2cc0-4865-bcbd-7d3fc2a91106 en=1 if=opt2 quick=1 block any any → any: log=1 | P09 INT default deny
+## pf em2 theo thứ tự
+26:block drop in log quick on em2 inet from any to <TAILNET> label "fcc50294-4252-4ae9-be18-26c313e01de6"
+29:block drop in log quick on em2 inet from any to <NAT_VMNET> label "3d1577fe-6c59-40ed-80c8-6b6cc0782c66"
+52:pass in quick on em2 inet proto tcp from <DC01> to <WAZUH> port = 1514 flags S/SA keep state label "43f26d29-91e3-4dc4-91b7-c7f7b2b33cca"
+53:pass in quick on em2 inet proto tcp from <DC01> to <WAZUH> port = 1515 flags S/SA keep state label "43f26d29-91e3-4dc4-91b7-c7f7b2b33cca"
+54:pass in quick on em2 inet proto udp from <LAB_INT> to (em2) port = ntp keep state label "15271300-4bc0-41d8-8781-ceac1ef2d707"
+55:block drop in log quick on em2 inet all label "2f442f0b-2cc0-4865-bcbd-7d3fc2a91106"
+## P07 state + bộ đếm
+  [ Evaluations: 14        Packets: 5         Bytes: 260         States: 0     ]
+  [ Evaluations: 0         Packets: 0         Bytes: 0           States: 0     ]
+## filterlog từ 10.10.30.10 (in)
+    11 02f4bab031b57d1e30553ce08e0ec131,em2,block,in,udp,10.10.30.10,10.10.30.255,137
+     6 1a04871c-7d1c-44b3-b898-96731737a455,em0,block,in,tcp,10.10.10.66,10.10.30.10,445
+     1 2f442f0b-2cc0-4865-bcbd-7d3fc2a91106,em2,block,in,icmp,10.10.30.10,10.10.10.66
+     1 2f442f0b-2cc0-4865-bcbd-7d3fc2a91106,em2,block,in,icmp,10.10.30.10,10.10.20.10
+     1 2f442f0b-2cc0-4865-bcbd-7d3fc2a91106,em2,block,in,icmp,10.10.30.10,10.10.40.10
+     5 2f442f0b-2cc0-4865-bcbd-7d3fc2a91106,em2,block,in,tcp,10.10.30.10,10.10.10.66,22
+     5 2f442f0b-2cc0-4865-bcbd-7d3fc2a91106,em2,block,in,tcp,10.10.30.10,10.10.20.10,22
+     1 3d1577fe-6c59-40ed-80c8-6b6cc0782c66,em2,block,in,icmp,10.10.30.10,192.168.111.10
+     5 3d1577fe-6c59-40ed-80c8-6b6cc0782c66,em2,block,in,tcp,10.10.30.10,192.168.111.10,22
+     2 9f8fafe0-37c7-42f6-9413-80f85b4d8bec,em3,block,in,icmp,10.10.40.1,10.10.30.10
+     5 9f8fafe0-37c7-42f6-9413-80f85b4d8bec,em3,block,in,tcp,10.10.40.1,10.10.30.10,445
+    18 9f8fafe0-37c7-42f6-9413-80f85b4d8bec,em3,block,in,udp,10.10.40.1,10.10.30.10,137
+     3 ceb6324c-e6f8-4193-9f93-f5bf24bf96d9,em1,block,in,tcp,10.10.20.10,10.10.30.10,445
+     1 ed38f024-7d0e-45b7-a4d1-6582e3327b4f,em3,pass,in,tcp,10.10.40.1,10.10.30.10,3389
+     1 ed38f024-7d0e-45b7-a4d1-6582e3327b4f,em3,pass,in,tcp,10.10.40.1,10.10.30.10,5985
+     1 fcc50294-4252-4ae9-be18-26c313e01de6,em2,block,in,icmp,10.10.30.10,100.100.100.100
+     5 fcc50294-4252-4ae9-be18-26c313e01de6,em2,block,in,tcp,10.10.30.10,100.100.100.100,53
+## filterlog dc01 → fw01 INT IP (DNS/NTP/khác)
+## filterlog host → dc01
+     2 9f8fafe0-37c7-42f6-9413-80f85b4d8bec,em3,block
+    18 9f8fafe0-37c7-42f6-9413-80f85b4d8bec,em3,block,137
+     5 9f8fafe0-37c7-42f6-9413-80f85b4d8bec,em3,block,445
+     1 ed38f024-7d0e-45b7-a4d1-6582e3327b4f,em3,pass,3389
+     1 ed38f024-7d0e-45b7-a4d1-6582e3327b4f,em3,pass,5985
+     1 fae559338f65e11c53669fc3642c93c2,em2,pass,3389
+     1 fae559338f65e11c53669fc3642c93c2,em2,pass,5985
+## host epoch 1795627547.351712000
+## (bổ sung) mốc giờ fw01 của các gói test từ dc01 (để so với ảnh dc01-int-tests.png: dc01 in 17:22:41Z sau test cuối)
+  10.10.30.10:445 lần đầu 16:47:36 lần cuối 17:08:25
+  10.10.40.10:1514 lần đầu 17:19:27 lần cuối 17:19:27
+  10.10.20.10:22 lần đầu 17:19:58 lần cuối 17:20:13
+  10.10.10.66:22 lần đầu 17:20:26 lần cuối 17:20:42
+  192.168.111.10:22 lần đầu 17:20:54 lần cuối 17:21:09
+  100.100.100.100:53 lần đầu 17:21:22 lần cuối 17:21:37
+  (dòng 10.10.30.10:445 là test cũ từ kali01/web01 tới dc01 — grep khớp cả đích, bỏ qua)
+
+## Kết luận bước 10: PASS
+- pf em2: P15 (#26, #29) → P07 43f26d29… (#52–53) → P08 15271300… (#54, UDP 123 → (em2)) → P09 2f442f0b… (#55).
+- P10 từ host: dc01:3389 True (filterlog pass label P10-INT ed38f024…); 5985 False — gói ĐÃ qua fw01 (pass P10) nhưng WinRM chưa
+  bật trên dc01 (đúng hiện trạng T024; bật ở task AD); 445 False — P13 chặn (host → Internal chỉ P_MGMT).
+- P07: dc01 → 10.10.40.10:1514 khớp P07 (Packets 5; state đã hết hạn vì wazuh01 tắt → TcpTestSucceeded=False là đúng).
+- P09: dc01 → web01:22, kali01:22 block label P09 (+ ICMP của Test-NetConnection). P15 trên em2: dc01 → 192.168.111.10:22 và
+  100.100.100.100:53 block label P15 → hoàn tất kiểm P15 cho cả 3 interface (bước 7 còn thiếu INT).
+- Nhiễu: NetBIOS UDP 137 (dc01 broadcast 10.10.30.255; host → dc01) bị chặn + log (default deny trước khi có P09 / P13).
+  Không đổi rule; ghi để lọc khi viết rule Wazuh 1002xx.
+- Giờ dc01: ảnh in 17:22:41Z bằng lệnh riêng SAU test cuối (gói cuối 17:21:37 theo fw01, Test-NetConnection hết chờ ≈17:21:43)
+  → chỉ suy ra dc01 không nhanh quá ~58 s; CHƯA đo chính xác — đo bằng w32tm /stripchart tới fw01 ở bước 11.
