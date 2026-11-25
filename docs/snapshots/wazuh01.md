@@ -22,6 +22,28 @@ Chụp lúc VM đang chạy (kèm RAM), bằng `vmrun -T ws snapshot <vmx> 00-os
 Lưu ý khi khôi phục: snapshot này **chưa có biện pháp bù egress** — không chạy `lab-up.ps1` (không kết nối
 `ethernet1`) từ snapshot này cho tới khi qua Phase 1 (snapshot `05-egress-hardened`, T018).
 
+## 05-egress-hardened — 2026-11-25 19:27:30 UTC (T018)
+
+Chụp lúc VM **tắt** (`vmrun stop soft` → snapshot), `wazuh01-Snapshot3.vmsn` 29 KB, không `.vmem`. Sau đó **xoá
+`03-tailscale-joined`** (19:27:31–:34Z, chỉ chạy sau khi `listSnapshots` đã có 05). Còn lại: `00-os-installed` (có RAM,
+`wazuh01-Snapshot1.vmem` 4 GB, từ T003) và `05-egress-hardened`. Rollback trạng thái giữa T005 và T013 không còn.
+
+| Mục | Trạng thái |
+|---|---|
+| Egress (T013–T016) | `harden-egress.sh --apply` (Q4-A, không [M1]); `user.rules` = allow-list NIC mgmt (9 in / 2 out); `10-soc-nopass.conf` (SSH chỉ khoá); `/opt/soc-lab` root:root, `.env.wazuh01` 600 |
+| **Kết quả T015** (nghiệm thu T018) | `egress-check --require-online 120` **PASS 21/21**, C17 online sau 25 s — `evidence/P1-egress-check/20261125-1902/pass.txt` |
+| Kiểm âm T016 | (a) C01 (b) C11 (c) C12 (d) C09 FAIL đúng mục, khôi phục PASS — `negative.txt` |
+| Cửa sổ T014 | mở: apt 5 Get/Hit; đóng: 0 Get/Hit, 10 lỗi tải — `apt-window.txt` |
+| NIC NAT | **ngắt** (`ethernet1.startConnected = FALSE`); `lab-up.ps1` nối khi chạy profile |
+| Wazuh | **chưa cài** (T031–T033 chạy từ snapshot này) |
+| Tailscale | 1.104.7 hold, `tag:wazuh`, netfilter off, logtail tắt; khi NIC ngắt sau boot: NoState hoặc Running/offline (C16 chấp nhận cả hai) |
+
+**Phát hiện khi tắt**: `vmrun stop soft` → VMware Tools báo "Initiating halt" (19:07:23Z) nhưng guest **không tự cắt
+nguồn** suốt 20 phút (sshd đã dừng); vmrun tự chuyển **hard powerOff** lúc 19:27:29Z (`vmware.log`:
+`VMAutomation_InitiatePowerOff. Trying hard powerOff`). Snapshot chụp ngay sau đó. Từ nay tắt wazuh01 bằng
+`ssh … sudo systemctl poweroff` (hoặc chờ ≤ 2 phút rồi `vmrun stop hard`), không chờ `stop soft`. Kiểm ở lần boot tới:
+`journalctl -b -1 -n 30` (dừng ở đâu) và fsck sạch.
+
 ## Nhật ký cửa sổ provisioning (NIC NAT `ethernet1`)
 
 Ghi tự động bởi `scripts/host/wazuh01-tailscale-window.ps1` (Add-SnapshotNote) — giờ UTC, chính xác tới giây
