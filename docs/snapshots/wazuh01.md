@@ -97,3 +97,19 @@ egress filter → **không** kết nối `ethernet1` từ snapshot này ngoài m
 - 2026-11-25 19:50 UTC — t031-t033-run.sh: NGẮT ethernet1 (carrier=0)
 - 2026-11-25 19:51 UTC — t031-t033-run.sh: NỐI ethernet1 (bộ lọc egress đã áp)
 - 2026-11-25 20:04 UTC — t031-t033-run.sh: NGẮT ethernet1 (carrier=0)
+
+## 20-demo-ready — 2026-11-26 00:58 UTC — sẵn sàng demo (sau chế độ nhanh qua đêm)
+
+Chụp lúc VM **tắt**, không kèm RAM. Tắt sạch bằng `ssh … systemd-run --no-block systemctl poweroff` (không dùng
+`vmrun stop soft` vì VM này halt-không-cắt-nguồn — xem mục `05-egress-hardened`). **NIC NAT `ethernet1` đã NGẮT**
+(`disconnectNamedDevice`) trước khi tắt.
+
+| Mục | Trạng thái |
+|---|---|
+| Wazuh | 4.14.11 all-in-one đã cài + cấu hình (T031–T034); chứng chỉ SAN gồm IP mgmt + IP/FQDN tailnet; heap 1g; `apt-mark hold`, repo Wazuh tắt |
+| Rule/decoder | S1 (100101/100110), S2 (100103), S4 (100120), S5 (100201 chỉ nguồn WAN), S6 (100202–100206), S7 (100301), S8 (100304/100305) |
+| Tích hợp SOAR | `custom-socwebhook` (HMAC-SHA256 + retry); **đang trỏ mock** `soc-webhook-mock` 127.0.0.1:8443 (`SOAR_WEBHOOK_MOCK=1`); user Indexer `soar` (đọc 200, ghi 403); ISM `soc-lab-alerts-30d`; syslog fw01 TCP 514 |
+| Tailscale | 1.104.7 hold, tag:wazuh; offline khi NIC NAT ngắt |
+
+Lưu ý khi revert: webhook vẫn trỏ mock — đặt `SOAR_WEBHOOK_URL` thật + `SOAR_WEBHOOK_MOCK=0` rồi chạy lại
+`t034-run.sh`, và nối lại `ethernet1` nếu cần tailnet (xem `docs/runbooks/morning.md`).

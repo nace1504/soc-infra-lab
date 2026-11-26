@@ -18,3 +18,11 @@ không có `.vmem` (không kèm RAM). Đĩa con `kali-linux-2024.4-vmware-amd64-
 | Bằng chứng | `evidence/T025/20261125-1117/vmx-prep.txt` |
 
 Khôi phục: `vmrun revertToSnapshot <kali01.vmx> 00-os-installed`; NIC NAT ngắt mặc định — mở bằng `lab-provision.ps1 -Open -Vm kali01`.
+
+## 20-demo-ready — 2026-11-26 00:58 UTC — sẵn sàng demo (sau chế độ nhanh qua đêm)
+
+Chụp lúc VM **tắt**, không kèm RAM; `vmrun stop soft` (tắt ~5 s). NIC NAT `ethernet1` ngắt (mặc định).
+
+Trạng thái: **profile web** — `eth0` VMnet2 `10.10.10.66/24` (gw `10.10.10.254`); `tests/kali01/scenarios.sh` chạy
+S1/S2/S4/S5/S6/S7/S8 (hydra, nmap, netexec/nxc, `net rpc`). Chuyển **profile AD** (S7/S8 từ Internal): đổi
+`eth0`→VMnet4 `10.10.30.66/24`, SSH qua `-o HostKeyAlias=10.10.10.66` (xem `docs/runbooks/morning.md`).

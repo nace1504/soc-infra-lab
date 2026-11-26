@@ -17,3 +17,11 @@ Chụp lúc VM **tắt** (`vmrun stop soft` → `snapshot`): `web01-Snapshot1.vm
 | Bằng chứng | `evidence/T023/20261124-1727/` (`vmx-prep.txt`, `console-facts.png`, `installer-storage.png`, `web01-nic1-mac.png`, `web01-nic2-mac.png`), `evidence/T023/20261124-1828/finish.txt`, `evidence/T023/20261124-1829/lab-netcheck.txt` |
 
 Khôi phục: chưa có dịch vụ web; NIC NAT ngắt mặc định — mở bằng `lab-provision.ps1 -Open -Vm web01`.
+
+## 20-demo-ready — 2026-11-26 00:58 UTC — sẵn sàng demo (sau chế độ nhanh qua đêm)
+
+Chụp lúc VM **tắt**, không kèm RAM; `vmrun stop soft` (tắt ~5 s). NIC NAT `ethernet1` ngắt (mặc định).
+
+Trạng thái (sau T046–T054): Nginx `:80` → Apache `127.0.0.1:8080` **mod_security2 2.9.5 + OWASP CRS 3.3.2** + **DVWA**
+(MariaDB); agent Wazuh 4.14.11 → `10.10.40.10`; localfiles nginx/apache access + apache error. Kịch bản đạt 3/3:
+S1 (SQLi → 100101/100110), S2 (XSS → 100103), S4 (brute force /login.php → 100120).
