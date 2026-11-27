@@ -26,3 +26,12 @@ Chụp lúc VM **tắt**, không kèm RAM; `vmrun stop soft` (tắt ~5 s). NIC N
 Trạng thái: **profile web** — `eth0` VMnet2 `10.10.10.66/24` (gw `10.10.10.254`); `tests/kali01/scenarios.sh` chạy
 S1/S2/S4/S5/S6/S7/S8 (hydra, nmap, netexec/nxc, `net rpc`). Chuyển **profile AD** (S7/S8 từ Internal): đổi
 `eth0`→VMnet4 `10.10.30.66/24`, SSH qua `-o HostKeyAlias=10.10.10.66` (xem `docs/runbooks/morning.md`).
+
+## 30-soar-connected — 2026-11-27 19:16 UTC — webhook HTTPS thật tới SOAR
+
+Chụp lúc **cả lab tắt**, không kèm RAM (`.vmsn` ~29 KB, không `.vmem` mới). Tắt mềm theo thứ tự kali01 → web01 →
+wazuh01 → fw01 (dc01 đã tắt sẵn), không hard stop. Không xoá snapshot nào.
+
+Tắt bằng `ssh … sudo -S systemd-run --no-block systemctl poweroff` (tắt sau 6 s). **Profile web** (`eth0` VMnet2
+`10.10.10.66/24`), `~/scenarios.sh` khớp `tests/kali01/scenarios.sh`. Mốc chung của lab: webhook HTTPS thật tới SOAR, CA
+nhóm SOAR đã cài trên wazuh01, NIC NAT wazuh01 tự nối; **chưa sửa lỗi 500 phía SOAR**. NIC NAT kali01 ngắt (mặc định).

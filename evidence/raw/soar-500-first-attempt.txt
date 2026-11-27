@@ -1,0 +1,50 @@
+# SOAR webhook — lần gửi đầu luôn HTTP 500, retry sau 2 s → HTTP 200
+# Nguồn: wazuh01 /var/ossec/logs/integrations.log (custom-socwebhook) + /var/ossec/logs/alerts/alerts.json
+# Trích: 2026-11-28 (giờ UTC trong log là 2026-11-27, VN = UTC+7). Không chứa body alert, secret HMAC hay chữ ký.
+# Endpoint: POST https://<SOAR_TAILNET_IP>/api/webhook/wazuh (HTTPS 443, CA SOC-AIsoar-Lab-CA, verify OK)
+# Header gửi mỗi lần: Content-Type: application/json, X-SOC-Signature (sha256=HMAC body thô),
+#   X-SOC-Timestamp, X-SOC-Alert-Id, X-SOC-Rule-Id, User-Agent: soc-lab-wazuh-webhook/1.
+#   Lần 2 gửi LẠI ĐÚNG cùng body + cùng header (cùng X-SOC-Timestamp và chữ ký) như lần 1.
+#
+# Thời gian phản hồi: integrations.log chỉ ghi mốc theo GIÂY, không ghi thời lượng request. Giá trị dưới là suy ra
+#   (sai số ±1 s): lần 1 ≤ khoảng từ dòng log của alert trước (integratord gửi tuần tự) tới dòng log lần 1;
+#   lần 2 ≈ (log lần 2 − log lần 1) − 2 s chờ retry. Cả hai đều < ~1 s → 500 trả về NHANH (không phải timeout).
+#   Lần đo sau đã thêm thời lượng theo ms vào log (custom-socwebhook.py).
+
+## Ví dụ 1 — S1 (SQLi)
+X-SOC-Alert-Id : 1795801536.265754
+X-SOC-Rule-Id  : 100101 (level 10) — S1 SQLi vào DVWA bị WAF phát hiện (CRS 942xxx)
+alert tạo      : 2026-11-27T17:45:36.352Z
+lần 1          : 2026-11-27T17:45:42Z  HTTP 500   phản hồi ≤ 1 s
+lần 2          : 2026-11-27T17:45:45Z  HTTP 200   phản hồi ≈ 1 s (±1 s)
+
+## Ví dụ 2 — S2 (XSS)
+X-SOC-Alert-Id : 1795801536.266743
+X-SOC-Rule-Id  : 100103 (level 10) — S2 XSS vào DVWA bị WAF phát hiện (CRS 941xxx)
+alert tạo      : 2026-11-27T17:45:36.352Z
+lần 1          : 2026-11-27T17:45:45Z  HTTP 500   phản hồi < 1 s (cùng giây với dòng log trước)
+lần 2          : 2026-11-27T17:45:48Z  HTTP 200   phản hồi ≈ 1 s (±1 s)
+
+## Ví dụ 3 — S5 (quét cổng)
+X-SOC-Alert-Id : 1795801647.449139
+X-SOC-Rule-Id  : 100201 (level 10) — S5 quét cổng: ≥15 kết nối bị fw01 chặn
+alert tạo      : 2026-11-27T17:47:27.303Z
+lần 1          : 2026-11-27T17:52:26Z  HTTP 500   phản hồi ≤ 1 s   (trễ ~5 phút do hàng đợi, xem dưới)
+lần 2          : 2026-11-27T17:52:28Z  HTTP 200   phản hồi ≈ 0 s (±1 s)
+
+## Tổng hợp 2026-11-27 17:43Z → 17:52Z
+128 alert gửi tới SOAR: 128/128 lần 1 = HTTP 500, 128/128 lần 2 = HTTP 200, 0 alert được 200 ngay lần đầu.
+Không có lỗi TLS/chứng chỉ/SAN, không timeout, không alert nào bị bỏ.
+Hệ quả: mỗi alert tốn ~3 s (500 + chờ 2 s + 200); integratord gửi tuần tự → khi một kịch bản sinh nhiều alert,
+hàng đợi dồn (alert 100201 của S5 tạo 17:47:27 nhưng tới lượt gửi lúc 17:52:26).
+Đề nghị phía SOAR: xem log server cho các X-SOC-Alert-Id trên (lần 1 bị 500 vì sao; lần 2 cùng nội dung lại 200 —
+có thể lần 1 đã xử lý một phần rồi lỗi, lần 2 rơi vào nhánh dedupe theo Alert-Id?).
+
+## Mốc TRƯỚC khi SOAR sửa (đo bằng tests/host/soar-latency.sh analyze, độ trễ = lệnh tấn công trên kali01 → lab nhận 2xx)
+| Kịch bản | Lệnh tấn công (UTC) | Alert level ≥ 10 | Lần đầu    | Tới SOAR 2xx | Trễ min / trung vị / max |
+|----------|---------------------|------------------|------------|--------------|--------------------------|
+| S1       | 17:45:35            | 89               | 500 × 89   | 89/89        | 6 s / 147 s / 288 s      |
+| S2       | 17:46:23            | 38               | 500 × 38   | 38/38        | 243 s / 305 s / 362 s    |
+| S5       | 17:47:01            | 1 (100201)       | 500 × 1    | 1/1          | 327 s                    |
+Mỗi alert chiếm ~3,2 s của integratord (gửi tuần tự): 89 alert của S1 → hàng đợi ~4,8 phút, S2/S5 phải xếp sau.
+Nếu lần đầu trả 2xx, ước tính ~1,2 s/alert → S1 xong trong ~2 phút, S5 (1 alert, sau backlog) nhanh tương ứng.

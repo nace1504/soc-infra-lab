@@ -25,3 +25,12 @@ Chụp lúc VM **tắt**, không kèm RAM; `vmrun stop soft` (tắt ~5 s). NIC N
 Trạng thái (sau T046–T054): Nginx `:80` → Apache `127.0.0.1:8080` **mod_security2 2.9.5 + OWASP CRS 3.3.2** + **DVWA**
 (MariaDB); agent Wazuh 4.14.11 → `10.10.40.10`; localfiles nginx/apache access + apache error. Kịch bản đạt 3/3:
 S1 (SQLi → 100101/100110), S2 (XSS → 100103), S4 (brute force /login.php → 100120).
+
+## 30-soar-connected — 2026-11-27 19:16 UTC — webhook HTTPS thật tới SOAR
+
+Chụp lúc **cả lab tắt**, không kèm RAM (`.vmsn` ~29 KB, không `.vmem` mới). Tắt mềm theo thứ tự kali01 → web01 →
+wazuh01 → fw01 (dc01 đã tắt sẵn), không hard stop. Không xoá snapshot nào.
+
+Tắt bằng `ssh … sudo -S systemd-run --no-block systemctl poweroff` (tắt sau 13 s). Cấu hình web01 **không đổi** so với
+`20-demo-ready` (WAF + DVWA + agent). Mốc chung của lab: webhook HTTPS thật tới SOAR, CA nhóm SOAR đã cài trên wazuh01,
+NIC NAT wazuh01 tự nối; **chưa sửa lỗi 500 phía SOAR**. NIC NAT `ethernet1` của web01 vẫn ngắt (mặc định).

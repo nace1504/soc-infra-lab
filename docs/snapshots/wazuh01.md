@@ -135,3 +135,25 @@ Lưu ý khi revert: webhook vẫn trỏ mock — đặt `SOAR_WEBHOOK_URL` thậ
 
 Quay về mặc định cũ: tắt VM, đặt lại `ethernet1.startConnected = "FALSE"` (hoặc `vmrun disconnectNamedDevice … ethernet1`
 khi đang chạy). Snapshot `20-demo-ready` vẫn chụp với NIC NAT ngắt — revert về nó **không** mang theo ngoại lệ này.
+
+## 30-soar-connected — 2026-11-27 19:16 UTC — webhook HTTPS thật tới SOAR
+
+Chụp lúc **cả lab tắt**, không kèm RAM (`.vmsn` ~29 KB, không `.vmem` mới). Tắt mềm theo thứ tự kali01 → web01 →
+wazuh01 → fw01 (dc01 đã tắt sẵn), không hard stop. Không xoá snapshot nào.
+
+Tắt bằng `ssh … sudo -S systemd-run --no-block systemctl poweroff` (tắt sau 12 s).
+
+| Mục | Trạng thái |
+|---|---|
+| Webhook | **HTTPS thật tới SOAR**: `SOAR_WEBHOOK_URL=https://<SOAR_TAILNET_IP>/api/webhook/wazuh`, `SOAR_WEBHOOK_MOCK=0`; `custom-socwebhook.py` kiểm chứng chỉ chỉ bằng CA riêng, kiểm SAN, không tắt verify (bản ghi ms mỗi lần gửi **chưa** cài) |
+| CA nhóm SOAR | `SOC-AIsoar-Lab-CA` (SHA-256 `1C:DC:BF:83:…:57:63:DE`, hạn 2036-11-24) đã cài `/var/ossec/etc/soar-webhook-ca.pem` (640 root:wazuh); nguồn `configs/wazuh/soar-ca.pem` |
+| Kiểm | `curl --cacert … -X POST -d '{}'` → **400**, `SSL certificate verify ok`, SAN khớp IP; S1/S2/S5 → mọi alert tới SOAR **200** |
+| Egress | ufw [T2] `tailscale0` ra chỉ tcp **443** tới `100.64.0.0/10` / `fd7a:115c:a1e0::/48` (`SOAR_WEBHOOK_PORT=443`); `egress-check.sh` PASS |
+| NIC NAT | `ethernet1.startConnected = "TRUE"` — **tự nối khi bật** (ngoại lệ chế độ ổn định); revert snapshot này mang theo cấu hình đó |
+| Mock | service `soc-webhook-mock` 127.0.0.1:8443 vẫn bật nhưng không còn được dùng |
+
+**Chưa sửa (phía SOAR)**: lần gửi đầu của mọi alert bị SOAR trả **HTTP 500**, retry sau 2 s → 200 (128/128 alert,
+2026-11-27 17:45–17:52Z) → hàng đợi integratord dồn (S1 89 alert: trễ tới 288 s). Bằng chứng gửi nhóm SOAR:
+`evidence/raw/soar-500-first-attempt.txt`; đo lại sau khi sửa bằng `tests/host/soar-latency.sh`.
+
+Lưu ý khi revert: tailnet online ngay sau boot (NIC tự nối) → webhook gửi thật tới SOAR ngay khi có alert level ≥ 10.

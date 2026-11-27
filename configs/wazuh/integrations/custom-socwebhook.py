@@ -67,13 +67,15 @@ def main():
     for i, delay in enumerate(DELAYS, 1):
         if delay:
             time.sleep(delay)
+        t0 = time.monotonic()
+        ms = lambda: f"{(time.monotonic() - t0) * 1000:.0f} ms"  # thời lượng lần gửi (2026-11-28, đo độ trễ SOAR)
         try:
             req = urllib.request.Request(url, data=body, headers=headers, method="POST")
             with urllib.request.urlopen(req, timeout=10, context=ctx) as r:
-                log(f"rule={rid} alert={aid} lần {i}: HTTP {r.status}")
+                log(f"rule={rid} alert={aid} lần {i}: HTTP {r.status} ({ms()})")
                 return 0
         except urllib.error.HTTPError as e:
-            log(f"rule={rid} alert={aid} lần {i}: HTTP {e.code}")
+            log(f"rule={rid} alert={aid} lần {i}: HTTP {e.code} ({ms()})")
             if e.code < 500:
                 return 1
         except Exception as e:  # mạng, timeout, TLS
@@ -82,7 +84,7 @@ def main():
                 # Chứng chỉ không do CA tin cậy ký / sai tên-IP / hết hạn: thử lại không giúp gì → dừng
                 log(f"rule={rid} alert={aid} lần {i}: lỗi chứng chỉ TLS ({reason.verify_message}) — không thử lại")
                 return 1
-            log(f"rule={rid} alert={aid} lần {i}: lỗi {type(reason).__name__}")
+            log(f"rule={rid} alert={aid} lần {i}: lỗi {type(reason).__name__} ({ms()})")
     log(f"rule={rid} alert={aid}: BỎ sau {len(DELAYS)} lần")
     return 1
 

@@ -105,6 +105,7 @@ class TlsTests(unittest.TestCase):
         self.assertEqual(code, 0, log)
         self.assertEqual(s.hits, 1); self.assertEqual(s.sig_ok, [True])
         self.assertIn("HTTP 200", log)
+        self.assertRegex(log, r"lần 1: HTTP 200 \(\d+ ms\)")
 
     def test_2_untrusted_ca_rejected(self):
         s = Receiver(self.p("srv.pem"), self.p("srv.key"))
