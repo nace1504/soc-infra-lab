@@ -2,6 +2,17 @@
 
 **Phiên bản contract**: 0.4.0 (draft) · **Bên cung cấp**: nhóm hạ tầng · **Bên dùng**: nhóm SOAR/AI
 
+> **Thay đổi (2026-11-26/27)** (bản xuất bản: `docs/interface/README.md` §1):
+> - ACL tailnet quản lý **tay** trong admin console; `tailscale-policy-apply.ps1` (T078) và drift check (T079)
+>   **DEFERRED**. `configs/tailscale/policy.hujson` là bản tham chiếu. T006 (kiểm ACL thực tế) **chưa chạy**.
+> - Thiết bị nhóm SOAR (`soar-virtual-machine`) vào tailnet bằng auth key gắn `tag:soar`. Không ghi IP thật / auth key
+>   vào tài liệu.
+> - NIC NAT `wazuh01` **tự nối khi bật** (`ethernet1.startConnected = "TRUE"`, 2026-11-27 — ngoại lệ có chủ đích cho chế
+>   độ ổn định); bù bằng ufw chặn chiều ra (chỉ `tailscaled`), `ip_forward=0`, cgroup `tailscaled`. `lab-up.ps1` không dùng
+>   (T044 DEFERRED); kiểm bằng `egress-check.sh`.
+> - T01 (55000) mở ở ACL nhưng nhóm SOAR không có tài khoản API; luồng dùng thật: T02 (pull Indexer) và T03 (push).
+> - `docs/interface/CHANGELOG.md` chưa có (thay đổi ghi `docs/decisions.md`); log/alert 100401–100412 DEFERRED.
+
 Kênh là đường **duy nhất** nối lab với bên ngoài host (constitution v4.0.0, nguyên tắc I). Tailscale chạy
 ngay trong VM `wazuh01` (`tag:wazuh`); không có subnet router, không relay, không route nào được quảng bá.
 Thiết bị SOAR nói chuyện trực tiếp với `wazuh01` qua IP/tên tailnet. **Kênh bật bất cứ khi nào lab chạy, ở
@@ -72,6 +83,8 @@ route nào).
 Bản dùng thật: `configs/tailscale/policy.hujson` (khối `tests` đầy đủ hơn ví dụ trên: thêm deny hướng ngược
 `tag:wazuh → tag:soar:55000,9200`, `tag:soar → tag:wazuh:${SOAR_WEBHOOK_PORT}` và thiết bị chưa gắn tag của quản trị viên).
 `${…}` được thay bằng giá trị thật từ `.env` khi `tailscale-policy-apply.ps1` đẩy policy; file trong repo
+
+> **DEFERRED (không làm trong phạm vi này)**: T078 — thay `${…}` và dán tay vào admin console.
 không chứa bí mật. Không có `autoApprovers` vì không có route nào.
 
 ## Cam kết của bên hạ tầng

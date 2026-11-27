@@ -4,6 +4,10 @@
 
 **Input**: Feature specification from `specs/001-soc-infra-lab/spec.md`
 
+> **Thay đổi (2026-11-26/27) — phạm vi "chế độ nhanh tối giản"**: chỉ 7 kịch bản S1, S2, S4–S8 (bỏ S3) chạy được và
+> alert tới nhóm SOAR (push webhook chính + pull Indexer). Mỗi task chỉ smoke test, log gốc `evidence/raw/`. Nội dung
+> plan gốc giữ nguyên; chỗ khác thực tế đánh dấu tại chỗ. Tổng hợp: `docs/CHANGES-vs-design.md`, `docs/decisions.md`.
+
 ## Summary
 
 Dựng một lab SOC 4 vùng (WAN-sim, DMZ, Internal, SOC/Mgmt) trên VMware Workstation, host 16 GB RAM /
@@ -12,6 +16,8 @@ ModSecurity v3 + OWASP CRS làm WAF/reverse proxy trước DVWA (Apache/PHP/Mari
 Internal có `dc01` (Windows Server 2022, AD DS) với Advanced Audit Policy + Sysmon. SOC/Mgmt có `wazuh01`
 (Wazuh all-in-one). Log về Wazuh qua agent (web01, dc01) và syslog TCP 514 (OPNsense). Bộ decoder/rule
 tuỳ chỉnh (ID 100100–100499) phủ 8 kịch bản tấn công và kênh tích hợp.
+
+> **Thay đổi (2026-11-26)**: `web01` = **Nginx :80 → Apache `127.0.0.1:8080` + `mod_security2` + OWASP CRS 3.3.2 + DVWA** (thay Nginx + libmodsecurity3 — Ubuntu 22.04 không có gói ModSecurity cho Nginx); CRS mặc định, không tinh chỉnh. `dc01`: `corp.internal`, audit 4625/4720/4728/4732, chỉ agent Wazuh (**bỏ Sysmon**). Rule thực tế 100101–100120, 100200–100206, 100301/100304/100305 (không có 1004xx). Host RAM khả dụng 13,7 GB.
 
 Nhóm SOAR/AI (máy khác) kết nối qua **Tailscale chạy trong `wazuh01`** (`tag:wazuh`). `wazuh01` có thêm
 một NIC NAT trên VMnet8, VMnet mà chỉ nó dùng; `ufw` chặn mọi outbound mặc định, trên NIC NAT chỉ tiến
@@ -52,6 +58,7 @@ Tailscale policy file (HuJSON).
 | Windows Server 2022 Evaluation (Desktop Experience) | 180 ngày | `dc01` |
 | Sysmon + cấu hình sysmon-config | pin phiên bản + commit cấu hình | `dc01` |
 | Kali Linux | bản installer pin | `kali01` |
+> **Thay đổi (2026-11-26)**: hàng WAF thực tế: Nginx (proxy :80) + Apache 2.4 + `libapache2-mod-security2` + `modsecurity-crs` **3.3.2** (gói Ubuntu 22.04) + DVWA; hàng Sysmon **bỏ**; Wazuh **4.14.11** (pin `apt-mark hold`), Tailscale 1.104.7, OPNsense 26.7 — xem `docs/versions.md`.
 
 **Storage**: Wazuh Indexer (alert + archive), giữ 30 ngày bằng ISM policy. Repo git cho cấu hình/bằng chứng.
 
@@ -87,6 +94,7 @@ không làm router/relay; không bí mật trong repo.
 | `web01` | Nginx+ModSecurity+CRS, DVWA | 1 | 2 GB | 20 GB | 1 (DMZ) |
 | `dc01` | AD DS, DNS, Sysmon, agent | 2 | 3 GB | 50 GB | 1 (INT) |
 | `kali01` | attacker | 2 | 2 GB | 40 GB | 1 (WAN hoặc INT) |
+> **Thay đổi (2026-11-26)**: `web01` = Nginx → Apache+mod_security2+CRS 3.3.2, DVWA; `dc01` không có Sysmon. RAM khả dụng host 13,7 GB (không phải 16 GB): chỉ một profile một lúc, không chạy 5 VM.
 
 | Run profile | VM bật | NIC NAT `wazuh01` | RAM | vCPU | ≤ 12 GB? |
 |---|---|---|---|---|---|
@@ -94,6 +102,7 @@ không làm router/relay; không bí mật trong repo.
 | `ad` (S7–S8) | fw01 + wazuh01 + dc01 + kali01@Internal | **kết nối** | 2+4+3+2 = **11 GB** | 7 | ✅ dư 1 GB |
 | `integration` (C1–C4; giống `web`, chỉ thêm thiết bị SOAR tham gia) | fw01 + wazuh01 + web01 + kali01@WAN | **kết nối** | 2+4+2+2 = **10 GB** | 6 | ✅ dư 2 GB |
 | *(tham khảo)* tất cả cùng lúc | 5 VM | — | 2+4+2+3+2 = **13 GB** | 8 | ❌ vượt 1 GB → bắt buộc dùng profile |
+> **Thay đổi (2026-11-26)**: profile `integration` = profile `web` + thiết bị SOAR trên máy riêng; C1–C4 DEFERRED trừ smoke push/pull. Bật/tắt bằng `vmrun` tay (`docs/runbooks/morning.md`).
 
 **Ảnh hưởng của thay đổi kênh lên RAM**: không đổi tổng. `tailscaled` chạy trong `wazuh01` (~30–60 MB RSS),
 nằm trong 4 GB của VM (heap Indexer 1 GB + manager + dashboard + OS ≈ 3–3,3 GB khi tải lab). Máy host được
@@ -120,6 +129,7 @@ xem bên dưới). Trạng thái NIC không ảnh hưởng RAM: ngân sách gi�
 | VI. Bảo mật | ✅ | `.env` gitignored + `.env.example`; đổi mật khẩu mặc định; auth key Tailscale, API token, chứng chỉ, hash không vào repo (policy ACL commit được); DVWA chỉ sau WAF trong DMZ, Apache nghe `127.0.0.1`. |
 | VII. Tài nguyên | ✅ | Bảng ngân sách trên — không đổi. |
 | VIII. Ngôn ngữ | ✅ | Tài liệu tiếng Việt; lệnh/config tiếng Anh. |
+> **Thay đổi (2026-11-27)**: NIC NAT `wazuh01/ethernet1` **tự nối khi bật** (`startConnected = "TRUE"`, ngoại lệ có chủ đích cho chế độ ổn định) thay vì `lab-up.ps1` nối; bù bằng ufw chặn chiều ra (chỉ `tailscaled` theo cgroup), `ip_forward=0`, netfilter-mode off. `lab-up/lab-netcheck/lab-provision` (T042–T045) DEFERRED; kiểm bằng `egress-check.sh`. Bằng chứng/drift ACL (IV, V) chỉ ở mức smoke — xem spec.
 
 **Kết quả gate (trước Phase 0)**: PASS — các điểm cần biện minh ghi ở Complexity Tracking.
 
@@ -199,8 +209,10 @@ configs/
 │   ├── decoders/               # 0100-opnsense-filterlog.xml (nếu cần), 0110-modsecurity.xml, 0120-wazuh-api.xml, 0130-soar-webhook.xml, 0140-tailscaled.xml
 │   ├── rules/                  # 100100-web.xml, 100200-firewall.xml, 100300-ad.xml, 100400-channel.xml
 │   ├── integrations/custom-soar-webhook.py
+│   │   # Thay đổi (2026-11-26): tên thật custom-socwebhook.py + webhook-mock.py
 │   ├── indexer/                # roles.yml, roles_mapping.yml, ism-retention-30d.json, audit.yml
 │   ├── api/rbac-soar-ro.json   # policy/role read-only cho Wazuh API
+│   │   # DEFERRED: không làm (T081) — SOAR chỉ dùng user Indexer `soar` (role soar_read)
 │   ├── certs/config.yml.tmpl   # wazuh-certs-tool: SAN gồm 10.10.40.10 + ${WAZUH_TAILNET_FQDN} + ${WAZUH_TAILNET_IP}
 │   └── dashboard/soc-lab.ndjson# saved objects: dashboard theo nguồn/kịch bản/IP/thời gian
 ├── wazuh01-os/
@@ -217,6 +229,7 @@ configs/
 ├── dc01/
 │   ├── audit-policy.csv        # auditpol /backup
 │   ├── sysmon/sysmonconfig.xml
+│   │   # Thay đổi (2026-11-26): bỏ Sysmon
 │   └── ad-seed.json            # OU, user mẫu, nhóm (không chứa mật khẩu)
 └── kali01/nm-profiles/         # wan-sim.nmconnection, internal.nmconnection
 scripts/
@@ -227,14 +240,19 @@ scripts/
 │   ├── lab-provision.ps1       # (đã viết) -Vm <vm> -Open/-Close: NGẮT wazuh01/ethernet1, kết nối NIC provisioning,
 │   │                           #   lab-netcheck -Mode Provision, ghi docs/snapshots/<vm>.md
 │   ├── lab-snapshot.ps1        # tạo/khôi phục snapshot theo quy ước
+│   │   # DEFERRED (T095); snapshot làm tay bằng vmrun: 20-demo-ready
 │   ├── tailscale-policy-apply.ps1 # đẩy policy.hujson qua Tailscale API (tests chạy phía server)
+│   │   # DEFERRED (T078): ACL quản lý tay trong admin console
 │   ├── sync-to-wazuh01.ps1     # copy configs/scripts/tests cần cho wazuh01 vào /opt/soc-lab + .env.wazuh01
 │   ├── sanitize-opnsense.ps1   # che bí mật trong config.xml export của OPNsense
 │   └── new-evidence.ps1        # tạo evidence/<id>/<YYYYMMDD-HHMM>/ với meta.md
 ├── wazuh01/ install.sh, configure.sh, create-integration-accounts.sh, harden-egress.sh, tailscale-join.sh, gen-certs.sh
 ├── web01/   install.sh, waf-mode.sh (block|detect)
+│   # Thay đổi (2026-11-26): thực tế tests/web01/t046-run.sh; không có waf-mode.sh
 ├── dc01/    01-promote-dc.ps1, 02-audit-policy.ps1, 03-sysmon-agent.ps1, 04-seed-ad.ps1
+│   # Thay đổi (2026-11-26): chạy qua vmrun guest ops, không có script trong repo; không Sysmon
 └── scenarios/ s1-sqli.sh … s8-priv-group.sh, repeat-latency.sh (chạy lặp + đo độ trễ), payloads/
+    # Thay đổi (2026-11-26): thực tế tests/kali01/scenarios.sh s1|s2|s4|s5|s6|s7|s8 (không S3)
 tests/
 ├── verify-logsource.sh         # mỗi nguồn có event trong N phút
 ├── verify-scenario.sh          # rule.id kỳ vọng xuất hiện ≤ 60 s
@@ -250,6 +268,7 @@ docs/
 ├── interface/                  # bản xuất bản của contracts/ + CHANGELOG.md
 ├── runbooks/                   # dựng từng VM, khôi phục baseline, provisioning-window, demo
 ├── scenarios/                  # S1–S8, C1–C4: mục tiêu, bước, kết quả mong đợi, link evidence
+│   # DEFERRED (T062/T069/T077): chưa có docs/scenarios/
 ├── spikes/                     # SP1–SP6: kết luận spike Phase 0
 ├── snapshots/<vm>.md           # snapshot notes
 ├── evidence-template.md, compliance-matrix.md, constitution-history.md

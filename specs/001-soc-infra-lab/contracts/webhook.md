@@ -2,6 +2,19 @@
 
 **Phiên bản contract**: 0.3.0 (draft) · Truy cập qua [integration-channel.md](./integration-channel.md)
 
+> **Thay đổi (2026-11-26) — contract ĐANG CHẠY = `docs/interface/README.md` §3** (bản xuất bản, T093/T084). Bảng/ví dụ
+> bên dưới là bản nháp 0.3.0 giữ để đối chiếu; khác biệt:
+> - Header **`X-SOC-Signature: sha256=<hex>`** (HMAC-SHA256 trên **raw body**, khoá `SOAR_WEBHOOK_SECRET`),
+>   **`X-SOC-Timestamp`** (Unix giây), **`X-SOC-Alert-Id`** (= `id` của alert), **`X-SOC-Rule-Id`** — thay cho `X-Lab-*`;
+>   `User-Agent: soc-lab-wazuh-webhook/1`.
+> - URL = `SOAR_WEBHOOK_URL` trong `.env` (đề xuất path **`/wazuh`**), **HTTP qua tailnet**; hiện trỏ mock
+>   `http://127.0.0.1:8443/wazuh` trên `wazuh01` (`SOAR_WEBHOOK_MOCK=1`) cho tới khi nhóm SOAR có endpoint thật.
+> - Điều kiện gửi: `rule.level >= 10` (không phải 8). Timeout 10 s mỗi lần.
+> - Thử lại 3 lần khi lỗi mạng/5xx, 4xx không thử lại. **Lệch còn lại**: quyết định ghi 1/5/15 s, code đang chạy
+>   (`configs/wazuh/integrations/custom-socwebhook.py`) chờ **2/4/8 s** — bên nhận không phụ thuộc khoảng chờ; đổi
+>   code cần đồng bộ lại `wazuh01` (chưa làm).
+> - Bên nhận khử trùng theo `X-SOC-Alert-Id`. Lỗi gửi ghi `/var/ossec/logs/integrations.log`; rule 100405 DEFERRED (T086).
+
 ## Gửi
 
 | Thuộc tính | Giá trị |
@@ -19,13 +32,16 @@
 ## Phía nhận (nhóm SOAR/AI) phải
 
 1. Kiểm `X-Lab-Signature` bằng so sánh thời gian hằng (constant-time); sai → `401`.
+   > **Thay đổi (2026-11-26)**: header là `X-SOC-Signature`.
 2. Trả `2xx` trong ≤ 5 s (xử lý bất đồng bộ nếu lâu).
 3. Khử trùng lặp theo `X-Lab-Alert-Id` (có thể nhận lại khi thử lại).
+   > **Thay đổi (2026-11-26)**: header là `X-SOC-Alert-Id`.
 4. Không giả định thứ tự; dùng `timestamp` để sắp xếp.
 
 ## Ví dụ
 
 ```http
+# Thay đổi (2026-11-26): ví dụ thực tế dùng POST /wazuh, header X-SOC-Signature / X-SOC-Timestamp / X-SOC-Alert-Id / X-SOC-Rule-Id
 POST /wazuh/alerts HTTP/1.1
 Host: soar-box.example-tailnet.ts.net:8443
 Content-Type: application/json
@@ -49,4 +65,5 @@ Kiểm chữ ký (Python, phía SOAR):
 import hmac, hashlib
 expected = "sha256=" + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
 ok = hmac.compare_digest(expected, request.headers["X-Lab-Signature"])
+# Thay đổi (2026-11-26): dùng request.headers["X-SOC-Signature"]
 ```

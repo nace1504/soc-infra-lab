@@ -8,6 +8,8 @@ không chặn việc bắt đầu triển khai.
 
 ## R-01. Ghim phiên bản
 
+> **Thay đổi (2026-11-26)**: phiên bản cài thật ghi ở `docs/versions.md` (Wazuh 4.14.11 `apt-mark hold`, Tailscale 1.104.7 hold, OPNsense 26.7, CRS 3.3.2 gói Ubuntu); Sysmon không dùng.
+
 - **Decision**: Chốt một bản cụ thể cho từng thành phần vào lúc dựng và ghi vào `docs/versions.md`:
   OPNsense, Wazuh (manager = indexer = dashboard = agent, cùng một bản minor), CRS, DVWA commit, Sysmon,
   cấu hình Sysmon, Kali, ISO Windows. Không nâng cấp giữa chừng nếu không có lý do và ghi changelog.
@@ -20,7 +22,7 @@ không chặn việc bắt đầu triển khai.
 ## R-02. Cài gói / tải ISO khi lab phải cô lập
 
 - **Decision**: **Cửa sổ NAT provisioning, từng VM một**.
-  1. ISO (OPNsense, Ubuntu, Windows Server, Kali) và các file cài Windows (Sysmon, Wazuh agent MSI) được
+  1. ISO (OPNsense, Ubuntu, Windows Server, Kali) và các file cài Windows (Sysmon *(Thay đổi 2026-11-26: bỏ)*, Wazuh agent MSI) được
      tải **trên host**; file cho Windows đưa vào VM bằng `vmrun CopyFileFromHostToGuest` (không cần mạng).
   2. VM Linux có thêm NIC thứ hai trên VMnet8 (NAT), `startConnected = FALSE`. Khi cần cài gói:
      `lab-provision.ps1 -Vm web01 -Open` (ngắt `wazuh01/ethernet1`, kết nối `web01/ethernet1`) → `apt install` / tải CRS, DVWA, gói Wazuh →
@@ -72,6 +74,8 @@ không chặn việc bắt đầu triển khai.
 
 ## R-05. WAF: Nginx + ModSecurity v3 + OWASP CRS trên cùng `web01`
 
+> **Thay đổi (2026-11-26)**: quyết định thực tế: **Nginx :80 reverse proxy → Apache `127.0.0.1:8080` + `mod_security2` + OWASP CRS 3.3.2 + DVWA**, thay cho Nginx + libmodsecurity3. CRS mặc định (`SecRuleEngine On`), không tinh chỉnh, không fail-closed riêng, không chuyển detect/block. Mỗi loại tấn công web có 1 rule Wazuh: 100101/100110 (SQLi), 100103 (XSS), 100120 (brute force). — lý do: Ubuntu 22.04 (jammy) không có gói `libnginx-mod-http-modsecurity`; `libapache2-mod-security2` + `modsecurity-crs` có sẵn.
+
 - **Decision**: Nginx nghe `:80` (và `:443` tự ký nếu cần) làm reverse proxy tới Apache `127.0.0.1:8080`
   chạy DVWA; ModSecurity v3 (`libmodsecurity3` + `libnginx-mod-http-modsecurity` từ Ubuntu 22.04). CRS 4.x
   pin release, Paranoia Level 1, chế độ chấm điểm (anomaly scoring). Hai file cấu hình `mode-block`
@@ -85,7 +89,7 @@ không chặn việc bắt đầu triển khai.
   Apache + mod_security2 — có thể chạy chung Apache với DVWA nhưng mất tính "reverse proxy đứng trước";
   SafeLine/BunkerWeb — nặng hơn, ít tài liệu về tích hợp Wazuh.
 - **Rủi ro / cần xác minh lúc dựng**:
-  - CRS 4.x với `libmodsecurity3` bản của Ubuntu 22.04 (khá cũ). Kiểm: `nginx -t` + chạy S1–S4. Dự phòng:
+  - *(Thay đổi 2026-11-26: không dùng — xem đầu R-05; thực tế CRS 3.3.2 + mod_security2)* CRS 4.x với `libmodsecurity3` bản của Ubuntu 22.04 (khá cũ). Kiểm: `nginx -t` + chạy S1–S4. Dự phòng:
     dùng CRS 3.3.x (gói `modsecurity-crs` của Ubuntu).
   - Wazuh JSON decoder không trích tốt **mảng object** `transaction.messages[]`. Vì vậy thêm nguồn thứ hai:
     Nginx `error.log`, nơi ModSecurity ghi mỗi rule khớp thành một dòng
@@ -94,6 +98,8 @@ không chặn việc bắt đầu triển khai.
     (decoder regex tuỳ chỉnh `0110-modsecurity.xml`); audit JSON vẫn được thu để có dữ liệu gốc đầy đủ.
 
 ## R-06. Thu log về Wazuh
+
+> **Thay đổi (2026-11-26)**: agent web01 thu Nginx `access.log` (syslog, dòng thô), Apache `error.log` (format `apache`, dòng ModSecurity) và Apache `access.log`; **không** thu ModSecurity audit JSON. dc01: kênh Security, không Sysmon. fw01: syslog TCP 514.
 
 - **Decision**:
   - `fw01` → syslog **TCP 514** tới `wazuh01` (định dạng BSD/RFC3164), `ossec.conf` có `<remote>`
@@ -125,6 +131,8 @@ không chặn việc bắt đầu triển khai.
 
 ## R-08. Không mất log khi Wazuh tạm dừng (FR-018)
 
+> **DEFERRED (không làm trong phạm vi này)**: kiểm FR-018 (T011 SP6, T102 V-07).
+
 - **Decision**: Agent (`web01`, `dc01`): bật `<client_buffer>` (mặc định) và tăng `queue_size` đủ cho 10 phút.
   OPNsense: syslog-ng gửi TCP sẽ giữ tạm trong bộ đệm bộ nhớ khi mất kết nối.
 - **Rationale / rủi ro**: Với agent, FR-018 được đáp ứng. Với syslog của OPNsense, bộ đệm syslog-ng là
@@ -137,6 +145,8 @@ không chặn việc bắt đầu triển khai.
   `/speckit-specify`.
 
 ## R-09. Active Directory `dc01`
+
+> **Thay đổi (2026-11-26)**: bản gọn: `corp.internal` (NetBIOS `CORP`), 3 user mẫu (alice, bob, carol) + `it_admin`; audit 4625/4720/4728/4732; chỉ agent Wazuh (**bỏ Sysmon**); S7 chỉ brute force **SMB** (bỏ Kerberos), S8 `net rpc` thêm user vào Domain Admins; rule 100301 (≥ 8 × 4625/120 s), 100304, 100305. Không có rule khoá tài khoản (4740). Evaluation hết hạn ~2027-05-24 — gia hạn trước hạn (T107). — lý do: phạm vi tối giản.
 
 - **Decision**: Windows Server 2022 Evaluation, **Desktop Experience**, 2 vCPU / 3 GB. Forest `corp.internal`
   (NetBIOS `CORP`). Advanced Audit Policy (Success + Failure): Credential Validation, Kerberos Authentication
@@ -151,6 +161,8 @@ không chặn việc bắt đầu triển khai.
 
 ## R-10. Attacker `kali01` và kịch bản
 
+> **Thay đổi (2026-11-26)**: 7 kịch bản trong `tests/kali01/scenarios.sh` (S1, S2, S4–S8); S3 bỏ. Công cụ: curl, sqlmap, hydra, nmap, netexec, samba `net rpc`.
+
 - **Decision**: Kali 2 vCPU / 2 GB. Hai profile NetworkManager `wan-sim` (10.10.10.66, gw 10.10.10.254) và
   `internal` (10.10.30.66, gw 10.10.30.254, DNS 10.10.30.10); `lab-up.ps1` sửa `ethernet0.vnet` trong
   `.vmx` (VMnet2 ↔ VMnet4) khi VM tắt. Công cụ: `curl`, `sqlmap`, `hydra`, `nmap`, `netexec`/`crackmapexec`,
@@ -162,6 +174,8 @@ không chặn việc bắt đầu triển khai.
 
 ## R-11. Đồng bộ thời gian (FR-017)
 
+> **DEFERRED (không làm trong phạm vi này)**: chrony wazuh01 (T037), V-02 (T102), resync sau khi host ngủ (T108) — đồng hồ VM có thể lệch (đo được dc01 ~+5 s).
+
 - **Decision**: `fw01` chạy NTP server (không upstream; dùng đồng hồ cục bộ, đồng bộ từ host qua VMware
   Tools lúc khởi động). Linux dùng `chrony` trỏ về gateway vùng mình; `dc01` là nguồn thời gian của domain,
   `w32tm /config /manualpeerlist:10.10.30.254 /syncfromflags:manual /reliable:yes`. Múi giờ mọi máy: UTC
@@ -170,6 +184,8 @@ không chặn việc bắt đầu triển khai.
   lab, DC vẫn cần NTP cho Kerberos.
 
 ## R-12. Interface cho SOAR/AI: pull
+
+> **Thay đổi (2026-11-26)**: pull **chỉ** Wazuh Indexer `https://<wazuh01 tailnet>:9200`, index `wazuh-alerts-*`, **một** tài khoản dùng chung `soar` (role `soar_read`: đọc 200, ghi 403; role `readall` là reserved nên tạo role riêng). Không tạo user API `soar_ro`, không RBAC Wazuh API (T081 DEFERRED). Pull dùng để đối soát; push là luồng chính.
 
 - **Decision**:
   - **Wazuh API** (`https://10.10.40.10:55000`, JWT): user `soar_ro`, role tuỳ chỉnh chỉ có action đọc
@@ -196,6 +212,8 @@ không chặn việc bắt đầu triển khai.
 
 ## R-13. Interface cho SOAR/AI: push (webhook)
 
+> **Thay đổi (2026-11-26)**: integration `custom-socwebhook` (level ≥ 10). Header **`X-SOC-Signature: sha256=<hex HMAC-SHA256(SOAR_WEBHOOK_SECRET, raw body)>`, `X-SOC-Timestamp`, `X-SOC-Alert-Id`, `X-SOC-Rule-Id`** (thay `X-Lab-*`). Thử lại 3 lần khi lỗi mạng/5xx (thiết kế 1/5/15 s; **code đang chạy: 2/4/8 s** sau lần gửi đầu — xem `docs/CHANGES-vs-design.md`), 4xx không thử lại; bên nhận khử trùng theo `X-SOC-Alert-Id`. URL = `SOAR_WEBHOOK_URL` trong `.env` (đề xuất path `/wazuh`), HTTP qua tailnet. Hiện trỏ mock `127.0.0.1:8443/wazuh`.
+
 - **Decision**: Wazuh `<integration>` với `name=custom-soar-webhook` (script Python trong
   `/var/ossec/integrations/`), `hook_url=${SOAR_WEBHOOK_URL}` (trỏ thẳng tên MagicDNS của thiết bị SOAR;
   `wazuh01` phân giải qua MagicDNS `100.100.100.100` nhờ `--accept-dns=true`; gói đi ra `tailscale0`), `level=${SOAR_WEBHOOK_MIN_LEVEL}` (mặc định
@@ -209,6 +227,8 @@ không chặn việc bắt đầu triển khai.
   Logstash output HTTP — thêm thành phần JVM nặng.
 
 ## R-14. Kênh tích hợp: Tailscale trong `wazuh01`
+
+> **Thay đổi (2026-11-26)**: T078 (`tailscale-policy-apply.ps1`) DEFERRED: ACL quản lý **tay** trong admin console; thiết bị nhóm SOAR (`soar-virtual-machine`) vào tailnet bằng auth key gắn `tag:soar`. T006 (kiểm ACL thực tế) chưa chạy. Không ghi IP thật / auth key vào tài liệu.
 
 ### Lịch sử quyết định
 
@@ -243,7 +263,7 @@ không chặn việc bắt đầu triển khai.
 - **ACL** (`configs/tailscale/policy.hujson`, mẫu trong contracts): thay policy mặc định allow-all bằng 2
   rule accept — `tag:soar → tag:wazuh:55000,9200`, `tag:wazuh → tag:soar:${SOAR_WEBHOOK_PORT}` — cộng `tests`
   (accept 3 luồng; deny 22/443/1514/1515/514 của `tag:wazuh`, cổng khác của `tag:soar`, `tag:wazuh → tag:soar:22`).
-  Không có `autoApprovers` (không còn route nào). Áp bằng `tailscale-policy-apply.ps1` (Tailscale API, token
+  Không có `autoApprovers` (không còn route nào). Áp bằng `tailscale-policy-apply.ps1` *(DEFERRED T078 — áp tay trong admin console)* (Tailscale API, token
   trong `.env`); server từ chối policy nếu test fail; `tailscale-policy-drift.ps1` so bản đang chạy với repo
   trước mỗi phiên.
 - **Webhook**: `hook_url` = `https://${SOAR_TAILNET_FQDN}:${SOAR_WEBHOOK_PORT}/wazuh/alerts` (hoặc HTTP —
@@ -366,6 +386,8 @@ Thuộc phương án host-router (lần 2). Không còn cần: `tailscaled` ch�
 
 ## R-21. NIC NAT của `wazuh01` kết nối suốt lúc lab chạy (constitution v4.0.0)
 
+> **Thay đổi (2026-11-27)**: NIC NAT **tự nối khi bật máy** (`ethernet1.startConnected = "TRUE"`) — ngoại lệ có chủ đích cho chế độ ổn định (trước đây `FALSE` + `lab-up.ps1` nối). Các VM khác giữ `FALSE`. Bù: ufw chặn chiều ra (chỉ `tailscaled`), không forwarding, cgroup `tailscaled`; kiểm `egress-check.sh` PASS 2026-11-27. Script kiểm NIC tự động (T042–T045) DEFERRED.
+
 - **Decision**: NIC kênh tích hợp kết nối trong mọi profile (`web`, `ad`, `integration`), kể cả lúc chạy
   kịch bản tấn công; chỉ ngắt trong cửa sổ provisioning của VM khác. Ba script thực thi:
   - `scripts/host/lab-up.ps1 -ProfileName <p>`: từ chối nếu cửa sổ provisioning đang mở hoặc VM ngoài
@@ -397,6 +419,8 @@ Thuộc phương án host-router (lần 2). Không còn cần: `tailscaled` ch�
 
 ## R-22. Đồng hồ VM khi host ngủ (Modern Standby) — resync từ host
 
+> **DEFERRED (không làm trong phạm vi này)**: T108 (`lab-timesync.ps1`).
+
 - **Phát hiện** (T027, 2026-11-25): `fw01` lệch **−2400.6 s** sau khi host vào Modern Standby 2 lần (40.3 phút,
   Kernel-Power 506/507). VM bị dừng khi host ngủ; khi chạy lại, đồng hồ guest **không tự bắt kịp**: không có VMware Tools
   time sync (`tools.syncTime=FALSE` mọi VM; OPNsense không có open-vm-tools), `fw01` không có upstream NTP (không ra
@@ -415,6 +439,8 @@ Thuộc phương án host-router (lần 2). Không còn cần: `tailscaled` ch�
 
 ## R-15. Điều khiển VM và snapshot
 
+> **Thay đổi (2026-11-26)**: snapshot thực tế: **`20-demo-ready`** cho cả 5 VM (tắt, không RAM); wazuh01 còn `00-os-installed`, `05-egress-hardened` (đã xoá `03-tailscale-joined`); web01 `pre-T046`, kali01/dc01 `pre-ad`. Không có `10-provisioned`/`20-baseline`; `lab-snapshot.ps1` DEFERRED (T095). Tắt wazuh01 bằng `systemctl poweroff` qua SSH (`vmrun stop soft` → halt không cắt nguồn).
+
 - **Decision**: `vmrun -T ws` (start/stop/snapshot/revertToSnapshot/connectNamedDevice/
   disconnectNamedDevice/CopyFileFromHostToGuest). Đường dẫn `.vmx` cấu hình trong `.env`
   (`VM_DIR`; ISO ở `ISO_DIR`). Quy ước snapshot: `<NN>-<state>`: `00-os-installed`, `10-provisioned`, `20-baseline`,
@@ -424,6 +450,8 @@ Thuộc phương án host-router (lần 2). Không còn cần: `tailscaled` ch�
   kém ổn định; Packer — hợp lý cho giai đoạn sau nhưng quá công cho 5 VM.
 
 ## R-16. Lưu trữ 30 ngày & tài nguyên Wazuh
+
+> **Thay đổi (2026-11-26)**: ISM `soc-lab-alerts-30d`, heap Indexer 1g, mật khẩu trong `.env` — đã áp (T031–T034).
 
 - **Decision**: Heap Indexer `-Xms1g -Xmx1g`; ISM policy xoá `wazuh-alerts-*` sau 30 ngày; tắt
   `logall_json` (archive) mặc định, bật tạm khi cần gỡ lỗi decoder; swap 2 GB trên `wazuh01`.
