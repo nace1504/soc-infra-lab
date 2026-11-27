@@ -47,7 +47,7 @@ load_env() {
   WEBHOOK_PORT="$(get_env SOAR_WEBHOOK_PORT)"; ADMIN_USER="$(get_env WAZUH_ADMIN_USER)"
   [[ "$MGMT_IF" =~ ^[a-zA-Z0-9_.-]{1,15}$ && "$NAT_IF" =~ ^[a-zA-Z0-9_.-]{1,15}$ ]] || die "tên NIC không hợp lệ"
   [[ "$NAT_GW" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "NAT_VMNET_GW không hợp lệ"
-  [[ "$WEBHOOK_PORT" =~ ^[0-9]{4,5}$ ]] || die "SOAR_WEBHOOK_PORT thiếu/không hợp lệ trong $ENV_FILE"
+  [[ "$WEBHOOK_PORT" =~ ^[1-9][0-9]{0,4}$ ]] && (( WEBHOOK_PORT <= 65535 )) || die "SOAR_WEBHOOK_PORT thiếu/không hợp lệ (1–65535) trong $ENV_FILE"
   [[ "$ADMIN_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "WAZUH_ADMIN_USER không hợp lệ"
 }
 

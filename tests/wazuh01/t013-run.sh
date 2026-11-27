@@ -7,8 +7,12 @@
 #   4. egress-check.sh (C01–C21, không --require-online: NIC NAT đang ngắt) + ufw status verbose
 #   5. chờ dead-man kết thúc, in kết quả
 set -uo pipefail
-OUT="$HOME/soc-lab-run"; rm -rf "$OUT"; mkdir -p "$OUT"; chmod 700 "$OUT"
-STAGE="$HOME/soc-lab-staging"
+# Chạy được cả hai kiểu: người dùng thường (ssh -t, sudo hỏi mật khẩu) hoặc root qua sudo-run.sh (sync-to-wazuh01.ps1
+# -RunRoot t013-run.sh -SudoFromEnv …): khi là root, $HOME=/root → lấy home + chủ sở hữu từ SUDO_USER (2026-11-28).
+U="${SUDO_USER:-$(id -un)}"; H="$(getent passwd "$U" | cut -d: -f6)"; H="${H:-$HOME}"
+OUT="$H/soc-lab-run"; rm -rf "$OUT"; mkdir -p "$OUT"; chmod 700 "$OUT"
+STAGE="$H/soc-lab-staging"
+trap '[[ $EUID -eq 0 ]] && chown -R "$U:" "$OUT" 2>/dev/null' EXIT
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$OUT/run.txt"; }
 norm() { sudo timeout 30 iptables-save < /dev/null | sed -E '/^#/d; s/\[[0-9]+:[0-9]+\]//'; }
 rc=0

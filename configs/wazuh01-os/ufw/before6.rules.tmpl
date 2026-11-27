@@ -32,7 +32,7 @@
 
 # SOC-LAB [T1/T2] tailscale0 (IPv6 tailnet): vào chỉ 55000/9200; ra chỉ webhook + MagicDNS v6
 -A ufw6-before-input -i tailscale0 -p tcp -m multiport --dports 55000,9200 -j ACCEPT
--A ufw6-before-output -o tailscale0 -p tcp --dport ${SOAR_WEBHOOK_PORT} -j ACCEPT
+-A ufw6-before-output -o tailscale0 -d fd7a:115c:a1e0::/48 -p tcp --dport ${SOAR_WEBHOOK_PORT} -j ACCEPT
 -A ufw6-before-output -o tailscale0 -d fd7a:115c:a1e0::53 -p udp --dport 53 -j ACCEPT
 -A ufw6-before-output -o tailscale0 -d fd7a:115c:a1e0::53 -p tcp --dport 53 -j ACCEPT
 

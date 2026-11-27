@@ -65,8 +65,9 @@
 # SOC-LAB [T1] tailscale0 vào: chỉ Wazuh API 55000 + Indexer 9200 (contract T01/T02). Lưu ý: chỉ có hiệu lực
 # nếu tailscaled không tự chèn ts-input accept-all (--netfilter-mode=off) — xem SP1 doc, mục "Rủi ro".
 -A ufw-before-input -i tailscale0 -p tcp -m multiport --dports 55000,9200 -j ACCEPT
-# SOC-LAB [T2] tailscale0 ra: webhook tới thiết bị SOAR (contract T03) + DNS tới MagicDNS
--A ufw-before-output -o tailscale0 -p tcp --dport ${SOAR_WEBHOOK_PORT} -j ACCEPT
+# SOC-LAB [T2] tailscale0 ra: webhook HTTPS tới thiết bị SOAR (contract T03; SOAR_WEBHOOK_PORT=443 từ 2026-11-28,
+# trước là 8443) — chỉ đích trong dải tailnet 100.64.0.0/10 — + DNS tới MagicDNS
+-A ufw-before-output -o tailscale0 -d 100.64.0.0/10 -p tcp --dport ${SOAR_WEBHOOK_PORT} -j ACCEPT
 -A ufw-before-output -o tailscale0 -d 100.100.100.100 -p udp --dport 53 -j ACCEPT
 -A ufw-before-output -o tailscale0 -d 100.100.100.100 -p tcp --dport 53 -j ACCEPT
 

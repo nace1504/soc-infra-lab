@@ -21,4 +21,5 @@ Mỗi dòng một quyết định đã chốt. Giải thích so với thiết k�
 | 2026-11-26 | Snapshot `20-demo-ready` cho cả 5 VM (tắt, không RAM); không có `20-baseline` |
 | 2026-11-26 | Host RAM khả dụng 13,7 GB: profile `web` hoặc `ad`, không chạy 5 VM cùng lúc; nhóm SOAR chạy máy riêng |
 | 2026-11-27 | wazuh01 NIC NAT `ethernet1.startConnected = TRUE` — ngoại lệ có chủ đích cho chế độ ổn định; ufw/egress không đổi, `egress-check.sh` PASS |
+| 2026-11-28 | Webhook SOAR qua HTTPS cổng 443: `SOAR_WEBHOOK_PORT=443` (thay 8443 tạm). Egress [T2] `tailscale0` ra chỉ tcp 443 tới dải tailnet (`100.64.0.0/10`, v6 `fd7a:115c:a1e0::/48`); `harden-egress.sh --apply` (dead-man 240 s, xác nhận bằng SSH mới), `egress-check.sh` PASS; từ wazuh01 `POST https://100.YYY.YYY.YYY/api/webhook/wazuh` → HTTP 400 (tới được SOAR, bị từ chối vì body thử `{}`) |
 | 2026-11-27 | Việc còn mở: T006 (kiểm ACL) chưa chạy; T107 gia hạn eval dc01 trước 2027-05-24; T108 (đồng hồ VM) DEFERRED |
