@@ -7,13 +7,22 @@
 > - Header **`X-SOC-Signature: sha256=<hex>`** (HMAC-SHA256 trên **raw body**, khoá `SOAR_WEBHOOK_SECRET`),
 >   **`X-SOC-Timestamp`** (Unix giây), **`X-SOC-Alert-Id`** (= `id` của alert), **`X-SOC-Rule-Id`** — thay cho `X-Lab-*`;
 >   `User-Agent: soc-lab-wazuh-webhook/1`.
-> - URL = `SOAR_WEBHOOK_URL` trong `.env` (đề xuất path **`/wazuh`**), **HTTP qua tailnet**; hiện trỏ mock
+> - URL = `SOAR_WEBHOOK_URL` trong `.env` (đề xuất path **`/wazuh`**), **HTTP qua tailnet** *(thay bởi mục 2026-11-28 bên dưới)*; hiện trỏ mock
 >   `http://127.0.0.1:8443/wazuh` trên `wazuh01` (`SOAR_WEBHOOK_MOCK=1`) cho tới khi nhóm SOAR có endpoint thật.
 > - Điều kiện gửi: `rule.level >= 10` (không phải 8). Timeout 10 s mỗi lần.
 > - Thử lại 3 lần khi lỗi mạng/5xx, 4xx không thử lại. **Lệch còn lại**: quyết định ghi 1/5/15 s, code đang chạy
 >   (`configs/wazuh/integrations/custom-socwebhook.py`) chờ **2/4/8 s** — bên nhận không phụ thuộc khoảng chờ; đổi
 >   code cần đồng bộ lại `wazuh01` (chưa làm).
 > - Bên nhận khử trùng theo `X-SOC-Alert-Id`. Lỗi gửi ghi `/var/ossec/logs/integrations.log`; rule 100405 DEFERRED (T086).
+>
+> **Thay đổi (2026-11-28)** — [docs/interface/CHANGELOG.md](../../../docs/interface/CHANGELOG.md):
+> - Webhook **HTTPS cổng 443** (`SOAR_WEBHOOK_PORT=443`, thay 8443 tạm), path **`/api/webhook/wazuh`**:
+>   `SOAR_WEBHOOK_URL=https://<IP/FQDN tailnet SOAR>/api/webhook/wazuh`. HTTP chỉ còn cho mock loopback.
+> - TLS: `custom-socwebhook.py` kiểm chứng chỉ bằng **CA riêng của webhook** (`SOAR_WEBHOOK_CA` trong `.env` →
+>   `/var/ossec/etc/soar-webhook-ca.pem`), kiểm SAN theo host trong URL, TLS ≥ 1.2, không bao giờ tắt verify; thiếu CA →
+>   không gửi; lỗi chứng chỉ → không thử lại. Kiểm thử cục bộ: `tests/host/test_socwebhook_tls.py`.
+> - Egress `wazuh01` (ufw [T2]): ra `tailscale0` chỉ tcp 443 tới dải tailnet `100.64.0.0/10` (v4) / `fd7a:115c:a1e0::/48` (v6).
+> - Ví dụ `Host: …:8443` và `POST /wazuh/alerts` bên dưới là bản nháp cũ; thực tế: `POST /api/webhook/wazuh`, cổng 443.
 
 ## Gửi
 

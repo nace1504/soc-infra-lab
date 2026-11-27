@@ -11,7 +11,12 @@
 >   độ ổn định); bù bằng ufw chặn chiều ra (chỉ `tailscaled`), `ip_forward=0`, cgroup `tailscaled`. `lab-up.ps1` không dùng
 >   (T044 DEFERRED); kiểm bằng `egress-check.sh`.
 > - T01 (55000) mở ở ACL nhưng nhóm SOAR không có tài khoản API; luồng dùng thật: T02 (pull Indexer) và T03 (push).
-> - `docs/interface/CHANGELOG.md` chưa có (thay đổi ghi `docs/decisions.md`); log/alert 100401–100412 DEFERRED.
+> - `docs/interface/CHANGELOG.md` chưa có (thay đổi ghi `docs/decisions.md`) *(đã có từ 2026-11-28)*; log/alert 100401–100412 DEFERRED.
+> - **Thay đổi (2026-11-28)**: `SOAR_WEBHOOK_PORT=443` (HTTPS, path `/api/webhook/wazuh`; cổng cũ 8443). T03 = TCP 443.
+>   ufw [T2] trên `wazuh01`: ra `tailscale0` chỉ tcp 443 tới dải tailnet `100.64.0.0/10` (v4) / `fd7a:115c:a1e0::/48` (v6).
+>   `policy.hujson` sửa cho khớp bản đang lưu trên admin console (đối chiếu qua API, chỉ đọc, 2026-11-28): acls dst
+>   `tag:soar:${SOAR_WEBHOOK_PORT}`; tests accept `tag:soar:${SOAR_WEBHOOK_PORT}`, deny cổng cũ `tag:soar:8443` và
+>   `tag:wazuh:8443`, bỏ deny `tag:soar:443` (mâu thuẫn với accept). Ví dụ ACL bên dưới là bản nháp cũ.
 
 Kênh là đường **duy nhất** nối lab với bên ngoài host (constitution v4.0.0, nguyên tắc I). Tailscale chạy
 ngay trong VM `wazuh01` (`tag:wazuh`); không có subnet router, không relay, không route nào được quảng bá.
@@ -39,7 +44,8 @@ của mọi kịch bản theo thời gian thực. Kênh chỉ tạm ngắt trong
 | Auth key cho thiết bị SOAR (có `tag:soar`, dùng một lần, hết hạn ngắn) | `${TS_SOAR_AUTHKEY}` — gửi riêng, không qua repo | hạ tầng |
 | Tên/IP tailnet của `wazuh01` | `${WAZUH_TAILNET_FQDN}` (vd. `wazuh01.<tailnet>.ts.net`) / `${WAZUH_TAILNET_IP}` | hạ tầng |
 | Tên MagicDNS của thiết bị SOAR | `${SOAR_TAILNET_FQDN}` | nhóm SOAR |
-| Cổng webhook phía SOAR | `${SOAR_WEBHOOK_PORT}` (nghe trên IP tailnet của thiết bị SOAR) | nhóm SOAR |
+| Cổng webhook phía SOAR | `${SOAR_WEBHOOK_PORT}` (nghe trên IP tailnet của thiết bị SOAR) — **443, HTTPS** từ 2026-11-28 (cổng cũ 8443) | nhóm SOAR |
+| CA ký chứng chỉ webhook của SOAR | file PEM (công khai) → `SOAR_WEBHOOK_CA` trong `.env` | nhóm SOAR |
 
 Phía SOAR: `tailscale up --authkey=<TS_SOAR_AUTHKEY>`. **Không cần** `--accept-routes` (lab không quảng bá
 route nào).
@@ -75,7 +81,7 @@ route nào).
                  "tag:wazuh:514", "tag:soar:22"] },
     { "src": "tag:wazuh",
       "accept": ["tag:soar:${SOAR_WEBHOOK_PORT}"],
-      "deny":   ["tag:soar:22", "tag:soar:443", "tag:wazuh:22"] }
+      "deny":   ["tag:soar:22", "tag:soar:443", "tag:wazuh:22"] }   // Thay đổi 2026-11-28: bỏ tag:soar:443, thêm tag:soar:8443 (cổng cũ)
   ]
 }
 ```

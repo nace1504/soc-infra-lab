@@ -5,6 +5,8 @@
 #   - rule/decoder của lab: configs/wazuh/rules/*.xml → /var/ossec/etc/rules/, decoders/*.xml → /var/ossec/etc/decoders/
 #   - integration custom-socwebhook (HMAC + retry) cho alert level >= 10 tới SOAR_WEBHOOK_URL
 #   - SOAR_WEBHOOK_MOCK=1: mock receiver 127.0.0.1:8443 (systemd, Restart=always, bật khi boot)
+#   - SOAR_WEBHOOK_URL https:// (2026-11-28): CA tin cậy của webhook $CW/soar-webhook-ca.pem (sync-to-wazuh01.ps1 chép từ
+#     file mà SOAR_WEBHOOK_CA trong .env host trỏ tới) → /var/ossec/etc/soar-webhook-ca.pem root:wazuh 640. Thiếu → dừng.
 set -euo pipefail
 BASE=/opt/soc-lab; ENV_FILE="$BASE/.env.wazuh01"; CW="$BASE/configs/wazuh"; O=/var/ossec/etc/ossec.conf
 get_env() { grep -E "^$1=" "$ENV_FILE" | tail -n1 | cut -d= -f2- | tr -d '\r"'; }
@@ -52,7 +54,17 @@ for d in rules decoders; do
   done
 done
 
-# 3. integration webhook (HMAC + retry)
+# 3. integration webhook (HMAC + retry; https → verify chứng chỉ bằng CA riêng của webhook, không tắt verify)
+case "$URL" in
+  https://*)
+    CA_SRC="$CW/soar-webhook-ca.pem"; CA_DST=/var/ossec/etc/soar-webhook-ca.pem
+    [[ -s "$CA_SRC" ]] || { log "SOAR_WEBHOOK_URL là https nhưng thiếu $CA_SRC (đặt SOAR_WEBHOOK_CA trong .env host)"; exit 1; }
+    openssl x509 -in "$CA_SRC" -noout 2>/dev/null || { log "$CA_SRC không phải chứng chỉ PEM"; exit 1; }
+    if ! cmp -s "$CA_SRC" "$CA_DST"; then install -o root -g wazuh -m 640 "$CA_SRC" "$CA_DST"; changed=1; fi
+    log "CA webhook: $(openssl x509 -in "$CA_DST" -noout -subject -enddate | xargs)" ;;
+  http://127.0.0.1:*|http://localhost:*) ;;
+  *) log "SOAR_WEBHOOK_URL phải là https:// (hoặc http://127.0.0.1 cho mock)"; exit 1 ;;
+esac
 cat > /var/ossec/integrations/custom-socwebhook <<'SH'
 #!/bin/sh
 exec /var/ossec/framework/python/bin/python3 /var/ossec/integrations/custom-socwebhook.py "$@"

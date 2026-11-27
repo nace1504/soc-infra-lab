@@ -6,11 +6,19 @@ Wazuh gọi: custom-socwebhook <alert_file> <api_key> <hook_url> [...]
   - header : X-SOC-Signature: sha256=<hex HMAC-SHA256(secret=api_key, body)>
              X-SOC-Timestamp: <unix giây>, X-SOC-Alert-Id: <alert id>, X-SOC-Rule-Id: <rule id>
   - retry  : 4 lần (0, 2, 4, 8 s) khi lỗi mạng hoặc HTTP >= 500; HTTP 4xx thì không thử lại.
+  - TLS (2026-11-28): hook_url https:// → kiểm chứng chỉ server CHỈ bằng CA tin cậy của webhook
+             (CA_FILE = /var/ossec/etc/soar-webhook-ca.pem, configure.sh cài từ file mà SOAR_WEBHOOK_CA trong .env
+             trỏ tới) + kiểm tên/IP trong SAN. Thiếu CA → không gửi. Lỗi chứng chỉ → không thử lại. Không bao giờ
+             tắt verify. http:// chỉ còn cho mock 127.0.0.1 (SOAR_WEBHOOK_MOCK=1); scheme khác bị từ chối.
 Log (không bí mật) vào /var/ossec/logs/integrations.log.
+Biến môi trường chỉ dùng cho kiểm thử cục bộ (tests/host/test_socwebhook_tls.py): SOC_WEBHOOK_CA_FILE, SOC_WEBHOOK_LOG,
+SOC_WEBHOOK_DELAYS (vd. "0,0,0,0").
 """
-import hashlib, hmac, json, sys, time, urllib.error, urllib.request
+import hashlib, hmac, json, os, ssl, sys, time, urllib.error, urllib.parse, urllib.request
 
-LOG = "/var/ossec/logs/integrations.log"
+LOG = os.environ.get("SOC_WEBHOOK_LOG", "/var/ossec/logs/integrations.log")
+CA_FILE = os.environ.get("SOC_WEBHOOK_CA_FILE", "/var/ossec/etc/soar-webhook-ca.pem")
+DELAYS = [int(x) for x in os.environ.get("SOC_WEBHOOK_DELAYS", "0,2,4,8").split(",")]
 
 
 def log(msg):
@@ -21,10 +29,29 @@ def log(msg):
         pass
 
 
+def tls_context():
+    """SSLContext chỉ tin CA_FILE (không dùng kho CA hệ thống), verify + check_hostname bật, TLS >= 1.2."""
+    if not os.path.isfile(CA_FILE):
+        raise FileNotFoundError(CA_FILE)
+    ctx = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=CA_FILE)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname
+    return ctx
+
+
 def main():
     if len(sys.argv) < 4:
         log("thiếu tham số"); return 1
     alert_file, secret, url = sys.argv[1], sys.argv[2], sys.argv[3]
+    scheme = urllib.parse.urlsplit(url).scheme.lower()
+    ctx = None
+    if scheme == "https":
+        try:
+            ctx = tls_context()
+        except (OSError, ssl.SSLError) as e:
+            log(f"không gửi: thiếu/hỏng CA tin cậy của webhook {CA_FILE} ({type(e).__name__})"); return 1
+    elif scheme != "http":
+        log(f"không gửi: scheme '{scheme}' không hỗ trợ (chỉ https, hoặc http cho mock)"); return 1
     with open(alert_file, "rb") as f:
         raw = f.read()
     try:
@@ -37,21 +64,26 @@ def main():
     headers = {"Content-Type": "application/json", "X-SOC-Signature": "sha256=" + sig,
                "X-SOC-Timestamp": str(int(time.time())), "X-SOC-Alert-Id": aid, "X-SOC-Rule-Id": rid,
                "User-Agent": "soc-lab-wazuh-webhook/1"}
-    for i, delay in enumerate([0, 2, 4, 8], 1):
+    for i, delay in enumerate(DELAYS, 1):
         if delay:
             time.sleep(delay)
         try:
             req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=10) as r:
+            with urllib.request.urlopen(req, timeout=10, context=ctx) as r:
                 log(f"rule={rid} alert={aid} lần {i}: HTTP {r.status}")
                 return 0
         except urllib.error.HTTPError as e:
             log(f"rule={rid} alert={aid} lần {i}: HTTP {e.code}")
             if e.code < 500:
                 return 1
-        except Exception as e:  # mạng, timeout
-            log(f"rule={rid} alert={aid} lần {i}: lỗi {type(e).__name__}")
-    log(f"rule={rid} alert={aid}: BỎ sau 4 lần")
+        except Exception as e:  # mạng, timeout, TLS
+            reason = getattr(e, "reason", e)
+            if isinstance(reason, ssl.SSLCertVerificationError):
+                # Chứng chỉ không do CA tin cậy ký / sai tên-IP / hết hạn: thử lại không giúp gì → dừng
+                log(f"rule={rid} alert={aid} lần {i}: lỗi chứng chỉ TLS ({reason.verify_message}) — không thử lại")
+                return 1
+            log(f"rule={rid} alert={aid} lần {i}: lỗi {type(reason).__name__}")
+    log(f"rule={rid} alert={aid}: BỎ sau {len(DELAYS)} lần")
     return 1
 
 

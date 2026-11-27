@@ -1,0 +1,19 @@
+# CHANGELOG — interface lab ↔ SOAR/AI
+
+Thay đổi của contract (`docs/interface/README.md`, `specs/001-soc-infra-lab/contracts/`). Mới nhất ở trên.
+
+## 2026-11-28 — webhook chuyển sang HTTPS cổng 443
+
+- **Cổng webhook** `SOAR_WEBHOOK_PORT`: **8443 → 443** (8443 là cổng tạm, nay là "cổng cũ" — bị deny trong tests ACL).
+- **Giao thức**: **HTTP → HTTPS**. Path phía SOAR: **`/api/webhook/wazuh`** (thay đề xuất `/wazuh`).
+  `SOAR_WEBHOOK_URL=https://<IP/FQDN tailnet SOAR>/api/webhook/wazuh`.
+- **TLS**: `wazuh01` kiểm chứng chỉ của SOAR **chỉ** bằng CA nhóm SOAR giao (`SOAR_WEBHOOK_CA`), kiểm SAN theo host trong
+  URL (dùng IP thì SAN phải có IP đó), TLS ≥ 1.2, không tắt verify. Chứng chỉ sai → không gửi, không thử lại.
+- **Egress `wazuh01`** (ufw [T2], `before.rules`/`before6.rules`): ra `tailscale0` chỉ **tcp 443** tới dải tailnet
+  **`100.64.0.0/10`** và **`fd7a:115c:a1e0::/48`** (+ DNS 53 tới MagicDNS). Đã áp 2026-11-28 (`harden-egress.sh --apply`,
+  dead-man 240 s), `egress-check.sh` PASS; từ `wazuh01` POST thử tới SOAR → HTTP 400 (kết nối được).
+- **ACL tailnet** (`configs/tailscale/policy.hujson`, khớp bản đang lưu trên admin console): `tag:wazuh` → `tag:soar:443`;
+  tests deny `tag:soar:8443`, `tag:wazuh:8443`; bỏ deny `tag:soar:443`.
+- Không đổi: header `X-SOC-*`, HMAC-SHA256 raw body, level ≥ 10, retry 2/4/8 s, body = alert JSON.
+- **Chưa áp** (2026-11-28): `SOAR_WEBHOOK_URL` vẫn trỏ mock `http://127.0.0.1:8443/wazuh` (`SOAR_WEBHOOK_MOCK=1`); bản
+  `custom-socwebhook.py` kiểm TLS chưa đồng bộ lên `wazuh01`.

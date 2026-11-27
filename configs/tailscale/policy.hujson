@@ -3,7 +3,7 @@
 //
 // File trong repo KHÔNG chứa bí mật; hai placeholder được thay từ .env khi render:
 //   ${INFRA_ADMIN_LOGIN}  — email/login tài khoản quản trị tailnet (vd. admin@example.com)
-//   ${SOAR_WEBHOOK_PORT}  — cổng webhook phía SOAR (nhóm SOAR cung cấp)
+//   ${SOAR_WEBHOOK_PORT}  — cổng webhook HTTPS phía SOAR: 443 từ 2026-11-28 (cổng cũ: 8443, nay bị deny trong tests)
 // Render:  .\scripts\host\tailscale-policy-render.ps1 | Set-Clipboard   → dán vào Admin console → Access controls.
 // Không dùng IP (100.x) ở bất kỳ đâu: mọi rule viết theo tag.
 {
@@ -39,7 +39,7 @@
 				"tag:wazuh:1514",                // agent events
 				"tag:wazuh:1515",                // agent enrollment
 				"tag:wazuh:514",                 // syslog
-				"tag:wazuh:${SOAR_WEBHOOK_PORT}", // hướng ngược của T03
+				"tag:wazuh:8443",                // cổng cũ của webhook (trước 2026-11-28); hướng ngược của T03 nay = 443 = Dashboard ở trên
 				"tag:soar:22",
 			],
 		},
@@ -49,7 +49,7 @@
 			"accept": ["tag:soar:${SOAR_WEBHOOK_PORT}"],
 			"deny": [
 				"tag:soar:22",
-				"tag:soar:443",
+				"tag:soar:8443",                 // cổng cũ của webhook (trước 2026-11-28) — phải đóng
 				"tag:soar:55000",                // hướng ngược của T01
 				"tag:soar:9200",                 // hướng ngược của T02
 				"tag:wazuh:22",

@@ -14,12 +14,15 @@ Mỗi dòng một quyết định đã chốt. Giải thích so với thiết k�
 | 2026-11-26 | Push webhook là luồng chính, pull Indexer (9200, `wazuh-alerts-*`) để đối soát |
 | 2026-11-26 | Một tài khoản dùng chung `soar`, role `soar_read`; không tài khoản Wazuh API `soar_ro`, không RBAC (T081) |
 | 2026-11-26 | Header webhook `X-SOC-Signature` (sha256=hex, HMAC-SHA256 raw body), `X-SOC-Timestamp`, `X-SOC-Alert-Id`, `X-SOC-Rule-Id` thay `X-Lab-*`; level ≥ 10; thử lại 3 lần khi lỗi mạng/5xx (code: 2/4/8 s); bên nhận dedupe theo Alert-Id |
-| 2026-11-26 | URL webhook = `SOAR_WEBHOOK_URL` trong `.env` (đề xuất `/wazuh`), HTTP qua tailnet; tạm trỏ mock trên wazuh01 |
+| 2026-11-26 | URL webhook = `SOAR_WEBHOOK_URL` trong `.env` (đề xuất `/wazuh`), HTTP qua tailnet; tạm trỏ mock trên wazuh01 — **Thay đổi (2026-11-28)**: HTTPS cổng 443, path `/api/webhook/wazuh` (xem dòng 2026-11-28) |
 | 2026-11-26 | T078 `tailscale-policy-apply` DEFERRED: ACL quản lý tay trong admin console; thiết bị SOAR vào tailnet bằng auth key `tag:soar` |
 | 2026-11-26 | Wazuh 4.14.11 all-in-one, heap Indexer 1g, mật khẩu trong `.env`, ISM 30 ngày, `apt-mark hold` |
 | 2026-11-26 | Sudo trên VM dùng `sudo -S` đọc mật khẩu từ `.env`; wazuh01 chỉ NOPASSWD cho `egress-check.sh` và `harden-egress.sh --status` |
 | 2026-11-26 | Snapshot `20-demo-ready` cho cả 5 VM (tắt, không RAM); không có `20-baseline` |
 | 2026-11-26 | Host RAM khả dụng 13,7 GB: profile `web` hoặc `ad`, không chạy 5 VM cùng lúc; nhóm SOAR chạy máy riêng |
 | 2026-11-27 | wazuh01 NIC NAT `ethernet1.startConnected = TRUE` — ngoại lệ có chủ đích cho chế độ ổn định; ufw/egress không đổi, `egress-check.sh` PASS |
-| 2026-11-28 | Webhook SOAR qua HTTPS cổng 443: `SOAR_WEBHOOK_PORT=443` (thay 8443 tạm). Egress [T2] `tailscale0` ra chỉ tcp 443 tới dải tailnet (`100.64.0.0/10`, v6 `fd7a:115c:a1e0::/48`); `harden-egress.sh --apply` (dead-man 240 s, xác nhận bằng SSH mới), `egress-check.sh` PASS; từ wazuh01 `POST https://100.YYY.YYY.YYY/api/webhook/wazuh` → HTTP 400 (tới được SOAR, bị từ chối vì body thử `{}`) |
+| 2026-11-28 | Webhook SOAR qua HTTPS cổng 443: `SOAR_WEBHOOK_PORT=443` (thay 8443 tạm). Egress [T2] `tailscale0` ra chỉ tcp 443 tới dải tailnet (`100.64.0.0/10`, v6 `fd7a:115c:a1e0::/48`); `harden-egress.sh --apply` (dead-man 240 s, xác nhận bằng SSH mới), `egress-check.sh` PASS; từ wazuh01 `POST https://<IP tailnet SOAR>/api/webhook/wazuh` → HTTP 400 (tới được SOAR, bị từ chối vì body thử `{}`) |
+| 2026-11-28 | Path webhook phía SOAR = `/api/webhook/wazuh` (thay đề xuất `/wazuh`); `SOAR_WEBHOOK_URL=https://<IP/FQDN tailnet SOAR>/api/webhook/wazuh` — chưa áp, vẫn mock |
+| 2026-11-28 | TLS webhook: `custom-socwebhook.py` chỉ tin CA riêng `SOAR_WEBHOOK_CA` (→ `/var/ossec/etc/soar-webhook-ca.pem`), kiểm SAN, không tắt verify, lỗi chứng chỉ không thử lại; kiểm thử `tests/host/test_socwebhook_tls.py` — chưa đồng bộ wazuh01 |
+| 2026-11-28 | `policy.hujson` khớp bản trên admin console: tests deny cổng cũ `8443` (`tag:soar:8443`, `tag:wazuh:8443`), bỏ deny `tag:soar:443`; `tailscale-policy-render.ps1` nhận cổng 1–65535 (từ chối 22, 8443, 9200, 55000 vì trùng deny trong tests) |
 | 2026-11-27 | Việc còn mở: T006 (kiểm ACL) chưa chạy; T107 gia hạn eval dc01 trước 2027-05-24; T108 (đồng hồ VM) DEFERRED |

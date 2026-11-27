@@ -6,16 +6,21 @@ chủ dự án (file `.env` của lab) qua kênh riêng.
 > **Thay đổi (2026-11-26/27)**: **push webhook là luồng chính**, pull Indexer để đối soát. Phạm vi 7 kịch bản S1, S2,
 > S4–S8 (không có S3). ACL tailnet quản lý tay trong admin console; thiết bị SOAR vào tailnet bằng auth key `tag:soar`.
 > `wazuh01` tự nối NIC NAT khi bật (online liên tục trên tailnet). Không có tài khoản Wazuh API riêng cho SOAR.
+>
+> **Thay đổi (2026-11-28)**: webhook dùng **HTTPS cổng 443**, path **`/api/webhook/wazuh`** (trước: HTTP, cổng tạm 8443,
+> path `/wazuh`). Chi tiết: [CHANGELOG.md](CHANGELOG.md).
 
 ## 1. Địa chỉ và cổng
 
 | Mục | Giá trị |
 |---|---|
 | Máy Wazuh | `wazuh01` — trên tailnet: `${WAZUH_TAILNET_FQDN}` / `${WAZUH_TAILNET_IP}` (thiết bị `tag:wazuh`) |
-| Bên SOAR | thiết bị `tag:soar` trên cùng tailnet (ACL chỉ cho `tag:soar` → `tag:wazuh`:9200, :55000 và `tag:wazuh` → `tag:soar`:`${SOAR_WEBHOOK_PORT}`) |
+| Bên SOAR | thiết bị `tag:soar` trên cùng tailnet (ACL chỉ cho `tag:soar` → `tag:wazuh`:9200, :55000 và `tag:wazuh` → `tag:soar`:`${SOAR_WEBHOOK_PORT}` = **443**) |
 | Pull alert | **OpenSearch/Wazuh Indexer** `https://${WAZUH_TAILNET_FQDN}:9200` — index `wazuh-alerts-*` |
 | (tuỳ chọn) Wazuh server API | `https://${WAZUH_TAILNET_FQDN}:55000` (agent, rule; KHÔNG chứa alert) |
-| Push webhook | Wazuh gọi `POST ${SOAR_WEBHOOK_URL}` (HTTP, trong tailnet) cho mọi alert **level ≥ 10** |
+| Push webhook | Wazuh gọi `POST ${SOAR_WEBHOOK_URL}` = `https://<IP hoặc FQDN tailnet của SOAR>/api/webhook/wazuh` (**HTTPS, cổng 443**, trong tailnet) cho mọi alert **level ≥ 10** |
+| TLS của webhook | SOAR phục vụ chứng chỉ có SAN chứa **đúng** IP/FQDN dùng trong URL, do một CA mà nhóm SOAR giao (file PEM, công khai). `wazuh01` chỉ tin CA đó (`SOAR_WEBHOOK_CA` → `/var/ossec/etc/soar-webhook-ca.pem`), không tắt verify; chứng chỉ sai/không tin cậy → không gửi, không thử lại |
+| Egress của `wazuh01` | ufw [T2]: ra `tailscale0` chỉ tcp 443 tới dải tailnet `100.64.0.0/10` (v4) / `fd7a:115c:a1e0::/48` (v6) (+ DNS tới MagicDNS); cổng cũ 8443 không còn mở |
 | TLS | chứng chỉ do root CA của lab ký, SAN gồm IP + FQDN tailnet → kiểm bằng [`root-ca.pem`](root-ca.pem) (công khai, hạn 2036) |
 
 ## 2. Pull (API) — user dùng chung
@@ -38,7 +43,7 @@ Kéo tăng dần: lưu `timestamp` của alert cuối, lần sau dùng `"gt": "<
 - Header:
   - `X-SOC-Signature: sha256=<hex>` — HMAC-SHA256 của **body thô** với khoá `SOAR_WEBHOOK_SECRET`
   - `X-SOC-Timestamp` (Unix giây), `X-SOC-Alert-Id` (= `id` của alert), `X-SOC-Rule-Id`
-- Trả **2xx** = đã nhận. Lỗi mạng hoặc **5xx** → Wazuh thử lại 4 lần (0, 2, 4, 8 s); **4xx** → không thử lại.
+- Trả **2xx** = đã nhận. Lỗi mạng hoặc **5xx** → Wazuh thử lại 4 lần (0, 2, 4, 8 s); **4xx** hoặc **lỗi chứng chỉ TLS** → không thử lại.
   (= 1 lần gửi + **3 lần thử lại** sau 2, 4, 8 s. *Thay đổi (2026-11-26): quyết định ghi 1/5/15 s; code đang chạy là 2/4/8 s — bên nhận không cần phụ thuộc khoảng chờ.*)
   Có thể nhận trùng khi thử lại → khử trùng theo `X-SOC-Alert-Id`.
 
@@ -50,7 +55,9 @@ def verify(body: bytes, header: str, secret: str) -> bool:
     return hmac.compare_digest(want, header or "")
 ```
 Mock receiver tham khảo (chạy được): [`configs/wazuh/integrations/webhook-mock.py`](../../configs/wazuh/integrations/webhook-mock.py).
-Hiện lab đẩy tới mock trên chính wazuh01 (`http://127.0.0.1:8443/wazuh`) cho tới khi có URL thật của SOAR.
+Hiện lab **vẫn** đẩy tới mock HTTP trên loopback của wazuh01 (`http://127.0.0.1:8443/wazuh`, `SOAR_WEBHOOK_MOCK=1`) — mock
+không đi qua tailnet nên không liên quan cổng 443. Chuyển sang SOAR thật: `SOAR_WEBHOOK_URL=https://<IP/FQDN tailnet SOAR>/api/webhook/wazuh`,
+`SOAR_WEBHOOK_CA=<file PEM của CA>`, `SOAR_WEBHOOK_MOCK=0`, rồi chạy lại `configure.sh` (chưa làm, 2026-11-28).
 
 ## 4. Mẫu alert (thật, S1 SQLi — rút gọn)
 

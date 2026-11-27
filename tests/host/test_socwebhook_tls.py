@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Kiểm thử cục bộ TLS của configs/wazuh/integrations/custom-socwebhook.py (2026-11-28).
+
+Chỉ chạy trên 127.0.0.1 với CA + chứng chỉ GIẢ sinh tạm bằng openssl (thư mục tạm, xoá khi xong) — không gửi gì
+sang SOAR thật, không đụng VM. Chạy:  python -I tests/host/test_socwebhook_tls.py   (cần `openssl` trong PATH)
+
+Ca kiểm:
+  1. https + CA đúng + SAN IP:127.0.0.1         → gửi được 1 lần, HMAC khớp, exit 0
+  2. https + CA_FILE là CA KHÁC                  → exit 1, server không nhận request nào, log "lỗi chứng chỉ", không thử lại
+  3. https + CA đúng nhưng SAN không có 127.0.0.1 → exit 1 (kiểm tên/IP), không thử lại
+  4. https + thiếu file CA                       → exit 1, không mở kết nối
+  5. https + 5xx                                 → thử lại đủ 4 lần (TLS vẫn verify mỗi lần)
+  6. http (mock)                                 → vẫn gửi được; scheme lạ (ftp) bị từ chối
+"""
+import hashlib, hmac, http.server, json, os, shutil, ssl, subprocess, sys, tempfile, threading, unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SCRIPT = os.path.join(REPO, "configs", "wazuh", "integrations", "custom-socwebhook.py")
+SECRET = "test-secret-" + "x" * 32  # giả, chỉ dùng trong test
+ALERT = {"id": "1795638887.1", "rule": {"id": "100101", "level": 10}, "agent": {"name": "web01"}}
+
+
+def sh(*a, cwd):
+    subprocess.run(a, cwd=cwd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def make_pki(d):
+    """ca.pem/ca.key, other-ca.pem, srv.pem/srv.key (SAN IP:127.0.0.1), badsan.pem/badsan.key (SAN DNS:other.example)."""
+    for ca in ("ca", "other-ca"):
+        sh("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", f"/CN=test-{ca}",
+           "-keyout", f"{ca}.key", "-out", f"{ca}.pem",
+           "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign", cwd=d)
+    for name, san in (("srv", "IP:127.0.0.1"), ("badsan", "DNS:other.example")):
+        with open(os.path.join(d, f"{name}.ext"), "w") as f:
+            f.write(f"subjectAltName={san}\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n")
+        sh("openssl", "req", "-newkey", "rsa:2048", "-nodes", "-subj", f"/CN={name}", "-keyout", f"{name}.key",
+           "-out", f"{name}.csr", cwd=d)
+        sh("openssl", "x509", "-req", "-in", f"{name}.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial",
+           "-days", "1", "-extfile", f"{name}.ext", "-out", f"{name}.pem", cwd=d)
+
+
+class Receiver:
+    """Server nhận webhook tối giản (HTTP hoặc HTTPS) trên 127.0.0.1, cổng ngẫu nhiên."""
+
+    def __init__(self, certfile=None, keyfile=None, status=200):
+        self.hits, self.sig_ok = 0, []
+        outer = self
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                want = "sha256=" + hmac.new(SECRET.encode(), body, hashlib.sha256).hexdigest()
+                outer.hits += 1
+                outer.sig_ok.append(hmac.compare_digest(want, self.headers.get("X-SOC-Signature", "")))
+                self.send_response(status); self.end_headers()
+
+            def log_message(self, *a):
+                pass
+
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.scheme = "http"
+        if certfile:
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(certfile, keyfile)
+            self.srv.socket = ctx.wrap_socket(self.srv.socket, server_side=True)
+            self.scheme = "https"
+        self.url = f"{self.scheme}://127.0.0.1:{self.srv.server_address[1]}/api/webhook/wazuh"
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.srv.shutdown(); self.srv.server_close()
+
+
+class TlsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not shutil.which("openssl"):
+            raise unittest.SkipTest("cần openssl trong PATH")
+        cls.d = tempfile.mkdtemp(prefix="socwebhook-tls-")
+        make_pki(cls.d)
+        cls.alert = os.path.join(cls.d, "alert.json")
+        with open(cls.alert, "w", encoding="utf-8") as f:
+            json.dump(ALERT, f)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.d, ignore_errors=True)
+
+    def p(self, n):
+        return os.path.join(self.d, n)
+
+    def run_hook(self, url, ca="ca.pem"):
+        logf = self.p("integrations.log")
+        open(logf, "w").close()
+        env = dict(os.environ, SOC_WEBHOOK_CA_FILE=self.p(ca), SOC_WEBHOOK_LOG=logf, SOC_WEBHOOK_DELAYS="0,0,0,0")
+        r = subprocess.run([sys.executable, "-I", SCRIPT, self.alert, SECRET, url], env=env, timeout=60)
+        with open(logf, encoding="utf-8") as f:
+            return r.returncode, f.read()
+
+    def test_1_trusted_ca_ok(self):
+        s = Receiver(self.p("srv.pem"), self.p("srv.key"))
+        try:
+            code, log = self.run_hook(s.url)
+        finally:
+            s.close()
+        self.assertEqual(code, 0, log)
+        self.assertEqual(s.hits, 1); self.assertEqual(s.sig_ok, [True])
+        self.assertIn("HTTP 200", log)
+
+    def test_2_untrusted_ca_rejected(self):
+        s = Receiver(self.p("srv.pem"), self.p("srv.key"))
+        try:
+            code, log = self.run_hook(s.url, ca="other-ca.pem")
+        finally:
+            s.close()
+        self.assertEqual(code, 1); self.assertEqual(s.hits, 0)
+        self.assertIn("lỗi chứng chỉ TLS", log); self.assertIn("không thử lại", log)
+        self.assertEqual(log.count("lần "), 1, log)
+
+    def test_3_san_mismatch_rejected(self):
+        s = Receiver(self.p("badsan.pem"), self.p("badsan.key"))
+        try:
+            code, log = self.run_hook(s.url)
+        finally:
+            s.close()
+        self.assertEqual(code, 1); self.assertEqual(s.hits, 0)
+        self.assertIn("lỗi chứng chỉ TLS", log)
+
+    def test_4_missing_ca_no_send(self):
+        s = Receiver(self.p("srv.pem"), self.p("srv.key"))
+        try:
+            code, log = self.run_hook(s.url, ca="khong-co.pem")
+        finally:
+            s.close()
+        self.assertEqual(code, 1); self.assertEqual(s.hits, 0)
+        self.assertIn("thiếu/hỏng CA", log)
+
+    def test_5_https_5xx_retries(self):
+        s = Receiver(self.p("srv.pem"), self.p("srv.key"), status=503)
+        try:
+            code, log = self.run_hook(s.url)
+        finally:
+            s.close()
+        self.assertEqual(code, 1); self.assertEqual(s.hits, 4); self.assertIn("BỎ sau 4 lần", log)
+
+    def test_6_http_mock_and_bad_scheme(self):
+        s = Receiver()
+        try:
+            code, log = self.run_hook(s.url, ca="khong-co.pem")  # http không cần CA
+        finally:
+            s.close()
+        self.assertEqual(code, 0, log); self.assertEqual(s.hits, 1)
+        code, log = self.run_hook("ftp://127.0.0.1/x")
+        self.assertEqual(code, 1); self.assertIn("không hỗ trợ", log)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -125,6 +125,14 @@ $envLines = @("# .env.wazuh01 — sinh bởi sync-to-wazuh01.ps1 từ .env (ch�
 foreach ($k in $keys) { $envLines += "$k=$($labEnv[$k])" }
 foreach ($k in $optKeys) { if ($labEnv[$k]) { $envLines += "$k=$($labEnv[$k])" } }
 $envLines += "WAZUH_ADMIN_USER=$(($ssh.Target -split '@')[0])"
+# CA tin cậy của webhook HTTPS (2026-11-28): SOAR_WEBHOOK_CA = đường dẫn file PEM trên host (tuyệt đối hoặc tương đối
+# repo) → staging configs/wazuh/soar-webhook-ca.pem (configure.sh cài vào /var/ossec/etc). *.pem bị .gitignore.
+if ($labEnv['SOAR_WEBHOOK_CA']) {
+    $caSrc = $labEnv['SOAR_WEBHOOK_CA']; if (-not [IO.Path]::IsPathRooted($caSrc)) { $caSrc = Join-Path $repo $caSrc }
+    if (-not (Test-Path -LiteralPath $caSrc)) { throw "SOAR_WEBHOOK_CA trỏ tới file không có: $caSrc" }
+    New-Item -ItemType Directory -Force -Path (Join-Path $stage 'configs\wazuh') | Out-Null
+    Copy-Item -LiteralPath $caSrc (Join-Path $stage 'configs\wazuh\soar-webhook-ca.pem')
+}
 Set-LabUtf8File -Path (Join-Path $stage '.env.wazuh01') -Text (($envLines -join "`n") + "`n")
 $null = Invoke-Ssh 'rm -rf ~/soc-lab-staging'
 $r = Invoke-Native 'scp' (@($ssh.Args) + @('-r', '-q', $stage, "$($ssh.Target):soc-lab-staging"))
