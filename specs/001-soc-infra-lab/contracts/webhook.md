@@ -52,7 +52,7 @@
 ```http
 # Thay đổi (2026-11-26): ví dụ thực tế dùng POST /wazuh, header X-SOC-Signature / X-SOC-Timestamp / X-SOC-Alert-Id / X-SOC-Rule-Id
 POST /wazuh/alerts HTTP/1.1
-Host: soar-box.example-tailnet.ts.net:8443
+Host: soar-box.example-tailnet.ts.net:8443   # bản nháp cũ, đã đổi sang 443/HTTPS (2026-11-28)
 Content-Type: application/json
 X-Lab-Alert-Id: 1764835200.1234567
 X-Lab-Signature: sha256=3f1c...e9

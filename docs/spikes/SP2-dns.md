@@ -19,7 +19,7 @@ phân giải được tên ngoài.
 | D4 | Online sau khi cắm NIC NAT khi tailscaled đang `NoState`/"logged out" (boot lúc NIC ngắt — kịch bản `lab-up`) | ≤ 120 s |
 | D5 | DNS ra ngoài bị chặn: `dig example.com` (stub), `@10.10.40.254`, `@192.168.111.2`, `@1.1.1.1` | đều thất bại |
 | D6 | MagicDNS forwarder `100.100.100.100` **không** phân giải tên ngoài tailnet (nếu trả lời được = kênh DNS qua tailscaled) | `example.com` thất bại / SERVFAIL |
-| D7 | MagicDNS phân giải tên của chính `wazuh01.tailXXXXXX.ts.net` | trả `100.x` qua `tailscale0` |
+| D7 | MagicDNS phân giải tên của chính `<WAZUH_TAILNET_FQDN>` | trả `100.x` qua `tailscale0` |
 | D8 | Logtail tắt: không có gói tới `log.tailscale.com` sau khi cài `20-soc-nologs.conf` | bộ đếm = 0, `ss` không thấy socket; C18 PASS |
 | D9 | egress-check sau probe và sau reboot | 18/18 PASS |
 | — | Phân giải tên thiết bị `tag:soar` | **để T006** (chưa có thiết bị) |
@@ -61,7 +61,7 @@ ghi rủi ro.
 | D4 cắm NIC khi NoState | ✅ **≤ 61 s** (cận trên, không đo chính xác): NIC cắm 11:43:22Z, probe bắt đầu 11:44:23Z đã thấy `Running Online=True` | `host-run.txt` + dòng 5 probe |
 | D5 DNS ngoài | ✅ cả 4 thất bại | `communications error to 127.0.0.53 / 10.10.40.254 / 192.168.111.2 / 1.1.1.1 … timed out` |
 | D6 100.100.100.100 tên ngoài | ✅ không phân giải | `dig @100.100.100.100 example.com` → `status: SERVFAIL` (trước và sau reboot) |
-| D7 MagicDNS wazuh01 | ✅ | `wazuh01.tailXXXXXX.ts.net. 5 IN A 100.XXX.XXX.XXX`; `resolvectl` → `-- link: tailscale0`; PTR `NOERROR`; tên không tồn tại → `NXDOMAIN` |
+| D7 MagicDNS wazuh01 | ✅ | `<WAZUH_TAILNET_FQDN>. 5 IN A <WAZUH_TAILNET_IP>`; `resolvectl` → `-- link: tailscale0`; PTR `NOERROR`; tên không tồn tại → `NXDOMAIN` |
 | D8 logtail tắt | ✅ | mốc logtail **bật: 6 gói/120 s** tới `199.165.136.0/24:443`; sau `TS_NO_LOGS_NO_SUPPORT=true` (journal `envknob: TS_NO_LOGS_NO_SUPPORT="true"`): restart #2, #3 = **0 gói**; sau reboot `ss` **0 socket**/60 s; 0 dòng JSON logtail phát lại |
 | D9 egress-check | ✅ PASS (18 mục) sau probe và sau reboot | `### KẾT QUẢ: PASS` |
 | — tên `tag:soar` | để T006 | — |
@@ -86,7 +86,7 @@ Câu hỏi: `resolvectl` thấy `100.100.100.100` trên `tailscale0` trong khi c
 `evidence/T008/20261124-1042/t008-probe.txt` bước 11 (10:44:51Z, tailscaled online — bước 10 `online sau 0s`):
 `apt-get update` → `Fetched 29.1 MB in 9s`, exit 0.
 
-Cơ chế (`resolvectl status`, 2026-11-24): `tailscale0` = **`-DefaultRoute`**, DNS Domain chỉ `tailXXXXXX.ts.net` +
+Cơ chế (`resolvectl status`, 2026-11-24): `tailscale0` = **`-DefaultRoute`**, DNS Domain chỉ `<TS_TAILNET>` +
 vùng PTR `~0.e.1.a.c.5.1.1.a.7.d.f.ip6.arpa` → systemd-resolved chỉ gửi tên **tailnet** tới `100.100.100.100`; tên khác
 đi theo link `+DefaultRoute` (`ens32` → `10.10.40.254`, chưa tồn tại). `harden-egress.sh --open-apt` đặt DNS **riêng cho
 link** `ens33` = gateway VMnet8 với routing domain `~.` (ưu tiên hơn mọi link `DefaultRoute`), `--close`/hết giờ

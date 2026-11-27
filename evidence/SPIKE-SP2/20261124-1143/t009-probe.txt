@@ -11,7 +11,7 @@ Link 3 (ens33)
 Link 4 (tailscale0)
 Current DNS Server: 100.100.100.100
        DNS Servers: 100.100.100.100 fd7a:115c:a1e0::53
-        DNS Domain: tailXXXXXX.ts.net ~0.e.1.a.c.5.1.1.a.7.d.f.ip6.arpa
+        DNS Domain: <TS_TAILNET> ~0.e.1.a.c.5.1.1.a.7.d.f.ip6.arpa
 
 === 1. DNS ra ngoài KHÔNG được (kỳ vọng thất bại tất cả) (11:44:23Z)
 $ dig example.com
@@ -64,19 +64,19 @@ control: netmap: got new dial plan from control
 dòng JSON logtail phát lại trong 6 phút: 0
 
 === 5. MagicDNS cho tên của chính wazuh01 (11:50:52Z)
-wazuh01.tailXXXXXX.ts.net: 100.XXX.XXX.XXX                   -- link: tailscale0
+<WAZUH_TAILNET_FQDN>: <WAZUH_TAILNET_IP>                   -- link: tailscale0
 
-$ dig @100.100.100.100 wazuh01.tailXXXXXX.ts.net
+$ dig @100.100.100.100 <WAZUH_TAILNET_FQDN>
 ;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 20447
-wazuh01.tailXXXXXX.ts.net. 5	IN	A	100.XXX.XXX.XXX
+<WAZUH_TAILNET_FQDN>. 5	IN	A	<WAZUH_TAILNET_IP>
 127.0.1.1       wazuh01
-$ dig @100.100.100.100 -x 100.XXX.XXX.XXX
+$ dig @100.100.100.100 -x <WAZUH_TAILNET_IP>
 ;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 20684
-37.229.113.100.in-addr.arpa. 5	IN	PTR	wazuh01.tailXXXXXX.ts.net.
-# Tên thiết bị tag:soar: chưa có thiết bị → để T006 (dig @100.100.100.100 <soar>.tailXXXXXX.ts.net)
-$ dig @100.100.100.100 soar-test.tailXXXXXX.ts.net
+37.229.113.100.in-addr.arpa. 5	IN	PTR	<WAZUH_TAILNET_FQDN>.
+# Tên thiết bị tag:soar: chưa có thiết bị → để T006 (dig @100.100.100.100 <soar>.<TS_TAILNET>)
+$ dig @100.100.100.100 soar-test.<TS_TAILNET>
 ;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 2706
-tailXXXXXX.ts.net.	10	IN	SOA	tailXXXXXX.ts.net. tailXXXXXX.ts.net. 1795521052 10 10 10 10
+<TS_TAILNET>.	10	IN	SOA	<TS_TAILNET>. <TS_TAILNET>. 1795521052 10 10 10 10
 
 === 6. egress-check (online ≤ 60 s) — kỳ vọng 18/18 PASS (11:50:52Z)
 ### egress-check wazuh01 2026-11-24T11:50:52Z

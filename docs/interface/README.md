@@ -55,9 +55,10 @@ def verify(body: bytes, header: str, secret: str) -> bool:
     return hmac.compare_digest(want, header or "")
 ```
 Mock receiver tham khảo (chạy được): [`configs/wazuh/integrations/webhook-mock.py`](../../configs/wazuh/integrations/webhook-mock.py).
-Hiện lab **vẫn** đẩy tới mock HTTP trên loopback của wazuh01 (`http://127.0.0.1:8443/wazuh`, `SOAR_WEBHOOK_MOCK=1`) — mock
-không đi qua tailnet nên không liên quan cổng 443. Chuyển sang SOAR thật: `SOAR_WEBHOOK_URL=https://<IP/FQDN tailnet SOAR>/api/webhook/wazuh`,
-`SOAR_WEBHOOK_CA=<file PEM của CA>`, `SOAR_WEBHOOK_MOCK=0`, rồi chạy lại `configure.sh` (chưa làm, 2026-11-28).
+**Từ 2026-11-28 lab đẩy tới SOAR thật**: `SOAR_WEBHOOK_URL=https://<SOAR_TAILNET_IP>/api/webhook/wazuh`, `SOAR_WEBHOOK_MOCK=0`,
+CA `SOC-AIsoar-Lab-CA` (`configs/wazuh/soar-ca.pem`). Mock (`http://127.0.0.1:8443/wazuh`) chỉ còn để thử khi `SOAR_WEBHOOK_MOCK=1`.
+Quan sát 2026-11-28 (S1/S2/S5): mọi alert tới SOAR nhận **200**, nhưng lần gửi đầu luôn bị SOAR trả **500** rồi retry mới 200 —
+bên SOAR cần xem; hệ quả phía lab: mỗi alert tốn ~3 s, hàng đợi dồn khi nhiều alert (đo được trễ ~5 phút).
 
 ## 4. Mẫu alert (thật, S1 SQLi — rút gọn)
 

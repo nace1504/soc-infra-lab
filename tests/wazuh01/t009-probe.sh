@@ -15,7 +15,7 @@ CHAIN="ufw-soc-tailscaled-out"
 get_env() { grep -E "^$1=" "$BASE/.env.wazuh01" | tail -n1 | cut -d= -f2- | tr -d '\r"'; }
 NAT_IF="$(get_env WAZUH_NAT_IFACE)"; ADMIN="$(get_env WAZUH_ADMIN_USER)"
 OUT="$(getent passwd "${SUDO_USER:-$ADMIN}" | cut -d: -f6)/t009-probe.txt"
-FQDN="wazuh01.tailXXXXXX.ts.net"
+FQDN="$(get_env WAZUH_TAILNET_FQDN)"; [[ -n "$FQDN" ]] || { echo "thiếu WAZUH_TAILNET_FQDN trong .env.wazuh01"; exit 1; }   # không hardcode (2026-11-28)
 mask() { sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}:[0-9]+ \(stun\)/<public-ip>:<port> (stun)/g; s/(v4a|v6a)=[^ ,]+/\1=<masked>/g; s/MAC=[0-9a-f:]+/MAC=<masked>/g'; }
 sec() { echo; echo "=== $* ($(date -u +%T)Z)"; }
 online() { tailscale status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"].get("Online"))' 2>/dev/null || echo False; }
@@ -76,8 +76,8 @@ resolvectl query "$FQDN" 2>&1 | head -2
 dns @100.100.100.100 "$FQDN"
 getent hosts wazuh01 || echo "getent hosts wazuh01: không phân giải (search domain)"
 dns @100.100.100.100 -x "$(tailscale ip -4 2>/dev/null | head -1)"
-echo "# Tên thiết bị tag:soar: chưa có thiết bị → để T006 (dig @100.100.100.100 <soar>.tailXXXXXX.ts.net)"
-dns @100.100.100.100 soar-test.tailXXXXXX.ts.net
+echo "# Tên thiết bị tag:soar: chưa có thiết bị → để T006 (dig @100.100.100.100 <soar>.${FQDN#wazuh01.})"
+dns @100.100.100.100 soar-test.${FQDN#wazuh01.}
 
 sec "6. egress-check (online ≤ 60 s) — kỳ vọng 18/18 PASS"
 "$EC" --require-online 60; echo "→ egress-check exit=$?"

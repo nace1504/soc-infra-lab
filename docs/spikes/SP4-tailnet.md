@@ -4,7 +4,7 @@
 
 ## Giới hạn gói miễn phí
 
-Nguồn: Admin console → **Billing → Usage** của tailnet `tailXXXXXX.ts.net` (không phải trang giá công khai)
+Nguồn: Admin console → **Billing → Usage** của tailnet `<TS_TAILNET>` (không phải trang giá công khai)
 · **Ngày đọc**: 2026-11-24 · Ảnh: `evidence/SPIKE-SP4/20261124-1700/pricing.png`
 
 | Mục | Giá trị đọc được | Đủ cho đồ án? |
@@ -22,7 +22,7 @@ tốn seat nếu thành viên SOAR đăng nhập bằng tài khoản riêng vào
 
 ## Kết quả T004 (2026-11-24)
 
-- Tailnet `tailXXXXXX.ts.net` **dùng lại từ dự án cũ**, đã dọn: thành viên cũ Suspended (nhãn "Suspended" thấy rõ
+- Tailnet `<TS_TAILNET>` **dùng lại từ dự án cũ**, đã dọn: thành viên cũ Suspended (nhãn "Suspended" thấy rõ
   trong `users-suspended.png`, chụp lại 2026-11-24), auth key Reusable cũ revoke, Machines trống
   (`evidence/T004/20261124-0943/{users-suspended,keys-clean,machines-empty}.png`).
 - Policy `configs/tailscale/policy.hujson` (render từ `.env`) **Save thành công**, server chạy **3 khối `tests`
@@ -71,8 +71,8 @@ default route (không dùng `vmrun readVariable` — SP5).
 | Không quảng bá route / exit node | ✅ ĐẠT | `AdvertiseRoutes: null`; `PrimaryRoutes: None`; API: `advertisedRoutes: None`, `enabledRoutes: None` |
 | Không nhận route / không dùng exit node | ✅ ĐẠT | `RouteAll: false`; `ExitNodeID: ""`; `ExitNodeIP: ""`; bảng 52 chỉ có `100.100.100.100` và `fd7a:115c:a1e0::53` (DNS), không subnet |
 | Không Tailscale SSH | ✅ ĐẠT | `RunSSH: false` |
-| MagicDNS / accept-dns | ✅ ĐẠT | `CorpDNS: true`; `MagicDNSSuffix: tailXXXXXX.ts.net`; `resolvectl query wazuh01.tailXXXXXX.ts.net` → `100.XXX.XXX.XXX -- link: tailscale0`; `tailscale0` DNS `100.100.100.100` |
-| `tailscale status` | ✅ ĐẠT | `BackendState: Running`, `Self.Online: True`, `Peers: 0`; `100.XXX.XXX.XXX  wazuh01  wazuh01.tailXXXXXX.ts.net  linux` |
+| MagicDNS / accept-dns | ✅ ĐẠT | `CorpDNS: true`; `MagicDNSSuffix: <TS_TAILNET>`; `resolvectl query <WAZUH_TAILNET_FQDN>` → `<WAZUH_TAILNET_IP> -- link: tailscale0`; `tailscale0` DNS `100.100.100.100` |
+| `tailscale status` | ✅ ĐẠT | `BackendState: Running`, `Self.Online: True`, `Peers: 0`; `<WAZUH_TAILNET_IP>  wazuh01  <WAZUH_TAILNET_FQDN>  linux` |
 | Phiên bản | 1.104.7, `apt-mark hold` | `tailscale 1.104.7 hold ok installed` → `docs/versions.md` |
 | Không chạy như operator | ✅ | `OperatorUser: null` |
 | Auth key không còn trên VM | ✅ | đếm chuỗi `tskey-`: `~/.bash_history` 0, `ps` 0, `/proc/*/environ` 0, `/etc` (đọc được) 0, `journalctl -b` 0, `/var/log` 0, `/opt/soc-lab` 0 chuỗi dạng khoá; `/var/lib/tailscale` root-only không đọc được — `tailscaled` không lưu auth key và key đã `invalid` nên không còn giá trị |
@@ -92,7 +92,7 @@ kết nối mới (carrier 0 suốt từ 10:09:42Z).
 | B2 | Thiết bị thử `tag:soar` (máy nhóm SOAR hoặc laptop riêng) cài Tailscale, join bằng B1, online cùng lúc với `wazuh01` | nhóm SOAR / chủ dự án | **CHẶN** | cũng là phần còn thiếu của T005 ("`tailscale status` cả hai đầu") |
 | B3 | Quyết định thứ tự: `wazuh01` phải online suốt T006 (NIC NAT kết nối 15–30 phút). Trước T008 = cửa sổ **không có egress filter** dài; sau T008 = có bộ lọc | chủ dự án | **quyết định** | khuyến nghị: làm T006 **sau T008** (đổi thứ tự SP4 → SP1 trong tasks.md) |
 | B4 | Listener tạm trên `wazuh01`: 55000/9200 (python, không cần root), 22 (sshd sẵn có), 443/1514 (cần root) | chủ dự án (sudo) | có | nếu ufw đã bật: [T1] chỉ cho 55000/9200 vào → deny 22/443/1514 bị chặn ở **cả** ACL lẫn ufw (và K2: ts-input có thể bỏ qua ufw) — ghi cả hai lớp vào kết quả |
-| B5 | Listener webhook `${SOAR_WEBHOOK_PORT}` (8443 **tạm**) trên thiết bị `tag:soar` để thử luồng `tag:wazuh → tag:soar` | nhóm SOAR | có | xác nhận cổng (D3) trước; đổi cổng → render + Save policy |
+| B5 | Listener webhook `${SOAR_WEBHOOK_PORT}` (8443 **tạm** *(bản nháp cũ, đã đổi sang 443/HTTPS — 2026-11-28, xem `docs/interface/CHANGELOG.md`)*) trên thiết bị `tag:soar` để thử luồng `tag:wazuh → tag:soar` | nhóm SOAR | có | xác nhận cổng (D3) trước; đổi cổng → render + Save policy |
 | B6 | Script dò: `tests/wazuh01/acl-probe.sh` (phía wazuh01) + lệnh phía SOAR, ghi `evidence/SPIKE-SP4/<ts>/acl-probe.txt` | Claude | không (viết được ngay) | chưa viết |
 | B7 | Giới hạn gói từ **trang giá công khai** (node sharing, tagged device có tính seat không) | chủ dự án | không | T006 yêu cầu; hiện chỉ có trang Billing |
 | B8 | R-T004-1 xoay vòng API token | chủ dự án | không | trước khi chia sẻ repo/nộp báo cáo |

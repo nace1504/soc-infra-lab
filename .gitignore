@@ -6,6 +6,8 @@
 .lab-state/
 *.key
 *.pem
+# CA công khai của nhóm SOAR (chứng chỉ, không có khoá) — commit được
+!configs/wazuh/soar-ca.pem
 *.p12
 *.pfx
 *.kdbx

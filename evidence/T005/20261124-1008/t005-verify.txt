@@ -43,19 +43,19 @@ net.ipv6.conf.all.forwarding = 0
 
 $ tailscale status --json (Self + số peer)
 BackendState: Running
-MagicDNSSuffix: tailXXXXXX.ts.net
-Self.DNSName: wazuh01.tailXXXXXX.ts.net.
+MagicDNSSuffix: <TS_TAILNET>
+Self.DNSName: <WAZUH_TAILNET_FQDN>.
 Self.Tags: ['tag:wazuh']
 Self.Online: True
-Self.TailscaleIPs: ['100.XXX.XXX.XXX', 'fd7a:115c:a1e0::bc37:e526']
+Self.TailscaleIPs: ['<WAZUH_TAILNET_IP>', 'fd7a:115c:a1e0::bc37:e526']
 PrimaryRoutes: None
 Peers: 0
 
 $ tailscale status
-100.XXX.XXX.XXX  wazuh01  wazuh01.tailXXXXXX.ts.net  linux  -  
+<WAZUH_TAILNET_IP>  wazuh01  <WAZUH_TAILNET_FQDN>  linux  -  
 
-$ resolvectl query wazuh01.tailXXXXXX.ts.net (MagicDNS)
-wazuh01.tailXXXXXX.ts.net: 100.XXX.XXX.XXX                   -- link: tailscale0
+$ resolvectl query <WAZUH_TAILNET_FQDN> (MagicDNS)
+<WAZUH_TAILNET_FQDN>: <WAZUH_TAILNET_IP>                   -- link: tailscale0
 
 -- Information acquired via protocol DNS in 3.8ms.
 -- Data is authenticated: no; Data was acquired via local or encrypted transport: no
@@ -64,11 +64,11 @@ wazuh01.tailXXXXXX.ts.net: 100.XXX.XXX.XXX                   -- link: tailscale0
 $ resolvectl status tailscale0 (DNS)
 Current DNS Server: 100.100.100.100
        DNS Servers: 100.100.100.100 fd7a:115c:a1e0::53
-        DNS Domain: tailXXXXXX.ts.net ~0.e.1.a.c.5.1.1.a.7.d.f.ip6.arpa
+        DNS Domain: <TS_TAILNET> ~0.e.1.a.c.5.1.1.a.7.d.f.ip6.arpa
 
 $ ip route show table all | grep -E 'tailscale0' (không nhận route lab/subnet)
 100.100.100.100 dev tailscale0 table 52 
-local 100.XXX.XXX.XXX dev tailscale0 table local proto kernel scope host src 100.XXX.XXX.XXX 
+local <WAZUH_TAILNET_IP> dev tailscale0 table local proto kernel scope host src <WAZUH_TAILNET_IP> 
 fd7a:115c:a1e0::53 dev tailscale0 table 52 metric 1024 pref medium
 fd7a:115c:a1e0::bc37:e526 dev tailscale0 proto kernel metric 256 pref medium
 fe80::/64 dev tailscale0 proto kernel metric 256 pref medium

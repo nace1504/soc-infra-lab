@@ -15,5 +15,6 @@ Thay đổi của contract (`docs/interface/README.md`, `specs/001-soc-infra-lab
 - **ACL tailnet** (`configs/tailscale/policy.hujson`, khớp bản đang lưu trên admin console): `tag:wazuh` → `tag:soar:443`;
   tests deny `tag:soar:8443`, `tag:wazuh:8443`; bỏ deny `tag:soar:443`.
 - Không đổi: header `X-SOC-*`, HMAC-SHA256 raw body, level ≥ 10, retry 2/4/8 s, body = alert JSON.
-- **Chưa áp** (2026-11-28): `SOAR_WEBHOOK_URL` vẫn trỏ mock `http://127.0.0.1:8443/wazuh` (`SOAR_WEBHOOK_MOCK=1`); bản
-  `custom-socwebhook.py` kiểm TLS chưa đồng bộ lên `wazuh01`.
+- ~~**Chưa áp**: `SOAR_WEBHOOK_URL` vẫn trỏ mock; bản `custom-socwebhook.py` kiểm TLS chưa đồng bộ lên `wazuh01`.~~
+  **Đã áp 2026-11-28**: URL thật `https://<SOAR_TAILNET_IP>/api/webhook/wazuh`, `SOAR_WEBHOOK_MOCK=0`, CA `SOC-AIsoar-Lab-CA`
+  (`configs/wazuh/soar-ca.pem`), script mới đã cài; curl `--cacert` → 400 (verify OK); S1/S2/S5 → 200 (lần đầu 500, retry 200).

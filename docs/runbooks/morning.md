@@ -21,17 +21,25 @@ smoke cuối (profile web) S1/S2/S4/S5/S6 lại PASS. Pull API: user Indexer `so
 
 ## Việc bạn làm sáng nay (theo thứ tự)
 1. Khi nhóm SOAR có thiết bị `tag:soar` trên tailnet: điền `.env`
-   `SOAR_WEBHOOK_URL=http://<IP tailnet SOAR>:<SOAR_WEBHOOK_PORT>/<path>`, `SOAR_WEBHOOK_MOCK=0`, rồi:
+   `SOAR_WEBHOOK_URL=https://<SOAR_TAILNET_IP>/api/webhook/wazuh` (HTTPS, cổng 443 = `SOAR_WEBHOOK_PORT`),
+   `SOAR_WEBHOOK_CA=configs/wazuh/soar-ca.pem` (CA của nhóm SOAR — kiểm SHA-256 trước khi dùng; `configure.sh` cài vào
+   `/var/ossec/etc/soar-webhook-ca.pem`), `SOAR_WEBHOOK_MOCK=0`, rồi:
+   > **Thay đổi (2026-11-28)**: bản cũ ghi `http://<IP tailnet SOAR>:<SOAR_WEBHOOK_PORT>/<path>`; nay chỉ `https://` (mock
+   > `http://127.0.0.1` là ngoại lệ duy nhất). **Đã làm 2026-11-28**: webhook thật trỏ SOAR. Kiểm (không `-k`):
+   > `sudo curl -m5 --cacert /var/ossec/etc/soar-webhook-ca.pem -X POST -d '{}' https://<SOAR_TAILNET_IP>/api/webhook/wazuh` → 400.
    ```powershell
    .\scripts\host\sync-to-wazuh01.ps1 -RunRoot t034-run.sh -SudoFromEnv WAZUH01_SUDO_PASSWORD
    ```
-   (NIC NAT của wazuh01 phải nối để webhook/pull qua tailnet chạy: `vmrun -T ws connectNamedDevice D:\VMs\soc-lab\wazuh01\wazuh01.vmx ethernet1`.)
+   ~~(NIC NAT của wazuh01 phải nối để webhook/pull qua tailnet chạy: `vmrun -T ws connectNamedDevice D:\VMs\soc-lab\wazuh01\wazuh01.vmx ethernet1`.)~~
+   **Không còn cần nối NAT thủ công** (2026-11-28): NIC tự nối khi bật, và `sync-to-wazuh01.ps1` ngắt NIC trong lúc chạy rồi
+   **trả về trạng thái cũ** khi xong (trước 2026-11-28 script để ngắt luôn).
    > **Thay đổi (2026-11-27)**: không cần bước này nữa — `wazuh01/ethernet1` **tự nối khi bật** (`startConnected = "TRUE"`, ngoại lệ có chủ đích cho chế độ ổn định); kiểm `ssh nguyen@10.10.40.10 'sudo -n /opt/soc-lab/tests/wazuh01/egress-check.sh'`. Chỉ ngắt tay khi mở cửa sổ provisioning VM khác (`vmrun -T ws disconnectNamedDevice <wazuh01.vmx> ethernet1`).
 2. Giao cho nhóm SOAR qua kênh riêng: `SOAR_API_PASSWORD` (user `soar`), `SOAR_WEBHOOK_SECRET`, `WAZUH_TAILNET_FQDN`; tài liệu `docs/interface/README.md`.
 3. Chạy lại một kịch bản (ví dụ S1) — Git Bash:
    ```bash
    ssh -i ~/.ssh/soc-lab_ed25519 kali@10.10.10.66 "bash scenarios.sh s1"
-   ssh -i ~/.ssh/soc-lab_ed25519 nguyen@10.10.40.10 "tail -3 /var/log/soc-webhook-mock/alerts.jsonl"
+   ssh -i ~/.ssh/soc-lab_ed25519 nguyen@10.10.40.10 "tail -3 /var/log/soc-webhook-mock/alerts.jsonl"   # chỉ khi SOAR_WEBHOOK_MOCK=1
+   # webhook thật (2026-11-28): sudo grep custom-socwebhook /var/ossec/logs/integrations.log | tail
    ```
    Profile AD (S7/S8): tắt web01; trên kali `nmcli con mod lab-vmnet2 ipv4.addresses 10.10.30.66/24 ipv4.gateway 10.10.30.254`,
    tắt kali, đổi `ethernet0.vnet = "VMnet4"` trong `kali01.vmx`, bật dc01 + kali; SSH kali qua `-o HostKeyAlias=10.10.10.66 kali@10.10.30.66`;

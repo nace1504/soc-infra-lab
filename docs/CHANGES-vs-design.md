@@ -23,10 +23,10 @@ Tài liệu ngắn để giải thích trong báo cáo đồ án vì sao hệ th
 - **Khoảng chờ thử lại webhook**: quyết định ghi 1/5/15 s; `configs/wazuh/integrations/custom-socwebhook.py` đang chạy
   trên `wazuh01` chờ **2/4/8 s** (cũng 3 lần thử lại sau lần gửi đầu). Bên nhận không phụ thuộc khoảng chờ. Sửa code thì
   phải đồng bộ lại `wazuh01` (`sync-to-wazuh01.ps1`), chưa làm vì yêu cầu không đổi VM đang chạy.
-- **Webhook đang trỏ mock** (`SOAR_WEBHOOK_MOCK=1`, `127.0.0.1:8443/wazuh`) cho tới khi nhóm SOAR có endpoint thật.
-  Egress/ACL đã ở 443 (2026-11-28) nhưng `SOAR_WEBHOOK_URL` chưa đổi sang `https://…/api/webhook/wazuh`.
-- **`custom-socwebhook.py` bản kiểm TLS bằng CA riêng** (2026-11-28) mới ở repo, **chưa** đồng bộ lên `wazuh01`
-  (bản đang chạy dùng kho CA mặc định của python Wazuh; hiện chỉ gửi HTTP tới mock nên chưa ảnh hưởng).
+- ~~Webhook đang trỏ mock~~ — **đã chuyển sang SOAR thật 2026-11-28** (`https://<SOAR_TAILNET_IP>/api/webhook/wazuh`, CA riêng,
+  script kiểm TLS đã cài trên `wazuh01`). Service `soc-webhook-mock` vẫn chạy trên 127.0.0.1:8443 nhưng không còn được dùng.
+- **SOAR trả 500 ở lần gửi đầu** của mọi alert (retry 2 s → 200): giao được nhưng tốn gấp đôi, hàng đợi integratord dồn
+  (100201 của S5 tới SOAR trễ ~5 phút). Lỗi phía SOAR — chưa sửa.
 
 ## Thứ đã giữ đúng thiết kế
 

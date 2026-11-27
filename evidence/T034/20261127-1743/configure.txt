@@ -1,0 +1,5 @@
+2026-11-27T17:43:30Z configure: CA webhook: subject=CN = SOC-AIsoar-Lab-CA notAfter=Nov 24 17:17:47 2036 GMT
+CHANGED
+2026-11-27T17:43:30Z configure: integration custom-socwebhook → https://<SOAR_TAILNET_IP>/api/webhook/wazuh (level >= 10)
+2026-11-27T17:44:03Z configure: wazuh-manager active; remoted 514: 10.10.40.10:514
+2026-11-27T17:44:03Z configure: XONG

@@ -3,7 +3,7 @@
 **Không chứa bí mật** (không token, không auth key, không email thật — dùng `<INFRA_ADMIN_LOGIN>`). Ghi mọi
 thiết lập đã đổi so với mặc định. Ảnh: `evidence/T004/20261124-0943/` (email trên ảnh đã che).
 
-**Ngày cấu hình**: 2026-11-24 · **Tailnet**: `tailXXXXXX.ts.net` · **Gói**: Personal (Free) ·
+**Ngày cấu hình**: 2026-11-24 · **Tailnet**: `<TS_TAILNET>` · **Gói**: Personal (Free) ·
 **Đăng nhập quản trị**: qua Google (`<INFRA_ADMIN_LOGIN>`)
 
 Tailnet **dùng lại từ dự án cũ** (không tạo mới), đã dọn trước khi cấu hình: thành viên cũ chuyển Suspended,
@@ -15,7 +15,7 @@ auth key Reusable cũ đã revoke, Machines trống (`machines-empty.png`, `keys
 | Thiết lập | Giá trị | Mặc định? | Ảnh |
 |---|---|---|---|
 | MagicDNS | **bật** (nameserver `100.100.100.100`) | có | `dns.png` |
-| Tên miền tailnet | `tailXXXXXX.ts.net` (cũng là search domain đầu tiên) | — | `dns.png` |
+| Tên miền tailnet | `<TS_TAILNET>` (cũng là search domain đầu tiên) | — | `dns.png` |
 | Global nameservers / Override DNS servers | không đặt / tắt (dùng DNS cục bộ của thiết bị) | có | `dns.png` |
 
 ## 2. Hạn khoá thiết bị (key expiry)
@@ -74,7 +74,7 @@ Giá trị dưới đây lấy từ ảnh console, sẽ thay bằng output `GET 
 {
   "captured_utc": "2026-11-24T09:43:00Z",
   "source": "admin-console-screenshots",
-  "tailnet": "tailXXXXXX.ts.net",
+  "tailnet": "<TS_TAILNET>",
   "plan": "personal-free",
   "dns_preferences": {"magicDNS": true},
   "settings": {

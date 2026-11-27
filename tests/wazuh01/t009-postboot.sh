@@ -5,7 +5,7 @@
 # không có kết nối tới log.tailscale.com (ss, 60 s), egress-check qua sudo -n (NOPASSWD). In ra stdout.
 set -uo pipefail
 LOGNET="${1:?cần dải IP log.tailscale.com}"
-FQDN="wazuh01.tailXXXXXX.ts.net"
+FQDN="${WAZUH_TAILNET_FQDN:-$(tailscale status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')}"   # không hardcode tên tailnet (2026-11-28)
 mask() { sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}:[0-9]+ \(stun\)/<public-ip>:<port> (stun)/g; s/(v4a|v6a)=[^ ,]+/\1=<masked>/g'; }
 sec() { echo; echo "=== $* ($(date -u +%T)Z)"; }
 online() { tailscale status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"].get("Online"))' 2>/dev/null || echo False; }

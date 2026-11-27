@@ -71,7 +71,7 @@ Chụp lúc VM **tắt** (`vmrun stop soft` → `snapshot` → `start`), không 
 | Mục | Trạng thái (thay đổi so với `00-os-installed`) |
 |---|---|
 | Tailscale | 1.104.7 từ `pkgs.tailscale.com` (jammy), `apt-mark hold`; `tailscaled` enabled |
-| Tailnet | `wazuh01.tailXXXXXX.ts.net`, `tag:wazuh`, key expiry disabled (thiết bị tag); prefs: `AdvertiseRoutes: null`, `RouteAll: false`, `RunSSH: false`, `ExitNodeID: ""`, `CorpDNS: true`, `OperatorUser: null` |
+| Tailnet | `<WAZUH_TAILNET_FQDN>`, `tag:wazuh`, key expiry disabled (thiết bị tag); prefs: `AdvertiseRoutes: null`, `RouteAll: false`, `RunSSH: false`, `ExitNodeID: ""`, `CorpDNS: true`, `OperatorUser: null` |
 | Kernel | `net.ipv4.ip_forward = 0`, `net.ipv6.conf.all.forwarding = 0` |
 | Auth key | single-use `kaQ1RNnmCD11CNTRL` đã tiêu thụ lúc join (API: `invalid: true`, `revoked: 2026-11-24T10:09:28Z`); không còn trong history/ps/env/`/etc`/journal/`/var/log` |
 | `/opt/soc-lab` | cài lại bằng `bootstrap-opt.sh` (thêm `scripts/wazuh01/tailscale-join.sh`), `root:root` |
@@ -128,7 +128,7 @@ Lưu ý khi revert: webhook vẫn trỏ mock — đặt `SOAR_WEBHOOK_URL` thậ
 
 - 2026-11-27 14:30 UTC — tắt mềm (`ssh … sudo systemd-run --no-block systemctl poweroff`, tắt ~10 s), sửa `.vmx`, `vmrun start`
 - Sau boot (~45 s tới SSH): `ens33` carrier=1, `192.168.111.10/24`, đúng 1 `default via 192.168.111.2 dev ens33`
-- `tailscale status`: wazuh01 `100.XXX.XXX.XXX` + `soar-virtual-machine` `100.YYY.YYY.YYY`; `tailscale ping 100.YYY.YYY.YYY`:
+- `tailscale status`: wazuh01 `<WAZUH_TAILNET_IP>` + `soar-virtual-machine` `<SOAR_TAILNET_IP>`; `tailscale ping <SOAR_TAILNET_IP>`:
   3/3 pong qua DERP(hkg) 93–390 ms (chưa có kết nối trực tiếp — bình thường dưới bộ lọc egress)
 - `harden-egress.sh --status`: ufw active, `ufw-soc-tailscaled-out` 4 luật, `ufw-soc-egress-window` 0 luật, cửa sổ đóng
 - `egress-check.sh`: **PASS** (C01–C21; C16 `BackendState=Running Online=True`)

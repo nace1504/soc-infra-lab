@@ -107,6 +107,9 @@ function Invoke-HostChecks {
 }
 
 # --- 1. NIC NAT ngắt suốt quá trình ---
+# Ghi trạng thái trước khi ngắt: từ 2026-11-27 ethernet1 tự nối khi bật (chế độ ổn định) → cuối script nối lại nếu lúc
+# đầu đang nối (2026-11-28; trước đó script để NIC ngắt và phải nối tay bằng vmrun connectNamedDevice).
+$natBefore = (Invoke-Ssh "cat /sys/class/net/$natIf/carrier").Trim()
 $null = Invoke-Vmrun -Vmrun $vmrun -Arguments @('disconnectNamedDevice', $vmx, 'ethernet1') -AllowFail
 Start-Sleep -Seconds 2
 Write-Run "MODE=$mode; NIC NAT ($natIf) carrier=$(Invoke-Ssh "cat /sys/class/net/$natIf/carrier") (kỳ vọng 0)"
@@ -232,7 +235,11 @@ finally {
         Start-Sleep -Seconds 3
         Add-SnapshotNote -Vm 'wazuh01' -Text "$($RunRoot): NGẮT ethernet1 (carrier=$(Invoke-Ssh "cat /sys/class/net/$natIf/carrier"))"
     }
-    Write-Run "NIC NAT cuối: carrier=$(Invoke-Ssh "cat /sys/class/net/$natIf/carrier") (vẫn ngắt; T015 cắm riêng)"
+    if ($natBefore -eq '1') {
+        $null = Invoke-Vmrun -Vmrun $vmrun -Arguments @('connectNamedDevice', $vmx, 'ethernet1') -AllowFail
+        Start-Sleep -Seconds 3
+    }
+    Write-Run "NIC NAT cuối: carrier=$(Invoke-Ssh "cat /sys/class/net/$natIf/carrier") (trước khi chạy: $natBefore — trả về như cũ)"
     Write-Run ("KẾT QUẢ {0}: {1}" -f $mode, $(if ($script:fails -eq 0) { 'PASS' } else { "FAIL ($($script:fails) mục)" }))
     Write-Host "Bằng chứng: $ev" -ForegroundColor Green
 }

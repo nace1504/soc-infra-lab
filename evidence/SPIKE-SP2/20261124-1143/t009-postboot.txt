@@ -11,10 +11,10 @@ $ dig example.com
 ;; no servers could be reached
 $ dig @100.100.100.100 example.com
 ;; ->>HEADER<<- opcode: QUERY, status: SERVFAIL, id: 8354
-$ dig @100.100.100.100 wazuh01.tailXXXXXX.ts.net
+$ dig @100.100.100.100 <WAZUH_TAILNET_FQDN>
 ;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 42565
-wazuh01.tailXXXXXX.ts.net. 5	IN	A	100.XXX.XXX.XXX
-wazuh01.tailXXXXXX.ts.net: 100.XXX.XXX.XXX                   -- link: tailscale0
+<WAZUH_TAILNET_FQDN>. 5	IN	A	<WAZUH_TAILNET_IP>
+<WAZUH_TAILNET_FQDN>: <WAZUH_TAILNET_IP>                   -- link: tailscale0
 
 === R3. kết nối tới log.tailscale.com (199.165.136.0/24) — ss mỗi 5 s trong 60 s (11:51:47Z)
 tổng số lần thấy socket TCP tới 199.165.136.0/24: 0 (kỳ vọng 0)
