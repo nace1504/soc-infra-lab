@@ -38,6 +38,8 @@ Chụp lúc VM **tắt** (`vmrun stop soft` → snapshot), `wazuh01-Snapshot3.vm
 | Wazuh | **chưa cài** (T031–T033 chạy từ snapshot này) |
 | Tailscale | 1.104.7 hold, `tag:wazuh`, netfilter off, logtail tắt; khi NIC ngắt sau boot: NoState hoặc Running/offline (C16 chấp nhận cả hai) |
 
+> **Thay đổi (2026-11-27)**: trạng thái hiện hành khác snapshot này — `ethernet1.startConnected = "TRUE"` (NIC NAT tự nối khi bật, xem mục *Ngoại lệ có chủ đích* cuối file). Revert về snapshot sẽ quay lại `FALSE`.
+
 **Phát hiện khi tắt**: `vmrun stop soft` → VMware Tools báo "Initiating halt" (19:07:23Z) nhưng guest **không tự cắt
 nguồn** suốt 20 phút (sshd đã dừng); vmrun tự chuyển **hard powerOff** lúc 19:27:29Z (`vmware.log`:
 `VMAutomation_InitiatePowerOff. Trying hard powerOff`). Snapshot chụp ngay sau đó. Từ nay tắt wazuh01 bằng

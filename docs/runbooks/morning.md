@@ -17,6 +17,7 @@ smoke cuối (profile web) S1/S2/S4/S5/S6 lại PASS. Pull API: user Indexer `so
 | Bỏ qua (đúng phạm vi) | S3; mọi task DEFERRED trong tasks.md |
 
 **VM đang bật**: fw01, wazuh01, web01, kali01 (profile `web`). dc01 tắt. RAM host rất thấp (~150 MB trống) — đóng bớt ứng dụng.
+> **Thay đổi (2026-11-26)**: sau buổi sáng đã tắt lab và chụp `20-demo-ready` cho cả 5 VM. RAM khả dụng host 13,7 GB → chỉ một profile một lúc (`web` hoặc `ad`).
 
 ## Việc bạn làm sáng nay (theo thứ tự)
 1. Khi nhóm SOAR có thiết bị `tag:soar` trên tailnet: điền `.env`
@@ -25,6 +26,7 @@ smoke cuối (profile web) S1/S2/S4/S5/S6 lại PASS. Pull API: user Indexer `so
    .\scripts\host\sync-to-wazuh01.ps1 -RunRoot t034-run.sh -SudoFromEnv WAZUH01_SUDO_PASSWORD
    ```
    (NIC NAT của wazuh01 phải nối để webhook/pull qua tailnet chạy: `vmrun -T ws connectNamedDevice D:\VMs\soc-lab\wazuh01\wazuh01.vmx ethernet1`.)
+   > **Thay đổi (2026-11-27)**: không cần bước này nữa — `wazuh01/ethernet1` **tự nối khi bật** (`startConnected = "TRUE"`, ngoại lệ có chủ đích cho chế độ ổn định); kiểm `ssh nguyen@10.10.40.10 'sudo -n /opt/soc-lab/tests/wazuh01/egress-check.sh'`. Chỉ ngắt tay khi mở cửa sổ provisioning VM khác (`vmrun -T ws disconnectNamedDevice <wazuh01.vmx> ethernet1`).
 2. Giao cho nhóm SOAR qua kênh riêng: `SOAR_API_PASSWORD` (user `soar`), `SOAR_WEBHOOK_SECRET`, `WAZUH_TAILNET_FQDN`; tài liệu `docs/interface/README.md`.
 3. Chạy lại một kịch bản (ví dụ S1) — Git Bash:
    ```bash

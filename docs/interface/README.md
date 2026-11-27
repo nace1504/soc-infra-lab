@@ -3,6 +3,10 @@
 Bản chế độ nhanh (2026-11-26). Giá trị bí mật (mật khẩu, secret HMAC, IP/tên tailnet) **không** nằm trong repo: lấy từ
 chủ dự án (file `.env` của lab) qua kênh riêng.
 
+> **Thay đổi (2026-11-26/27)**: **push webhook là luồng chính**, pull Indexer để đối soát. Phạm vi 7 kịch bản S1, S2,
+> S4–S8 (không có S3). ACL tailnet quản lý tay trong admin console; thiết bị SOAR vào tailnet bằng auth key `tag:soar`.
+> `wazuh01` tự nối NIC NAT khi bật (online liên tục trên tailnet). Không có tài khoản Wazuh API riêng cho SOAR.
+
 ## 1. Địa chỉ và cổng
 
 | Mục | Giá trị |
@@ -35,6 +39,7 @@ Kéo tăng dần: lưu `timestamp` của alert cuối, lần sau dùng `"gt": "<
   - `X-SOC-Signature: sha256=<hex>` — HMAC-SHA256 của **body thô** với khoá `SOAR_WEBHOOK_SECRET`
   - `X-SOC-Timestamp` (Unix giây), `X-SOC-Alert-Id` (= `id` của alert), `X-SOC-Rule-Id`
 - Trả **2xx** = đã nhận. Lỗi mạng hoặc **5xx** → Wazuh thử lại 4 lần (0, 2, 4, 8 s); **4xx** → không thử lại.
+  (= 1 lần gửi + **3 lần thử lại** sau 2, 4, 8 s. *Thay đổi (2026-11-26): quyết định ghi 1/5/15 s; code đang chạy là 2/4/8 s — bên nhận không cần phụ thuộc khoảng chờ.*)
   Có thể nhận trùng khi thử lại → khử trùng theo `X-SOC-Alert-Id`.
 
 Kiểm chữ ký (Python):
@@ -97,6 +102,10 @@ Hiện lab đẩy tới mock trên chính wazuh01 (`http://127.0.0.1:8443/wazuh`
 | S5 quét cổng | 100201 | 10 | fw01 (filterlog) |
 | S6 truy cập trái phép | 100202, 100203 (WAN→INT/SOC), 100204–100206 | 10 | fw01 |
 | S7 brute force AD / S8 thêm Domain Admins | 1003xx (đang làm) | 10 | dc01 |
+| S7 brute force SMB vào AD (`netexec smb`) | 100301 (≥ 8 lần 4625 / 120 s) | 10 | dc01 (Security) |
+| S8 tạo user + thêm Domain Admins (`net rpc`) | 100305 (tạo user, 4720), 100304 (thêm nhóm đặc quyền) | 10 / 12 | dc01 (Security) |
+
+> **Thay đổi (2026-11-26)**: dòng "1003xx (đang làm)" ở trên là bản 2026-11-26 sáng; rule thực tế là hai dòng S7/S8 ngay dưới. 100201 (S5) chỉ tính nguồn WAN-sim `10.10.10.0/24`.
 
 Trường hay dùng: `rule.id`, `rule.level`, `rule.description`, `agent.name`, `data.srcip`, `data.dstip`,
 `data.dstport`, `timestamp` (UTC), `full_log`.

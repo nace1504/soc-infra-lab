@@ -51,6 +51,8 @@ auth key Reusable cũ đã revoke, Machines trống (`machines-empty.png`, `keys
 | soar | auth key | `tag:soar` | — | — | — | — | — | **chưa tạo** — đợi nhóm SOAR sẵn sàng |
 | api | API access token | — | — | — | — | 90 ngày (≈ 2027-02-22) | `k2gK8ZBuNg11CNTRL` | còn hiệu lực — **phải xoay vòng** (R-T004-1) |
 
+> **Thay đổi (2026-11-26/27)**: thiết bị nhóm SOAR (`soar-virtual-machine`) đã vào tailnet bằng auth key gắn `tag:soar` (`tailscale ping` từ wazuh01 OK 2026-11-27). ACL quản lý **tay** trong admin console; `tailscale-policy-apply`/drift (T078/T079) DEFERRED; T006 (kiểm ACL) chưa chạy. Không ghi IP / auth key vào repo.
+
 Trong `.env` (kiểm 2026-11-24, chỉ độ dài/tiền tố): `TS_TAILNET` có (`*.ts.net`), `TS_API_TOKEN` có
 (`tskey-api-…`), `TS_WAZUH_AUTHKEY` có (`tskey-auth-…`), `TS_SOAR_AUTHKEY` trống.
 

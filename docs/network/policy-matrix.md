@@ -28,6 +28,8 @@ không ghi mô tả. Decoder/rule Wazuh phải map UUID → Pxx theo bảng dư�
 | P09 | INT | block | any → any | ✔ | `2f442f0b-2cc0-4865-bcbd-7d3fc2a91106` | 55 | dc01 → web01:22, kali01:22 timeout + log (`…1724`) |
 | P14 | (fw01 tự gửi) | pass | fw01 → `wazuh01` : TCP 514 (syslog BSD/RFC3164) | — | `fae559338f65e11c53669fc3642c93c2` (rule mặc định "pass out" của OPNsense, không phải rule riêng) | 24 | tcpdump em3: SYN fw01 → 10.10.40.10:514, RST (chưa có dịch vụ — T032/T034) (`…1748`) |
 
+> **Thay đổi (2026-11-26)**: alert thực tế của P05 là **100204** (DMZ → Internal); 100203 = WAN → SOC. S6 dùng 100202–100206; 100201 (quét cổng) chỉ tính nguồn WAN-sim. Xem `configs/wazuh/rules/100200-firewall.xml`. Cột bằng chứng chính thức DEFERRED (T069).
+
 Thứ tự hiệu lực: P15 (floating, quick) đứng trước mọi rule interface; trong mỗi interface là thứ tự trong bảng; mọi rule
 `quick` → rule khớp đầu tiên thắng. Mỗi interface kết thúc bằng một rule block-all có log (P02, P06, P09, P13).
 
