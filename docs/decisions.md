@@ -1,0 +1,24 @@
+# Nhật ký quyết định
+
+Mỗi dòng một quyết định đã chốt. Giải thích so với thiết kế: [CHANGES-vs-design.md](CHANGES-vs-design.md).
+
+| Ngày | Quyết định |
+|---|---|
+| 2026-11-25 | wazuh01: Tailscale 1.104.7 (hold), egress chỉ `tailscaled` theo cgroup (R1 + R3), `ip_forward=0`, netfilter-mode off — snapshot `05-egress-hardened`, xoá `03-tailscale-joined` |
+| 2026-11-26 | Phạm vi chế độ nhanh tối giản: 7 kịch bản S1, S2, S4, S5, S6, S7, S8; bỏ S3; chỉ smoke test, log gốc `evidence/raw/`; task không làm ghi DEFERRED |
+| 2026-11-26 | WAF = Nginx :80 → Apache 127.0.0.1:8080 + mod_security2 + OWASP CRS 3.3.2 + DVWA (Ubuntu 22.04 không có ModSecurity cho Nginx); CRS mặc định, không tinh chỉnh, không fail-closed |
+| 2026-11-26 | Rule web: 100101/100110 SQLi, 100103 XSS, 100120 brute force |
+| 2026-11-26 | AD gọn: `corp.internal`, 3 user mẫu + `it_admin`, audit 4625/4720/4728/4732, chỉ agent Wazuh (bỏ Sysmon) |
+| 2026-11-26 | S7 chỉ brute force SMB (bỏ Kerberos) → 100301; S8 `net rpc` thêm user vào Domain Admins → 100305, 100304 |
+| 2026-11-26 | 100201 (quét cổng) chỉ tính nguồn WAN-sim; S6 dùng 100202–100206 |
+| 2026-11-26 | Push webhook là luồng chính, pull Indexer (9200, `wazuh-alerts-*`) để đối soát |
+| 2026-11-26 | Một tài khoản dùng chung `soar`, role `soar_read`; không tài khoản Wazuh API `soar_ro`, không RBAC (T081) |
+| 2026-11-26 | Header webhook `X-SOC-Signature` (sha256=hex, HMAC-SHA256 raw body), `X-SOC-Timestamp`, `X-SOC-Alert-Id`, `X-SOC-Rule-Id` thay `X-Lab-*`; level ≥ 10; thử lại 3 lần khi lỗi mạng/5xx (code: 2/4/8 s); bên nhận dedupe theo Alert-Id |
+| 2026-11-26 | URL webhook = `SOAR_WEBHOOK_URL` trong `.env` (đề xuất `/wazuh`), HTTP qua tailnet; tạm trỏ mock trên wazuh01 |
+| 2026-11-26 | T078 `tailscale-policy-apply` DEFERRED: ACL quản lý tay trong admin console; thiết bị SOAR vào tailnet bằng auth key `tag:soar` |
+| 2026-11-26 | Wazuh 4.14.11 all-in-one, heap Indexer 1g, mật khẩu trong `.env`, ISM 30 ngày, `apt-mark hold` |
+| 2026-11-26 | Sudo trên VM dùng `sudo -S` đọc mật khẩu từ `.env`; wazuh01 chỉ NOPASSWD cho `egress-check.sh` và `harden-egress.sh --status` |
+| 2026-11-26 | Snapshot `20-demo-ready` cho cả 5 VM (tắt, không RAM); không có `20-baseline` |
+| 2026-11-26 | Host RAM khả dụng 13,7 GB: profile `web` hoặc `ad`, không chạy 5 VM cùng lúc; nhóm SOAR chạy máy riêng |
+| 2026-11-27 | wazuh01 NIC NAT `ethernet1.startConnected = TRUE` — ngoại lệ có chủ đích cho chế độ ổn định; ufw/egress không đổi, `egress-check.sh` PASS |
+| 2026-11-27 | Việc còn mở: T006 (kiểm ACL) chưa chạy; T107 gia hạn eval dc01 trước 2027-05-24; T108 (đồng hồ VM) DEFERRED |
