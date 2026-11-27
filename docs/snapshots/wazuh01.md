@@ -113,3 +113,23 @@ Chụp lúc VM **tắt**, không kèm RAM. Tắt sạch bằng `ssh … systemd-
 
 Lưu ý khi revert: webhook vẫn trỏ mock — đặt `SOAR_WEBHOOK_URL` thật + `SOAR_WEBHOOK_MOCK=0` rồi chạy lại
 `t034-run.sh`, và nối lại `ethernet1` nếu cần tailnet (xem `docs/runbooks/morning.md`).
+
+## Ngoại lệ có chủ đích — NIC NAT tự nối khi bật (chế độ ổn định, 2026-11-27)
+
+**Trước đây** mặc định `ethernet1.startConnected = "FALSE"` (NIC NAT ngắt, chỉ nối trong cửa sổ có ghi log hoặc do
+`lab-up.ps1`). **Từ 2026-11-27 14:30 UTC** đổi thành `ethernet1.startConnected = "TRUE"` — đây là **ngoại lệ có chủ
+đích cho chế độ ổn định**: nhóm SOAR cần wazuh01 online liên tục trên tailnet (webhook/pull API) mà không phải
+`connectNamedDevice` tay sau mỗi lần bật. Chỉ áp cho wazuh01; các VM khác giữ mặc định ngắt.
+
+Điều kiện chấp nhận: bộ lọc egress (T013–T016) **không đổi** — ufw/`user.rules`/chain tailscaled giữ nguyên, chỉ
+`tailscaled` (R1/R3) ra được qua `ens33`, cửa sổ provisioning đóng.
+
+- 2026-11-27 14:30 UTC — tắt mềm (`ssh … sudo systemd-run --no-block systemctl poweroff`, tắt ~10 s), sửa `.vmx`, `vmrun start`
+- Sau boot (~45 s tới SSH): `ens33` carrier=1, `192.168.111.10/24`, đúng 1 `default via 192.168.111.2 dev ens33`
+- `tailscale status`: wazuh01 `100.XXX.XXX.XXX` + `soar-virtual-machine` `100.YYY.YYY.YYY`; `tailscale ping 100.YYY.YYY.YYY`:
+  3/3 pong qua DERP(hkg) 93–390 ms (chưa có kết nối trực tiếp — bình thường dưới bộ lọc egress)
+- `harden-egress.sh --status`: ufw active, `ufw-soc-tailscaled-out` 4 luật, `ufw-soc-egress-window` 0 luật, cửa sổ đóng
+- `egress-check.sh`: **PASS** (C01–C21; C16 `BackendState=Running Online=True`)
+
+Quay về mặc định cũ: tắt VM, đặt lại `ethernet1.startConnected = "FALSE"` (hoặc `vmrun disconnectNamedDevice … ethernet1`
+khi đang chạy). Snapshot `20-demo-ready` vẫn chụp với NIC NAT ngắt — revert về nó **không** mang theo ngoại lệ này.

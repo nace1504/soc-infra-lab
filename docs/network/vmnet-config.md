@@ -93,3 +93,14 @@ foreach ($n in '10.10.10.0/24','10.10.20.0/24','10.10.30.0/24') {
 
 Kiểm: `Get-NetRoute -PolicyStore PersistentStore -DestinationPrefix '10.10.*'` — 3 dòng, đều VMnet5
 (`evidence/P3-fw01/20261125-1542/step6-checks.txt`). Mọi thứ khác từ host qua fw01 bị P13 chặn + log.
+
+## NIC NAT (VMnet8) — mặc định ngắt, ngoại lệ wazuh01 (2026-11-27)
+
+Mặc định mọi VM lab có NIC NAT (`ethernet1`) đặt `startConnected = "FALSE"`: chỉ nối trong cửa sổ provisioning có ghi
+log hoặc qua `lab-up.ps1`/`lab-provision.ps1`.
+
+| VM | `ethernet1.startConnected` | Ghi chú |
+|---|---|---|
+| wazuh01 | **`TRUE`** (từ 2026-11-27) | **Ngoại lệ có chủ đích cho chế độ ổn định** (trước đây `FALSE`): giữ wazuh01 online trên tailnet cho nhóm SOAR. Bộ lọc egress T013–T016 không đổi; `egress-check.sh` PASS sau boot — xem `docs/snapshots/wazuh01.md` |
+| web01, kali01 | `FALSE` | mặc định (chỉ cửa sổ provisioning) |
+| fw01, dc01 | — | không có NIC NAT |
