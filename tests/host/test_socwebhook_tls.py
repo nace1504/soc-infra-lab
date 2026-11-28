@@ -15,13 +15,16 @@ Ca kiểm:
   8. 401 (thiếu/sai key)                         → chỉ 1 lần, không thử lại; 400 cũng vậy
   9. 429                                         → thử lại đủ 4 lần
  10. log integrations không chứa secret/X-SOC-Webhook-Key ở mọi ca trên
+ 11. body (2026-11-28): {"source":"wazuh","source_mode":"live","alert":<alert gốc>}; X-SOC-Signature = HMAC của đúng
+     bytes nhận được (bọc), không phải của alert trần; Content-Length khớp
 """
 import hashlib, hmac, http.server, json, os, shutil, ssl, subprocess, sys, tempfile, threading, unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCRIPT = os.path.join(REPO, "configs", "wazuh", "integrations", "custom-socwebhook.py")
 SECRET = "test-secret-" + "x" * 32  # giả, chỉ dùng trong test
-ALERT = {"id": "1795638887.1", "rule": {"id": "100101", "level": 10}, "agent": {"name": "web01"}}
+ALERT = {"id": "1795638887.1", "rule": {"id": "100101", "level": 10, "description": "SQLi thử — mô tả có dấu"},
+         "agent": {"name": "web01"}}
 
 
 def sh(*a, cwd):
@@ -47,7 +50,7 @@ class Receiver:
     """Server nhận webhook tối giản (HTTP hoặc HTTPS) trên 127.0.0.1, cổng ngẫu nhiên."""
 
     def __init__(self, certfile=None, keyfile=None, status=200):
-        self.hits, self.sig_ok, self.headers = 0, [], []
+        self.hits, self.sig_ok, self.headers, self.bodies = 0, [], [], []
         outer = self
 
         class H(http.server.BaseHTTPRequestHandler):
@@ -56,7 +59,8 @@ class Receiver:
                 want = "sha256=" + hmac.new(SECRET.encode(), body, hashlib.sha256).hexdigest()
                 outer.hits += 1
                 outer.sig_ok.append(hmac.compare_digest(want, self.headers.get("X-SOC-Signature", "")))
-                outer.headers.append(self.headers)  # Message: get() không phân biệt hoa thường
+                outer.headers.append(self.headers)
+                outer.bodies.append(body)  # Message: get() không phân biệt hoa thường
                 self.send_response(status); self.end_headers()
 
             def log_message(self, *a):
@@ -191,6 +195,24 @@ class TlsTests(unittest.TestCase):
         finally:
             s.close()
         self.assertEqual(code, 1); self.assertEqual(s.hits, 4); self.assertIn("BỎ sau 4 lần", log)
+
+    def test_11_live_envelope_signed_bytes(self):
+        s = Receiver(self.p("srv.pem"), self.p("srv.key"))
+        try:
+            code, log = self.run_hook(s.url)
+        finally:
+            s.close()
+        self.assertEqual(code, 0, log)
+        raw, h = s.bodies[0], s.headers[0]
+        self.assertEqual(int(h["Content-Length"]), len(raw))
+        env = json.loads(raw.decode("utf-8"))
+        self.assertEqual(set(env), {"source", "source_mode", "alert"})
+        self.assertEqual(env["source"], "wazuh"); self.assertEqual(env["source_mode"], "live")
+        self.assertEqual(env["alert"], ALERT)  # alert gốc nguyên vẹn (rule.id, rule.level, rule.description…)
+        want = "sha256=" + hmac.new(SECRET.encode(), raw, hashlib.sha256).hexdigest()
+        self.assertEqual(h["X-SOC-Signature"], want)  # ký trên bytes thực gửi
+        bare = json.dumps(ALERT, ensure_ascii=False, separators=(",", ":")).encode()
+        self.assertNotEqual(want, "sha256=" + hmac.new(SECRET.encode(), bare, hashlib.sha256).hexdigest())
 
 
 if __name__ == "__main__":

@@ -32,6 +32,12 @@
 > - Thử lại khi lỗi mạng, **429** hoặc 5xx (2/4/8 s); 4xx khác (gồm 401) không thử lại.
 > - Đã cài trên `wazuh01` 2026-11-28; đo S1/S5: SOAR trả **202 ngay lần 1** cho 90/90 alert (xem
 >   `docs/CHANGES-vs-design.md` mục "Kết quả kênh SOAR").
+>
+> **Thay đổi (2026-11-28, sau nữa) — body bọc `live`** (SOAR yêu cầu):
+> - Body = `{"source":"wazuh","source_mode":"live","alert":{<alert Wazuh gốc>}}` thay cho alert trần; `source_mode` luôn
+>   `"live"` (sự kiện thật do agent Wazuh phát hiện). Trường `alert` vẫn đúng [alert.schema.json](./alert.schema.json).
+> - `X-SOC-Signature` tính trên **đúng bytes body đã bọc** (serialize một lần, gửi nguyên chuỗi đó); bên nhận kiểm HMAC
+>   trên bytes thô trước khi parse. Header `X-SOC-Webhook-Key`, `X-SOC-Timestamp`, `X-SOC-Alert-Id`, `X-SOC-Rule-Id` giữ nguyên.
 
 ## Gửi
 
@@ -41,7 +47,7 @@
 | URL | `${SOAR_WEBHOOK_URL}` — mặc định `https://${SOAR_TAILNET_FQDN}:${SOAR_WEBHOOK_PORT}/wazuh/alerts`. `wazuh01` phân giải tên MagicDNS qua Tailscale và gửi thẳng qua `tailscale0` (không relay). HTTPS khuyến nghị (phía SOAR có thể dùng `tailscale cert`); HTTP chấp nhận vì tailnet đã mã hoá đầu-cuối |
 | IP nguồn phía SOAR thấy | IP tailnet của `wazuh01` (`${WAZUH_TAILNET_IP}`) |
 | Điều kiện gửi | `rule.level >= ${SOAR_WEBHOOK_MIN_LEVEL}` (mặc định 8) |
-| Body | một alert, `Content-Type: application/json`, đúng [alert.schema.json](./alert.schema.json) (nguyên văn alert Wazuh) |
+| Body | một alert, `Content-Type: application/json`, đúng [alert.schema.json](./alert.schema.json) (nguyên văn alert Wazuh) — *Thay đổi (2026-11-28): bọc `{"source":"wazuh","source_mode":"live","alert":<alert>}`* |
 | Header | `X-Lab-Alert-Id: <alert.id>`; `X-Lab-Signature: sha256=<hex HMAC-SHA256(SOAR_WEBHOOK_SECRET, raw body)>`; `User-Agent: soc-lab-webhook/1` — *Thay đổi (2026-11-28): thực tế `X-SOC-Signature`, `X-SOC-Webhook-Key: <SOAR_WEBHOOK_SECRET>`, `X-SOC-Timestamp`, `X-SOC-Alert-Id`, `X-SOC-Rule-Id`, `User-Agent: soc-lab-wazuh-webhook/1`* |
 | Timeout | 5 s mỗi lần |
 | Thử lại | 3 lần (1 s, 5 s, 15 s) khi lỗi mạng hoặc mã 5xx; không thử lại khi 4xx — *Thay đổi (2026-11-28): 2/4/8 s; thử lại cả 429; 4xx khác không thử lại* |

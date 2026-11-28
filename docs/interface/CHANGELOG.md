@@ -2,6 +2,16 @@
 
 Thay đổi của contract (`docs/interface/README.md`, `specs/001-soc-infra-lab/contracts/`). Mới nhất ở trên.
 
+## 2026-11-28 — body webhook bọc `source_mode: "live"` (SOAR yêu cầu)
+
+- **Body đổi** từ alert trần sang
+  `{"source":"wazuh","source_mode":"live","alert":{<alert Wazuh gốc: id, rule.id, rule.level, rule.description…>}}`.
+  Lý do: SOAR đang gán `source_mode="simulation"` cho alert không ghi rõ nguồn, nhưng S1/S5… là sự kiện thật do agent Wazuh phát hiện.
+- **Chữ ký**: `X-SOC-Signature` = HMAC-SHA256 trên **đúng bytes của body đã bọc** (serialize một lần, gửi nguyên chuỗi đã ký).
+- **Không đổi**: `X-SOC-Webhook-Key`, `X-SOC-Timestamp` (epoch giây), `X-SOC-Alert-Id`, `X-SOC-Rule-Id` (vẫn lấy từ alert bên trong), retry.
+- Pull từ Indexer (§2) không đổi: vẫn là alert trần.
+- Kiểm: `tests/host/test_socwebhook_tls.py` 10/10 (thêm ca body `live` + ký trên bytes thực gửi). Mock `webhook-mock.py` gỡ lớp `alert`.
+
 ## 2026-11-28 — header `X-SOC-Webhook-Key` (SOAR yêu cầu)
 
 - **Thêm header** `X-SOC-Webhook-Key: <SOAR_WEBHOOK_SECRET>` — cùng khoá dùng ký HMAC. SOAR kiểm cả header này và

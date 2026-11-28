@@ -2,7 +2,9 @@
 """custom-socwebhook — integration Wazuh (integratord) đẩy alert tới webhook của nhóm SOAR (T084).
 
 Wazuh gọi: custom-socwebhook <alert_file> <api_key> <hook_url> [...]
-  - body   : alert JSON nguyên bản (alert_format=json), UTF-8
+  - body   : (2026-11-28, SOAR yêu cầu) JSON bọc, UTF-8, compact:
+             {"source":"wazuh","source_mode":"live","alert":{<alert Wazuh gốc, alert_format=json>}}
+             S1/S5… là sự kiện thật do agent Wazuh phát hiện → luôn "live". Serialize MỘT lần; ký và gửi đúng bytes đó.
   - header : X-SOC-Signature: sha256=<hex HMAC-SHA256(secret=api_key, body)>
              X-SOC-Webhook-Key: <api_key> (2026-11-28, SOAR yêu cầu; thiếu → 401) — cùng khoá ký HMAC, KHÔNG BAO GIỜ ghi log
              X-SOC-Timestamp: <unix giây, số nguyên — không nằm trong chuỗi ký>, X-SOC-Alert-Id: <alert id>,
@@ -60,9 +62,10 @@ def main():
         alert = json.loads(raw)
     except ValueError:
         log("alert không phải JSON"); return 1
-    body = json.dumps(alert, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    envelope = {"source": "wazuh", "source_mode": "live", "alert": alert}
+    body = json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode("utf-8")  # serialize một lần duy nhất
     rid = str(alert.get("rule", {}).get("id", "?")); aid = str(alert.get("id", "?"))
-    sig = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()  # ký đúng bytes `body` gửi đi
+    sig = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()  # ký đúng bytes `body` gửi đi (data=body)
     # X-SOC-Webhook-Key = secret: chỉ nằm trong header gửi đi, không log, không in (log chỉ có rule/alert/HTTP code).
     headers = {"Content-Type": "application/json", "X-SOC-Signature": "sha256=" + sig,
                "X-SOC-Webhook-Key": secret,

@@ -31,21 +31,27 @@ Tài liệu ngắn để giải thích trong báo cáo đồ án vì sao hệ th
 
 ## Kết quả kênh SOAR
 
-Đo bằng `tests/host/soar-latency.sh` (độ trễ = lệnh tấn công trên kali01 → lab nhận 2xx, giây log ±1 s). Trước: 2026-11-27,
-SOAR trả 500 lần đầu ([`evidence/raw/soar-500-first-attempt.txt`](../evidence/raw/soar-500-first-attempt.txt)). Sau:
-2026-11-28 14:15Z, đã có header `X-SOC-Webhook-Key` ([S1](../evidence/raw/soar-latency-s1-after-key-20261128.txt),
-[S5](../evidence/raw/soar-latency-s5-after-key-20261128.txt)); S5 bắn khi hàng đợi của S1 đã rỗng (0 alert chờ).
+Đo bằng `tests/host/soar-latency.sh` (độ trễ = lệnh tấn công trên kali01 → lab nhận 2xx, giây log ±1 s); mỗi lần S5 chỉ
+bắn khi hàng đợi của S1 đã rỗng (0 alert chờ kết quả).
+- **Trước** — 2026-11-27, SOAR trả 500 lần đầu ([`soar-500-first-attempt.txt`](../evidence/raw/soar-500-first-attempt.txt)).
+- **Sau ①** — 2026-11-28 14:15Z, thêm header `X-SOC-Webhook-Key`, body còn là alert trần
+  ([S1](../evidence/raw/soar-latency-s1-after-key-20261128.txt), [S5](../evidence/raw/soar-latency-s5-after-key-20261128.txt)).
+- **Sau ②** — 2026-11-28 14:22Z, body bọc `{"source":"wazuh","source_mode":"live","alert":…}` (bản đang chạy)
+  ([S1](../evidence/raw/soar-latency-s1-live-20261128.txt), [S5](../evidence/raw/soar-latency-s5-live-20261128.txt)).
 
-| Kịch bản | Alert level ≥ 10 | Lần gửi đầu — trước | Lần gửi đầu — sau | Trễ min / trung vị / max — trước | Trễ min / trung vị / max — sau |
-|----------|------------------|---------------------|-------------------|----------------------------------|--------------------------------|
-| S1       | 89 → 89          | 500 × 89 (0 % 2xx)  | **202 × 89 (100 %)** | 6 s / 147 s / 288 s           | **2 s / 19 s / 36 s**          |
-| S5       | 1 → 1 (100201)   | 500 × 1             | **202 × 1 (100 %)**  | 327 s                         | **29 s**                       |
+| Kịch bản | Alert ≥ 10 | 2xx ngay lần 1: trước / ① / ② | Trễ min / trung vị / max — trước | ① key | ② key + `live` |
+|----------|------------|-------------------------------|----------------------------------|-------|----------------|
+| S1       | 89         | 0 % (500 × 89) / **100 %** (202 × 89) / **100 %** (202 × 89) | 6 s / 147 s / 288 s | 2 s / 19 s / 36 s | **4 s / 32 s / 52 s** |
+| S5       | 1 (100201) | 0 % / **100 %** / **100 %**   | 327 s                            | 29 s  | **29 s**       |
 
-- Thời lượng mỗi lần gửi (S1, 89 lần): min 53 ms, trung vị **152 ms**, max 332 ms; không lần nào phải thử lại.
-- S1 trung vị giảm **147 s → 19 s**: hết 500 + chờ 2 s, hàng đợi integratord (gửi tuần tự) xả 89 alert trong ~35 s thay vì ~4,8 phút.
-- S5: alert 100201 sinh ở giây thứ 28 của kịch bản (14:16:49Z), gửi 1 s sau → 29 s là gần như toàn bộ thời gian kịch bản
-  chứ không còn là trễ hàng đợi (trước: 327 s, vì xếp sau backlog của S1/S2).
-- Đo một lần mỗi kịch bản (không phải 3/3); S2 không đo lại.
+- Thời lượng mỗi lần gửi (S1, 89 lần): ① min 53 / trung vị 152 / max 332 ms; ② min 62 / trung vị **223** / max 1850 ms.
+  Không lần nào phải thử lại ở ① và ②.
+- S1 trung vị **147 s → 32 s** (②): hết 500 + chờ 2 s nên integratord (gửi tuần tự) xả 89 alert trong ~50 s thay vì ~4,8 phút.
+  ② chậm hơn ① (19 s → 32 s) vì SOAR trả chậm hơn mỗi lần (trung vị 152 → 223 ms, có lần 1,85 s) — phía SOAR, có thể do
+  xử lý alert `live`; phía lab không đổi gì ngoài body.
+- S5: alert 100201 sinh ở giây ~28 của kịch bản, gửi ~1 s sau → 29 s gần như là thời lượng kịch bản (trước: 327 s, xếp sau backlog).
+- 202 chỉ cho biết SOAR đã nhận; việc SOAR lưu đúng `source_mode="live"` cần nhóm SOAR xác nhận theo `X-SOC-Alert-Id`.
+- Mỗi kịch bản đo một lần (không phải 3/3); S2 không đo lại.
 
 ## Thứ đã giữ đúng thiết kế
 

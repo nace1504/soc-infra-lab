@@ -1,0 +1,9 @@
+2026-11-28T14:21:36Z configure: CA webhook: subject=CN = SOC-AIsoar-Lab-CA notAfter=Nov 24 17:17:47 2036 GMT
+2026-11-28T14:21:36Z configure: integration custom-socwebhook → https://<SOAR_TAILNET_IP>/api/webhook/wazuh (level >= 10)
+2026-11-28T14:22:05Z configure: wazuh-manager active; remoted 514: 10.10.40.10:514
+  ossec.log: 2026/11/28 13:58:30 wazuh-integratord: ERROR: While running custom-socwebhook -> integrations. Output:  
+  ossec.log: 2026/11/28 13:58:30 wazuh-integratord: ERROR: Exit status was: 1
+  ossec.log: 2026/11/28 13:58:31 wazuh-integratord: ERROR: Unable to run integration for custom-socwebhook -> integrations
+  ossec.log: 2026/11/28 13:58:31 wazuh-integratord: ERROR: While running custom-socwebhook -> integrations. Output:  
+  ossec.log: 2026/11/28 13:58:31 wazuh-integratord: ERROR: Exit status was: 1
+2026-11-28T14:22:05Z configure: XONG

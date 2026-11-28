@@ -1,0 +1,18 @@
+2026-11-28T14:21:34Z MODE=run; NIC NAT (ens33) carrier=0 (kỳ vọng 0)
+2026-11-28T14:21:36Z STAGING xong (~/soc-lab-staging)
+2026-11-28T14:21:36Z PHIÊN SSH không tương tác (root, sudo -S từ WAZUH01_SUDO_PASSWORD): t034-run.sh
+2026-11-28T14:22:04Z t034-run.sh exit=0
+2026-11-28T14:22:05Z == Kiểm từ host 10.10.40.1
+2026-11-28T14:22:05Z PASS SSH không khoá: exit 255, 'nguyen@10.10.40.10: Permission denied (publickey).' (kỳ vọng exit 255 + Permission denied (publickey))
+2026-11-28T14:22:05Z   Wazuh đã cài → 443/9200/55000 kỳ vọng OPEN
+2026-11-28T14:22:05Z PASS TCP 10.10.40.10:22    → OPEN     (kỳ vọng OPEN)
+2026-11-28T14:22:05Z PASS TCP 10.10.40.10:443   → OPEN     (kỳ vọng OPEN)
+2026-11-28T14:22:05Z PASS TCP 10.10.40.10:9200  → OPEN     (kỳ vọng OPEN)
+2026-11-28T14:22:05Z PASS TCP 10.10.40.10:55000 → OPEN     (kỳ vọng OPEN)
+2026-11-28T14:22:08Z PASS TCP 10.10.40.10:514   → TIMEOUT  (kỳ vọng TIMEOUT)
+2026-11-28T14:22:11Z PASS TCP 10.10.40.10:1514  → TIMEOUT  (kỳ vọng TIMEOUT)
+2026-11-28T14:22:14Z PASS TCP 10.10.40.10:8080  → TIMEOUT  (kỳ vọng TIMEOUT)
+2026-11-28T14:22:14Z   ghi chú: 514/1514 chỉ mở cho fw01/web01/dc01 → từ host TIMEOUT
+2026-11-28T14:22:14Z PASS Dashboard https://10.10.40.10/ → HTTP 302 (kỳ vọng 200/302)
+2026-11-28T14:22:18Z NIC NAT cuối: carrier=1 (trước khi chạy: 1 — trả về như cũ)
+2026-11-28T14:22:18Z KẾT QUẢ run: PASS

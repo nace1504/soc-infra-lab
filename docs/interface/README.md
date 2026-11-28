@@ -39,7 +39,13 @@ Kéo tăng dần: lưu `timestamp` của alert cuối, lần sau dùng `"gt": "<
 
 ## 3. Push (webhook)
 
-- Method `POST`, `Content-Type: application/json`, body = **alert JSON nguyên bản của Wazuh** (mẫu ở §4).
+- Method `POST`, `Content-Type: application/json`, body = **JSON bọc** *(từ 2026-11-28; trước đó là alert trần)*:
+  ```json
+  {"source":"wazuh","source_mode":"live","alert":{ …alert JSON nguyên bản của Wazuh (mẫu ở §4): id, rule.id, rule.level, rule.description… }}
+  ```
+  `source_mode` luôn là `"live"`: S1–S8 là sự kiện thật do agent Wazuh phát hiện (không phải dữ liệu mô phỏng).
+  Body serialize **một lần** (UTF-8, compact), ký và gửi đúng chuỗi bytes đó → bên nhận kiểm HMAC trên **bytes thô nhận
+  được**, không parse rồi serialize lại.
 - Header:
   - `X-SOC-Signature: sha256=<hex>` — HMAC-SHA256 của **body thô** (đúng các byte đã gửi) với khoá `SOAR_WEBHOOK_SECRET`;
     chuỗi ký **chỉ** là body (timestamp không nằm trong chuỗi ký)
@@ -65,6 +71,8 @@ Quan sát 2026-11-28 (S1/S2/S5): mọi alert tới SOAR nhận **200**, nhưng l
 bên SOAR cần xem; hệ quả phía lab: mỗi alert tốn ~3 s, hàng đợi dồn khi nhiều alert (đo được trễ ~5 phút).
 
 ## 4. Mẫu alert (thật, S1 SQLi — rút gọn)
+
+Đây là giá trị của trường `alert` trong body webhook (§3); pull từ Indexer (§2) trả đúng dạng này, không bọc.
 
 ```json
 {

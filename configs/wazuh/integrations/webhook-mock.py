@@ -3,7 +3,7 @@
 
 Nghe 127.0.0.1:<port> (mặc định 8443, HTTP), nhận POST, kiểm HMAC (X-SOC-Signature = sha256=HMAC(secret, body)),
 ghi mỗi alert một dòng JSONL vào /var/log/soc-webhook-mock/alerts.jsonl:
-  {"recv_utc", "sig_ok", "rule_id", "level", "description", "agent", "srcip", "alert_id"}
+  {"recv_utc", "sig_ok", "source_mode", "rule_id", "level", "description", "agent", "srcip", "alert_id"}
 Trả 200 nếu chữ ký đúng, 401 nếu sai. Secret đọc từ /etc/soc-webhook-mock/secret (600 root, systemd LoadCredential).
 """
 import hashlib, hmac, json, os, sys, time
@@ -25,7 +25,10 @@ class H(BaseHTTPRequestHandler):
             a = json.loads(body)
         except ValueError:
             a = {}
-        rec = {"recv_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "sig_ok": ok,
+        mode = a.get("source_mode") if isinstance(a, dict) else None
+        if isinstance(a, dict) and isinstance(a.get("alert"), dict):  # body bọc (2026-11-28): {"source","source_mode","alert"}
+            a = a["alert"]
+        rec = {"recv_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "sig_ok": ok, "source_mode": mode,
                "rule_id": a.get("rule", {}).get("id"), "level": a.get("rule", {}).get("level"),
                "description": a.get("rule", {}).get("description"), "agent": a.get("agent", {}).get("name"),
                "srcip": a.get("data", {}).get("srcip"), "alert_id": a.get("id")}
