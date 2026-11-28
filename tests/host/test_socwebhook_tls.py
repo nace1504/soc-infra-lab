@@ -11,6 +11,10 @@ Ca kiểm:
   4. https + thiếu file CA                       → exit 1, không mở kết nối
   5. https + 5xx                                 → thử lại đủ 4 lần (TLS vẫn verify mỗi lần)
   6. http (mock)                                 → vẫn gửi được; scheme lạ (ftp) bị từ chối
+  7. header (2026-11-28): X-SOC-Webhook-Key = secret, X-SOC-Timestamp là epoch giây nguyên, chữ ký = HMAC(body nhận được)
+  8. 401 (thiếu/sai key)                         → chỉ 1 lần, không thử lại; 400 cũng vậy
+  9. 429                                         → thử lại đủ 4 lần
+ 10. log integrations không chứa secret/X-SOC-Webhook-Key ở mọi ca trên
 """
 import hashlib, hmac, http.server, json, os, shutil, ssl, subprocess, sys, tempfile, threading, unittest
 
@@ -43,7 +47,7 @@ class Receiver:
     """Server nhận webhook tối giản (HTTP hoặc HTTPS) trên 127.0.0.1, cổng ngẫu nhiên."""
 
     def __init__(self, certfile=None, keyfile=None, status=200):
-        self.hits, self.sig_ok = 0, []
+        self.hits, self.sig_ok, self.headers = 0, [], []
         outer = self
 
         class H(http.server.BaseHTTPRequestHandler):
@@ -52,6 +56,7 @@ class Receiver:
                 want = "sha256=" + hmac.new(SECRET.encode(), body, hashlib.sha256).hexdigest()
                 outer.hits += 1
                 outer.sig_ok.append(hmac.compare_digest(want, self.headers.get("X-SOC-Signature", "")))
+                outer.headers.append(self.headers)  # Message: get() không phân biệt hoa thường
                 self.send_response(status); self.end_headers()
 
             def log_message(self, *a):
@@ -92,9 +97,13 @@ class TlsTests(unittest.TestCase):
         logf = self.p("integrations.log")
         open(logf, "w").close()
         env = dict(os.environ, SOC_WEBHOOK_CA_FILE=self.p(ca), SOC_WEBHOOK_LOG=logf, SOC_WEBHOOK_DELAYS="0,0,0,0")
-        r = subprocess.run([sys.executable, "-I", SCRIPT, self.alert, SECRET, url], env=env, timeout=60)
+        r = subprocess.run([sys.executable, "-I", SCRIPT, self.alert, SECRET, url], env=env, timeout=60,
+                           capture_output=True, text=True)
         with open(logf, encoding="utf-8") as f:
-            return r.returncode, f.read()
+            log = f.read()
+        for out in (log, r.stdout, r.stderr):  # ca 10: secret không bao giờ lọt ra log/stdout/stderr
+            self.assertNotIn(SECRET, out); self.assertNotIn("X-SOC-Webhook-Key", out)
+        return r.returncode, log
 
     def test_1_trusted_ca_ok(self):
         s = Receiver(self.p("srv.pem"), self.p("srv.key"))
@@ -152,6 +161,36 @@ class TlsTests(unittest.TestCase):
         self.assertEqual(code, 0, log); self.assertEqual(s.hits, 1)
         code, log = self.run_hook("ftp://127.0.0.1/x")
         self.assertEqual(code, 1); self.assertIn("không hỗ trợ", log)
+
+    def test_7_headers_key_timestamp_signature(self):
+        s = Receiver(self.p("srv.pem"), self.p("srv.key"))
+        try:
+            code, log = self.run_hook(s.url)
+        finally:
+            s.close()
+        self.assertEqual(code, 0, log); self.assertEqual(s.sig_ok, [True])
+        h = s.headers[0]
+        self.assertEqual(h.get("X-SOC-Webhook-Key"), SECRET)
+        self.assertRegex(h.get("X-SOC-Timestamp", ""), r"^\d{10}$")  # epoch giây, số nguyên
+        self.assertEqual(h.get("X-SOC-Alert-Id"), ALERT["id"]); self.assertEqual(h.get("X-SOC-Rule-Id"), "100101")
+
+    def test_8_4xx_no_retry(self):
+        for status in (401, 400):
+            s = Receiver(self.p("srv.pem"), self.p("srv.key"), status=status)
+            try:
+                code, log = self.run_hook(s.url)
+            finally:
+                s.close()
+            self.assertEqual(code, 1); self.assertEqual(s.hits, 1, f"HTTP {status} bị thử lại")
+            self.assertIn(f"lần 1: HTTP {status}", log); self.assertNotIn("lần 2", log)
+
+    def test_9_429_retries(self):
+        s = Receiver(self.p("srv.pem"), self.p("srv.key"), status=429)
+        try:
+            code, log = self.run_hook(s.url)
+        finally:
+            s.close()
+        self.assertEqual(code, 1); self.assertEqual(s.hits, 4); self.assertIn("BỎ sau 4 lần", log)
 
 
 if __name__ == "__main__":

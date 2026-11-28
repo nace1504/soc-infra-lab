@@ -41,9 +41,13 @@ Kéo tăng dần: lưu `timestamp` của alert cuối, lần sau dùng `"gt": "<
 
 - Method `POST`, `Content-Type: application/json`, body = **alert JSON nguyên bản của Wazuh** (mẫu ở §4).
 - Header:
-  - `X-SOC-Signature: sha256=<hex>` — HMAC-SHA256 của **body thô** với khoá `SOAR_WEBHOOK_SECRET`
-  - `X-SOC-Timestamp` (Unix giây), `X-SOC-Alert-Id` (= `id` của alert), `X-SOC-Rule-Id`
-- Trả **2xx** = đã nhận. Lỗi mạng hoặc **5xx** → Wazuh thử lại 4 lần (0, 2, 4, 8 s); **4xx** hoặc **lỗi chứng chỉ TLS** → không thử lại.
+  - `X-SOC-Signature: sha256=<hex>` — HMAC-SHA256 của **body thô** (đúng các byte đã gửi) với khoá `SOAR_WEBHOOK_SECRET`;
+    chuỗi ký **chỉ** là body (timestamp không nằm trong chuỗi ký)
+  - `X-SOC-Webhook-Key: <SOAR_WEBHOOK_SECRET>` — *(thêm 2026-11-28, theo yêu cầu SOAR)* cùng giá trị với khoá ký HMAC;
+    SOAR kiểm **cả** header này **và** chữ ký, thiếu/sai → **401**. Phía lab không bao giờ ghi giá trị này vào log.
+  - `X-SOC-Timestamp` (Unix epoch **giây**, số nguyên, vd. `1795638887`), `X-SOC-Alert-Id` (= `id` của alert), `X-SOC-Rule-Id`
+- Trả **2xx** = đã nhận. Lỗi mạng, **429** hoặc **5xx** → Wazuh thử lại 4 lần (0, 2, 4, 8 s); **4xx khác** (401, 400, …) hoặc
+  **lỗi chứng chỉ TLS** → không thử lại. *(2026-11-28: thêm 429 vào nhóm thử lại.)*
   (= 1 lần gửi + **3 lần thử lại** sau 2, 4, 8 s. *Thay đổi (2026-11-26): quyết định ghi 1/5/15 s; code đang chạy là 2/4/8 s — bên nhận không cần phụ thuộc khoảng chờ.*)
   Có thể nhận trùng khi thử lại → khử trùng theo `X-SOC-Alert-Id`.
 

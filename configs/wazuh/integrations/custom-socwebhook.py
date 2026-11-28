@@ -4,8 +4,10 @@
 Wazuh gọi: custom-socwebhook <alert_file> <api_key> <hook_url> [...]
   - body   : alert JSON nguyên bản (alert_format=json), UTF-8
   - header : X-SOC-Signature: sha256=<hex HMAC-SHA256(secret=api_key, body)>
-             X-SOC-Timestamp: <unix giây>, X-SOC-Alert-Id: <alert id>, X-SOC-Rule-Id: <rule id>
-  - retry  : 4 lần (0, 2, 4, 8 s) khi lỗi mạng hoặc HTTP >= 500; HTTP 4xx thì không thử lại.
+             X-SOC-Webhook-Key: <api_key> (2026-11-28, SOAR yêu cầu; thiếu → 401) — cùng khoá ký HMAC, KHÔNG BAO GIỜ ghi log
+             X-SOC-Timestamp: <unix giây, số nguyên — không nằm trong chuỗi ký>, X-SOC-Alert-Id: <alert id>,
+             X-SOC-Rule-Id: <rule id>
+  - retry  : 4 lần (0, 2, 4, 8 s) khi lỗi mạng, HTTP 429 hoặc HTTP >= 500; 4xx khác (401, 400, …) thì không thử lại.
   - TLS (2026-11-28): hook_url https:// → kiểm chứng chỉ server CHỈ bằng CA tin cậy của webhook
              (CA_FILE = /var/ossec/etc/soar-webhook-ca.pem, configure.sh cài từ file mà SOAR_WEBHOOK_CA trong .env
              trỏ tới) + kiểm tên/IP trong SAN. Thiếu CA → không gửi. Lỗi chứng chỉ → không thử lại. Không bao giờ
@@ -60,8 +62,10 @@ def main():
         log("alert không phải JSON"); return 1
     body = json.dumps(alert, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     rid = str(alert.get("rule", {}).get("id", "?")); aid = str(alert.get("id", "?"))
-    sig = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+    sig = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()  # ký đúng bytes `body` gửi đi
+    # X-SOC-Webhook-Key = secret: chỉ nằm trong header gửi đi, không log, không in (log chỉ có rule/alert/HTTP code).
     headers = {"Content-Type": "application/json", "X-SOC-Signature": "sha256=" + sig,
+               "X-SOC-Webhook-Key": secret,
                "X-SOC-Timestamp": str(int(time.time())), "X-SOC-Alert-Id": aid, "X-SOC-Rule-Id": rid,
                "User-Agent": "soc-lab-wazuh-webhook/1"}
     for i, delay in enumerate(DELAYS, 1):
@@ -76,7 +80,7 @@ def main():
                 return 0
         except urllib.error.HTTPError as e:
             log(f"rule={rid} alert={aid} lần {i}: HTTP {e.code} ({ms()})")
-            if e.code < 500:
+            if e.code < 500 and e.code != 429:  # 4xx (trừ 429) không thử lại; 429/5xx thử lại
                 return 1
         except Exception as e:  # mạng, timeout, TLS
             reason = getattr(e, "reason", e)

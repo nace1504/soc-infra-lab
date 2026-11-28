@@ -2,6 +2,15 @@
 
 Thay đổi của contract (`docs/interface/README.md`, `specs/001-soc-infra-lab/contracts/`). Mới nhất ở trên.
 
+## 2026-11-28 — header `X-SOC-Webhook-Key` (SOAR yêu cầu)
+
+- **Thêm header** `X-SOC-Webhook-Key: <SOAR_WEBHOOK_SECRET>` — cùng khoá dùng ký HMAC. SOAR kiểm cả header này và
+  `X-SOC-Signature`; thiếu → **401**. Giá trị không bao giờ ghi vào `integrations.log`.
+- **Không đổi chữ ký**: `X-SOC-Signature: sha256=<hex HMAC-SHA256(secret, đúng bytes body đã gửi)>`; timestamp **không**
+  nằm trong chuỗi ký. `X-SOC-Timestamp` = Unix epoch giây (số nguyên).
+- **Retry**: thử lại khi lỗi mạng, **429**, 5xx (2/4/8 s); 4xx khác (gồm 401) **không** thử lại.
+- Kiểm: `tests/host/test_socwebhook_tls.py` 9/9 (header có mặt, 401/400 một lần, 429 thử lại 4 lần, secret không lọt log).
+
 ## 2026-11-28 — webhook chuyển sang HTTPS cổng 443
 
 - **Cổng webhook** `SOAR_WEBHOOK_PORT`: **8443 → 443** (8443 là cổng tạm, nay là "cổng cũ" — bị deny trong tests ACL).
