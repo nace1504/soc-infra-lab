@@ -41,7 +41,7 @@ def load():
             t = dt.datetime.strptime(m[1], "%Y/%m/%d %H:%M:%S").replace(tzinfo=dt.timezone.utc)
             tr.setdefault(m[3], []).append((int(m[4]), t, int(m[6]) if m[6] else None, m[7]))
     return al, tr
-done = lambda tries: tries and (tries[-1][2] is not None and (200 <= tries[-1][2] < 300 or tries[-1][2] < 500) or len(tries) >= 4)
+done = lambda tries: tries and (tries[-1][2] is not None and (200 <= tries[-1][2] < 300 or (tries[-1][2] < 500 and tries[-1][2] != 429)) or len(tries) >= 4)
 end = time.time() + wait
 while True:
     al, tr = load()
@@ -71,7 +71,7 @@ case "$MODE" in
   run)
     S="${2:?s1|s5}"
     out="$(ssh "${O[@]}" "$(g SSH_TARGET_KALI01)" "bash ~/scenarios.sh $S" 2>&1)"; echo "$out" | grep -E '^###'
-    start="$(grep -oE '^### [a-z0-9]+ bắt đầu [0-9TZ:-]+' <<<"$out" | awk '{print $4}')"
+    start="$(grep -oE '^### [a-z0-9]+ bắt đầu [0-9TZ:-]+' <<<"$out" | awk '{print $NF}')"
     [[ -n "$start" ]] || { echo "không đọc được mốc bắt đầu từ kali01"; exit 1; }
     echo "mốc lệnh tấn công (kali01, UTC): $start — chờ alert gửi xong (≤ 600 s)…"
     sleep 20; remote "$start" "" 600 ;;

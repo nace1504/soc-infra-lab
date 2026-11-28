@@ -1,0 +1,9 @@
+### s5 bắt đầu 2026-11-28T14:16:21Z từ kali 10.10.10.66/24
+### s5 kết thúc 2026-11-28T14:16:56Z
+mốc lệnh tấn công (kali01, UTC): 2026-11-28T14:16:21Z — chờ alert gửi xong (≤ 600 s)…
+alert level ≥ 10 từ 2026-11-28T14:16:21Z: 1; chưa có kết quả cuối: 0
+X-SOC-Alert-Id         rule   lv  alert tạo    các lần gửi (giờ log, HTTP, ms)                      trễ tấn công→2xx
+1795875409.204866      100201 10  14:16:49.246 #1 14:16:50 202 224ms                                29 s
+lần gửi đầu theo HTTP: 202: 1
+tới SOAR 2xx: 1/1; trễ tấn công→2xx: min 29 s, trung vị 29 s, max 29 s (giây log, ±1 s)
+KẾT LUẬN lần đầu: KHÔNG còn 500

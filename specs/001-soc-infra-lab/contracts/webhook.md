@@ -23,6 +23,15 @@
 >   không gửi; lỗi chứng chỉ → không thử lại. Kiểm thử cục bộ: `tests/host/test_socwebhook_tls.py`.
 > - Egress `wazuh01` (ufw [T2]): ra `tailscale0` chỉ tcp 443 tới dải tailnet `100.64.0.0/10` (v4) / `fd7a:115c:a1e0::/48` (v6).
 > - Ví dụ `Host: …:8443` và `POST /wazuh/alerts` bên dưới là bản nháp cũ; thực tế: `POST /api/webhook/wazuh`, cổng 443.
+>
+> **Thay đổi (2026-11-28, sau) — header `X-SOC-Webhook-Key`** (SOAR yêu cầu; [CHANGELOG](../../../docs/interface/CHANGELOG.md)):
+> - Thêm **`X-SOC-Webhook-Key: <SOAR_WEBHOOK_SECRET>`** (cùng khoá ký HMAC). Bên nhận kiểm **cả** header này **và**
+>   `X-SOC-Signature`; thiếu/sai → `401`. Phía lab không ghi giá trị này vào log.
+> - Chữ ký không đổi: HMAC-SHA256 của **đúng bytes body đã gửi**; `X-SOC-Timestamp` (epoch giây, số nguyên) **không**
+>   nằm trong chuỗi ký.
+> - Thử lại khi lỗi mạng, **429** hoặc 5xx (2/4/8 s); 4xx khác (gồm 401) không thử lại.
+> - Đã cài trên `wazuh01` 2026-11-28; đo S1/S5: SOAR trả **202 ngay lần 1** cho 90/90 alert (xem
+>   `docs/CHANGES-vs-design.md` mục "Kết quả kênh SOAR").
 
 ## Gửi
 
@@ -33,15 +42,16 @@
 | IP nguồn phía SOAR thấy | IP tailnet của `wazuh01` (`${WAZUH_TAILNET_IP}`) |
 | Điều kiện gửi | `rule.level >= ${SOAR_WEBHOOK_MIN_LEVEL}` (mặc định 8) |
 | Body | một alert, `Content-Type: application/json`, đúng [alert.schema.json](./alert.schema.json) (nguyên văn alert Wazuh) |
-| Header | `X-Lab-Alert-Id: <alert.id>`; `X-Lab-Signature: sha256=<hex HMAC-SHA256(SOAR_WEBHOOK_SECRET, raw body)>`; `User-Agent: soc-lab-webhook/1` |
+| Header | `X-Lab-Alert-Id: <alert.id>`; `X-Lab-Signature: sha256=<hex HMAC-SHA256(SOAR_WEBHOOK_SECRET, raw body)>`; `User-Agent: soc-lab-webhook/1` — *Thay đổi (2026-11-28): thực tế `X-SOC-Signature`, `X-SOC-Webhook-Key: <SOAR_WEBHOOK_SECRET>`, `X-SOC-Timestamp`, `X-SOC-Alert-Id`, `X-SOC-Rule-Id`, `User-Agent: soc-lab-wazuh-webhook/1`* |
 | Timeout | 5 s mỗi lần |
-| Thử lại | 3 lần (1 s, 5 s, 15 s) khi lỗi mạng hoặc mã 5xx; không thử lại khi 4xx |
+| Thử lại | 3 lần (1 s, 5 s, 15 s) khi lỗi mạng hoặc mã 5xx; không thử lại khi 4xx — *Thay đổi (2026-11-28): 2/4/8 s; thử lại cả 429; 4xx khác không thử lại* |
 | Thất bại | ghi `/var/ossec/logs/integrations.log` → rule 100405; alert vẫn còn trong Indexer để pull |
 
 ## Phía nhận (nhóm SOAR/AI) phải
 
 1. Kiểm `X-Lab-Signature` bằng so sánh thời gian hằng (constant-time); sai → `401`.
    > **Thay đổi (2026-11-26)**: header là `X-SOC-Signature`.
+   > **Thay đổi (2026-11-28)**: kiểm thêm `X-SOC-Webhook-Key` (= `SOAR_WEBHOOK_SECRET`, so sánh constant-time); thiếu/sai → `401`.
 2. Trả `2xx` trong ≤ 5 s (xử lý bất đồng bộ nếu lâu).
 3. Khử trùng lặp theo `X-Lab-Alert-Id` (có thể nhận lại khi thử lại).
    > **Thay đổi (2026-11-26)**: header là `X-SOC-Alert-Id`.

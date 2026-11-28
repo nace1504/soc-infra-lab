@@ -25,8 +25,27 @@ Tài liệu ngắn để giải thích trong báo cáo đồ án vì sao hệ th
   phải đồng bộ lại `wazuh01` (`sync-to-wazuh01.ps1`), chưa làm vì yêu cầu không đổi VM đang chạy.
 - ~~Webhook đang trỏ mock~~ — **đã chuyển sang SOAR thật 2026-11-28** (`https://<SOAR_TAILNET_IP>/api/webhook/wazuh`, CA riêng,
   script kiểm TLS đã cài trên `wazuh01`). Service `soc-webhook-mock` vẫn chạy trên 127.0.0.1:8443 nhưng không còn được dùng.
-- **SOAR trả 500 ở lần gửi đầu** của mọi alert (retry 2 s → 200): giao được nhưng tốn gấp đôi, hàng đợi integratord dồn
-  (100201 của S5 tới SOAR trễ ~5 phút). Lỗi phía SOAR — chưa sửa.
+- ~~**SOAR trả 500 ở lần gửi đầu** của mọi alert (retry 2 s → 200): giao được nhưng tốn gấp đôi, hàng đợi integratord dồn
+  (100201 của S5 tới SOAR trễ ~5 phút). Lỗi phía SOAR — chưa sửa.~~ **Hết 2026-11-28**: sau khi lab gửi thêm
+  `X-SOC-Webhook-Key`, SOAR trả 202 ngay lần 1 — xem mục "Kết quả kênh SOAR".
+
+## Kết quả kênh SOAR
+
+Đo bằng `tests/host/soar-latency.sh` (độ trễ = lệnh tấn công trên kali01 → lab nhận 2xx, giây log ±1 s). Trước: 2026-11-27,
+SOAR trả 500 lần đầu ([`evidence/raw/soar-500-first-attempt.txt`](../evidence/raw/soar-500-first-attempt.txt)). Sau:
+2026-11-28 14:15Z, đã có header `X-SOC-Webhook-Key` ([S1](../evidence/raw/soar-latency-s1-after-key-20261128.txt),
+[S5](../evidence/raw/soar-latency-s5-after-key-20261128.txt)); S5 bắn khi hàng đợi của S1 đã rỗng (0 alert chờ).
+
+| Kịch bản | Alert level ≥ 10 | Lần gửi đầu — trước | Lần gửi đầu — sau | Trễ min / trung vị / max — trước | Trễ min / trung vị / max — sau |
+|----------|------------------|---------------------|-------------------|----------------------------------|--------------------------------|
+| S1       | 89 → 89          | 500 × 89 (0 % 2xx)  | **202 × 89 (100 %)** | 6 s / 147 s / 288 s           | **2 s / 19 s / 36 s**          |
+| S5       | 1 → 1 (100201)   | 500 × 1             | **202 × 1 (100 %)**  | 327 s                         | **29 s**                       |
+
+- Thời lượng mỗi lần gửi (S1, 89 lần): min 53 ms, trung vị **152 ms**, max 332 ms; không lần nào phải thử lại.
+- S1 trung vị giảm **147 s → 19 s**: hết 500 + chờ 2 s, hàng đợi integratord (gửi tuần tự) xả 89 alert trong ~35 s thay vì ~4,8 phút.
+- S5: alert 100201 sinh ở giây thứ 28 của kịch bản (14:16:49Z), gửi 1 s sau → 29 s là gần như toàn bộ thời gian kịch bản
+  chứ không còn là trễ hàng đợi (trước: 327 s, vì xếp sau backlog của S1/S2).
+- Đo một lần mỗi kịch bản (không phải 3/3); S2 không đo lại.
 
 ## Thứ đã giữ đúng thiết kế
 
