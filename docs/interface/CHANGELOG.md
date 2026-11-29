@@ -2,6 +2,30 @@
 
 Thay đổi của contract (`docs/interface/README.md`, `specs/001-soc-infra-lab/contracts/`). Mới nhất ở trên.
 
+## 2026-11-29 — Active Response `firewall-drop` cho web01 + webhook kết quả AR
+
+- **Khối `<active-response>`** (manager): `command=firewall-drop`, `location=defined-agent`, `agent_id=001`, `timeout=900`.
+  Không có `<level>/<rules_id>/<rules_group>` → không tự kích hoạt theo alert; chỉ chạy khi SOAR gọi API.
+  `ar.conf` có `firewall-drop900 - firewall-drop - 900` (đã đồng bộ xuống web01).
+- **Gọi chặn**: `PUT /active-response?agents_list=001`
+  body `{"command":"firewall-drop","arguments":[],"alert":{"data":{"srcip":"<IP>"}}}`.
+  - IP **phải** ở `alert.data.srcip`. `arguments` chỉ vào `parameters.extra_args`, firewall-drop bỏ qua.
+  - Không dùng `"!firewall-drop"` nữa (dạng đó không có timeout: không tự gỡ, gọi lại thì rule iptables bị nhân đôi).
+  - Chưa có khối này thì `"firewall-drop"` → lỗi 1652.
+  - API trả `error:0` chỉ có nghĩa là **đã gửi** tới agent, không có nghĩa là đã chặn.
+- **Vòng đời** (đo 2026-11-29): chặn → iptables `INPUT`/`FORWARD -s <IP>/32 -j DROP` + rule **651**. Gọi lại khi đang chặn →
+  execd `abort` (không nhân đôi) nhưng **651 vẫn bắn** và **đồng hồ 900 s đặt lại từ lần gọi sau**.
+  Hết hạn → execd tự gỡ + rule **652**.
+- **Rule mới 100150** (level 3, `configs/wazuh/rules/100100-web.xml`, cha 650 / decoder `ar_log_json`):
+  "firewall-drop thất bại — không đọc được srcip". Bắn khi message không có `alert.data.srcip`. Đi kèm (cùng giây) là
+  một alert 651 **không có `data.srcip`** (vì 651 khớp dòng JSON `"command":"add"` trước khi script kiểm IP).
+- **Khối `<integration>` thứ hai** của `custom-socwebhook`: cùng URL/khoá/HMAC, lọc `<rule_id>651,652,100150</rule_id>`,
+  không có `<level>`. Khối cũ `<level>10</level>` giữ nguyên. Body/header không đổi.
+- **Trường cho SOAR**: IP = `alert.data.srcip` (651/652 khi chặn/gỡ thật; còn có ở
+  `alert.data.parameters.alert.data.srcip`). Agent = `alert.agent.name` / `alert.agent.id`.
+  Alert 100150 **không có** `data`; alert 651 đi kèm chỉ có `data.parameters.extra_args`.
+- RBAC Wazuh không lọc được theo tên lệnh (chỉ `agent:id`/`agent:group`). Chưa tạo user/role cho SOAR.
+
 ## 2026-11-28 — body webhook bọc `source_mode: "live"` (SOAR yêu cầu)
 
 - **Body đổi** từ alert trần sang

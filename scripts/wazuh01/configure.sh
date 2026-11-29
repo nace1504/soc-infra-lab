@@ -3,7 +3,8 @@
 # KHÔNG cần Internet. Không in bí mật (secret webhook nằm trong ossec.conf 640 root:wazuh và /etc/soc-webhook-mock).
 #   - <remote> syslog TCP 514 chỉ từ fw01 (10.10.40.254)
 #   - rule/decoder của lab: configs/wazuh/rules/*.xml → /var/ossec/etc/rules/, decoders/*.xml → /var/ossec/etc/decoders/
-#   - integration custom-socwebhook (HMAC + retry) cho alert level >= 10 tới SOAR_WEBHOOK_URL
+#   - integration custom-socwebhook (HMAC + retry) tới SOAR_WEBHOOK_URL: khối 1 alert level >= 10; khối 2 rule_id 651,652,100150
+#   - active-response firewall-drop (agent 001, timeout 900 s), chỉ kích hoạt qua API PUT /active-response
 #   - SOAR_WEBHOOK_MOCK=1: mock receiver 127.0.0.1:8443 (systemd, Restart=always, bật khi boot)
 #   - SOAR_WEBHOOK_URL https:// (2026-11-28): CA tin cậy của webhook $CW/soar-webhook-ca.pem (sync-to-wazuh01.ps1 chép từ
 #     file mà SOAR_WEBHOOK_CA trong .env host trỏ tới) → /var/ossec/etc/soar-webhook-ca.pem root:wazuh 640. Thiếu → dừng.
@@ -75,6 +76,8 @@ if ! cmp -s "$CW/integrations/custom-socwebhook.py" /var/ossec/integrations/cust
 fi
 python3 - "$O" "$URL" "$SEC" <<'PY'
 import sys, re; p,url,sec=sys.argv[1:4]; s=open(p).read()
+# Khối 1: alert phát hiện (level >= 10). Khối 2 (2026-11-29): kết quả Active Response firewall-drop
+# (651 chặn, 652 gỡ, 100150 thất bại vì thiếu srcip) — các rule level 3 nên lọc theo rule_id, không theo level.
 blk=f'''  <integration>
     <name>custom-socwebhook</name>
     <hook_url>{url}</hook_url>
@@ -82,13 +85,38 @@ blk=f'''  <integration>
     <level>10</level>
     <alert_format>json</alert_format>
   </integration>
+  <integration>
+    <name>custom-socwebhook</name>
+    <hook_url>{url}</hook_url>
+    <api_key>{sec}</api_key>
+    <rule_id>651,652,100150</rule_id>
+    <alert_format>json</alert_format>
+  </integration>
 '''
 s2=re.sub(r'  <integration>\s*<name>custom-socwebhook</name>.*?</integration>\n', '', s, flags=re.S)
 s2=s2.replace('</ossec_config>', blk+'</ossec_config>', 1)
 if s2!=s: open(p,'w').write(s2); print('CHANGED')
 PY
-log "integration custom-socwebhook → ${URL%%\?*} (level >= 10)"
+log "integration custom-socwebhook → ${URL%%\?*} (level >= 10; rule_id 651,652,100150)"
 changed=1
+
+# 3b. Active Response firewall-drop cho web01 (2026-11-29): chỉ để SOAR gọi qua PUT /active-response
+# ("command":"firewall-drop" → ar.conf "firewall-drop900"); execd tự gỡ sau 900 s và không chặn trùng.
+# Không đặt <level>/<rules_id>/<rules_group> → không tự kích hoạt theo alert nào.
+python3 - "$O" <<'PY'
+import sys, re; p=sys.argv[1]; s=open(p).read()
+blk='''  <active-response>
+    <command>firewall-drop</command>
+    <location>defined-agent</location>
+    <agent_id>001</agent_id>
+    <timeout>900</timeout>
+  </active-response>
+'''
+s2=re.sub(r'  <active-response>\s*<command>firewall-drop</command>.*?</active-response>\n', '', s, flags=re.S)
+s2=s2.replace('</ossec_config>', blk+'</ossec_config>', 1)
+if s2!=s: open(p,'w').write(s2); print('CHANGED')
+PY
+log "active-response firewall-drop → agent 001, timeout 900 s (chỉ qua API)"
 
 # 4. mock receiver (chỉ khi SOAR_WEBHOOK_MOCK=1)
 if [[ "$MOCK" == 1 ]]; then
