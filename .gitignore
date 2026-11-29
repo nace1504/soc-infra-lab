@@ -31,3 +31,6 @@ evidence/**/raw-secrets/
 *.lck
 Thumbs.db
 desktop.ini
+
+# Lần chạy T034 2026-11-29 (triển khai Active Response): log configure có IP tailnet thật của SOAR — không commit
+evidence/T034/20261129-1616/
