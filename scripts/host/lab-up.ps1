@@ -11,6 +11,7 @@
     5. Kết nối wazuh01/ethernet1 (vmrun connectNamedDevice).
     6. Chạy egress-check trong wazuh01 qua SSH (cgroup egress, ip_forward=0, prefs Tailscale, ufw khớp repo).
     7. Chạy lab-netcheck.ps1 -Mode Run.
+    8. kali01 lab-vmnet4 (eth2): profile ad → nmcli up; profile khác → down (idempotent, qua sudo -n hẹp).
   Nếu bước 6 hoặc 7 FAIL: NGẮT wazuh01/ethernet1 và dừng với lỗi (thiếu biện pháp bù thì không được giữ kênh).
 
   -Stop: tắt các VM của profile (soft), không đổi trạng thái NIC trong .vmx.
@@ -148,6 +149,14 @@ if ($LASTEXITCODE -ne 0) {
 if ($LASTEXITCODE -ne 0) {
     Disconnect-Channel 'lab-netcheck -Mode Run FAIL'
     throw 'lab-netcheck FAIL — kênh đã ngắt.'
+}
+
+# 8. Card Internal của kali01 (eth2/lab-vmnet4): chỉ bật ở profile 'ad' (S7/S8 trực tiếp tới dc01); profile khác tắt
+#    để kali → 10.10.30.0/24 đi qua fw01 (S6 sinh 1002xx). Lỗi ở bước này KHÔNG ngắt kênh (không phải biện pháp bù).
+if ($vms -contains 'kali01') {
+    $kState = if ($ProfileName -eq 'ad') { 'up' } else { 'down' }
+    Write-Host "kali01: lab-vmnet4 → $kState"
+    Write-Host (Set-LabKaliInternal -LabEnv $labEnv -State $kState)
 }
 
 Write-Host "Profile '$ProfileName' sẵn sàng; kênh tích hợp: on. Ghi 'integ_channel=on' vào evidence." -ForegroundColor Green

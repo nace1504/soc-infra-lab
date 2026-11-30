@@ -76,7 +76,7 @@ Máy host (`10.10.40.1`) chỉ là trạm quản trị: không chạy Tailscale 
 | `integration` | fw01, wazuh01, web01, kali01@WAN (giống `web`; chỉ thêm thiết bị `tag:soar` tham gia) | **`on`** | 10 GB | C1–C4 + S1 làm nguồn alert |
 
 > **Thay đổi (2026-11-26)**: kịch bản: `web` = S1, S2, S4, S5, S6 (S3 bỏ); `ad` = S7, S8 (tắt web01, kali01 sang VMnet4). Không chạy 5 VM cùng lúc (host 13,7 GB). Nhóm SOAR chạy trên máy riêng.
-> **Thay đổi (2026-11-30)**: kali01 **dual-homed** (`ethernet0` VMnet2 `10.10.10.66` + `ethernet2` VMnet4 `10.10.30.66`, `ip_forward=0`) ở mọi profile — profile `ad` chỉ còn tắt web01, bật dc01.
+> **Thay đổi (2026-11-30)**: kali01 **dual-homed** (`ethernet0` VMnet2 `10.10.10.66` + `ethernet2` VMnet4 `10.10.30.66`, `ip_forward=0`) ở mọi profile; `lab-vmnet4` (eth2) autoconnect=no, **chỉ bật ở profile `ad`** (`lab-up.ps1` bước 8), profile `web` tắt để S6 đi qua fw01 — profile `ad` chỉ còn tắt web01, bật dc01.
 
 **Validation** (do `lab-up.ps1` thực thi): Σ RAM ≤ 12288 MB; `fw01` và `wazuh01` có trong mọi profile
 (FR-029b); không VM ngoài profile đang chạy; không cửa sổ provisioning đang mở; sau khi khởi động,

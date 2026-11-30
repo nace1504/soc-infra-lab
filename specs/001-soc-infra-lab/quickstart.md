@@ -75,7 +75,8 @@ luồng, rule ID: xem [data-model.md](./data-model.md).
 .\scripts\host\lab-up.ps1 -ProfileName web -Stop
 .\scripts\host\lab-up.ps1 -ProfileName ad      # chuyển kali01 sang VMnet4 (chọn NM profile "internal" trong guest); kênh vẫn `on`
 # Thay đổi (2026-11-26): làm tay — tắt web01; trên kali đổi IP 10.10.30.66/24 gw .254; ethernet0.vnet = "VMnet4"; bật dc01 + kali (docs/runbooks/morning.md)
-# Thay đổi (2026-11-30): KHÔNG đổi gì trên kali nữa — kali01 dual-homed (VMnet2 + VMnet4, ip_forward=0); profile ad = tắt web01, bật dc01
+# Thay đổi (2026-11-30): KHÔNG đổi gì trên kali nữa — kali01 dual-homed (VMnet2 + VMnet4, ip_forward=0); profile ad = tắt web01, bật dc01;
+#   lab-up -ProfileName ad tự bật lab-vmnet4 (eth2), profile web tự tắt (S6 phải đi qua fw01)
 ```
 
 | ID | Kiểm chứng | Cách làm | Kết quả mong đợi | FR/SC |

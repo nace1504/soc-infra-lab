@@ -111,13 +111,16 @@ log hoặc qua `lab-up.ps1`/`lab-provision.ps1`.
 |---|---|---|---|---|---|---|
 | kali01 | ethernet0 | VMnet2 | `00:50:56:0A:05:02` | `eth0` | `lab-vmnet2` | `10.10.10.66/24` gw `10.10.10.254` (metric 100, default route) |
 | kali01 | ethernet1 | VMnet8 (NAT) | `00:50:56:0A:05:08` | `eth1` | `lab-nat-noaddr` | — (chỉ cửa sổ provisioning, `startConnected=FALSE`) |
-| kali01 | ethernet2 | VMnet4 | `00:50:56:0A:05:04` | `eth2` | `lab-vmnet4` | `10.10.30.66/24` gw `10.10.30.254` (metric 200) |
+| kali01 | ethernet2 | VMnet4 | `00:50:56:0A:05:04` | `eth2` | `lab-vmnet4` | `10.10.30.66/24` gw `10.10.30.254` (metric 200) — **chỉ bật ở profile `ad`** |
 
-- **Trước**: `ethernet0` đổi VMnet2 ↔ VMnet4 theo profile, kèm đổi IP `lab-vmnet2` bằng tay. **Nay**: cả hai card luôn nối;
-  profile `ad` chỉ cần bật dc01. `lab-up.ps1` kiểm `.vmx` (`ethernet0`=VMnet2, `ethernet2`=VMnet4) thay vì sửa.
+- **Trước**: `ethernet0` đổi VMnet2 ↔ VMnet4 theo profile, kèm đổi IP `lab-vmnet2` bằng tay. **Nay**: cả hai card luôn
+  nối ở tầng VMware (`lab-up.ps1` chỉ kiểm `.vmx`: `ethernet0`=VMnet2, `ethernet2`=VMnet4), nhưng trong guest **eth2 chỉ bật ở
+  profile `ad`**: `lab-vmnet4` autoconnect=no (down sau boot); `lab-up.ps1` bước 8 chạy `nmcli connection up lab-vmnet4`
+  khi `-ProfileName ad`, `down` ở profile khác (idempotent; sudoers `/etc/sudoers.d/soc-lab-nmcli` chỉ cho 2 lệnh đó).
 - **Lý do**: tránh phải chuyển đổi (hai nơi phải khớp: `.vmx` và IP trong guest; lệch → kali mất mạng, lab-netcheck FAIL).
 - **Bắt buộc**: kali **không được định tuyến** giữa 2 vùng → `/etc/sysctl.d/99-soc-no-forward.conf`:
   `net.ipv4.ip_forward = 0`, `net.ipv6.conf.all.forwarding = 0`, `net.ipv6.conf.default.forwarding = 0`.
   Kiểm: `cat /proc/sys/net/ipv4/ip_forward` → `0` (đã kiểm sau reboot 2026-11-30). Bảo đảm "lưu lượng giữa các vùng
   bắt buộc qua fw01" vẫn giữ cho mọi máy khác; riêng kali (máy tấn công) nay chạm trực tiếp cả WAN-sim lẫn Internal,
-  nên gói kali → `10.10.30.0/24` **không đi qua fw01**.
+  nên **khi eth2 bật** (profile `ad`) gói kali → `10.10.30.0/24` không đi qua fw01. Ở profile `web` eth2 down → route
+  `10.10.30.10 via 10.10.10.254 dev eth0` → S6 tới dc01 đi qua fw01 và sinh 100202 như cũ (đo lại 2026-11-30).

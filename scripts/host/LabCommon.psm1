@@ -183,6 +183,34 @@ function Get-LabVmSsh {
     return (Get-LabSshArgs -LabEnv $e)
 }
 
+function Set-LabKaliInternal {
+    <#
+      Bật/tắt card Internal của kali01 (NM connection lab-vmnet4 trên eth2, VMnet4) — idempotent (2026-11-30).
+      Chỉ profile 'ad' bật; profile khác tắt để gói kali → 10.10.30.0/24 đi qua fw01 (S6). lab-vmnet4 có
+      autoconnect=no nên sau boot luôn down. Trong guest: /etc/sudoers.d/soc-lab-nmcli cho phép ĐÚNG 2 lệnh
+      `nmcli connection up|down lab-vmnet4` không mật khẩu (sudo -n). Chờ SSH tối đa $WaitSeconds giây.
+      Trả chuỗi trạng thái cuối; throw nếu không đạt trạng thái mong muốn.
+    #>
+    param([hashtable]$LabEnv, [ValidateSet('up', 'down')][string]$State, [int]$WaitSeconds = 180)
+    $ssh = Get-LabVmSsh -LabEnv $LabEnv -Vm 'kali01'
+    if ($null -eq $ssh) { throw 'Thiếu SSH_TARGET_KALI01 trong .env.' }
+    $want = if ($State -eq 'up') { 'yes' } else { 'no' }
+    # Không dùng dấu " trong lệnh từ xa: PS 5.1 bỏ " lồng khi truyền đối số cho ssh.exe (shell kali = zsh).
+    $tpl = 'act() { nmcli -t -f NAME connection show --active | grep -qx lab-vmnet4 && echo yes || echo no; }; ' +
+           'if [ $(act) != WANT ]; then sudo -n /usr/bin/nmcli connection STATE lab-vmnet4 >/dev/null || exit 3; fi; ' +
+           'echo lab-vmnet4 active=$(act); ip route get 10.10.30.10 | head -1'
+    $cmd = $tpl.Replace('WANT', $want).Replace('STATE', $State)
+    $deadline = (Get-Date).AddSeconds($WaitSeconds)
+    do {
+        & ssh @($ssh.Args) -o ConnectTimeout=8 $ssh.Target 'true' 2>$null
+        if ($LASTEXITCODE -eq 0) { break }
+        Start-Sleep -Seconds 10
+    } while ((Get-Date) -lt $deadline)
+    $out = (& ssh @($ssh.Args) $ssh.Target $cmd 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $out -notmatch "active=$want") { throw "kali01 lab-vmnet4 không về trạng thái '$State' (exit $LASTEXITCODE): $out" }
+    return $out
+}
+
 function Get-LabVmNatIface {
     <# Tên NIC NAT TRONG guest: wazuh01 = WAZUH_NAT_IFACE; VM khác = NAT_IFACE_<VM>. $null nếu chưa khai báo. #>
     param([hashtable]$LabEnv, [string]$Vm)

@@ -177,7 +177,8 @@ không chặn việc bắt đầu triển khai.
 > được khoá bằng `net.ipv4.ip_forward=0` + `net.ipv6.conf.all.forwarding=0` (`/etc/sysctl.d/99-soc-no-forward.conf`):
 > kali không chuyển tiếp gói giữa 2 vùng. Lý do đổi: việc đổi IP + `.vmx` bằng tay để lẫn cấu hình (2026-11-29/30 kali
 > mang IP AD trên VMnet2 → lab-netcheck FAIL → kênh SOAR bị ngắt). Hệ quả: lưu lượng kali → `10.10.30.0/24` đi thẳng L2,
-> **không qua fw01** (xem `docs/decisions.md`).
+> **không qua fw01** (xem `docs/decisions.md`). → Sửa cùng ngày: `lab-vmnet4` autoconnect=no, **chỉ bật ở profile `ad`**
+> (`lab-up.ps1`), profile `web` tắt → S6 tới dc01 lại đi qua fw01 (100202).
 
 ## R-11. Đồng bộ thời gian (FR-017)
 

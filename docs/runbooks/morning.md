@@ -41,8 +41,9 @@ smoke cuối (profile web) S1/S2/S4/S5/S6 lại PASS. Pull API: user Indexer `so
    ssh -i ~/.ssh/soc-lab_ed25519 nguyen@10.10.40.10 "tail -3 /var/log/soc-webhook-mock/alerts.jsonl"   # chỉ khi SOAR_WEBHOOK_MOCK=1
    # webhook thật (2026-11-28): sudo grep custom-socwebhook /var/ossec/logs/integrations.log | tail
    ```
-   Profile AD (S7/S8): tắt web01, bật dc01. Không đổi gì trên kali01 (từ 2026-11-30 kali01 **dual-homed**: `eth0`
-   VMnet2 `10.10.10.66`, `eth2` VMnet4 `10.10.30.66`, `ip_forward=0`); SSH kali vẫn `kali@10.10.10.66`.
+   Profile AD (S7/S8): tắt web01, bật dc01, chạy `lab-up.ps1 -ProfileName ad` (tự `nmcli connection up lab-vmnet4` trên kali).
+   Không đổi `.vmx` kali01 (từ 2026-11-30 **dual-homed**: `eth0` VMnet2 `10.10.10.66` luôn bật; `eth2` VMnet4 `10.10.30.66`
+   **chỉ bật ở profile ad**; `ip_forward=0`); SSH kali vẫn `kali@10.10.10.66`. Profile `web` → lab-up tắt `lab-vmnet4`.
    S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`.
 4. Khi tắt lab: chụp snapshot sau cùng cho từng VM (đang tắt, không RAM).
 
