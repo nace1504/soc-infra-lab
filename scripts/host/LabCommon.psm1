@@ -294,15 +294,29 @@ function Invoke-LabSsh {
 }
 
 function Wait-LabSsh {
-    <# Chờ SSH vào được (sau boot); trả $true/$false #>
-    param([hashtable]$Ssh, [int]$TimeoutSec = 300)
+    <#
+      Chờ SSH vào được (sau boot); trả $true/$false. Bounded: tối đa $TimeoutSec giây.
+      PS 5.1 + $ErrorActionPreference=Stop ở script gọi: stderr của ssh.exe (kể cả 2>$null) thành lỗi DỪNG → vòng chờ
+      thoát ở lần timeout đầu. Tạm 'Continue' quanh ssh, đánh giá bằng exit code (cùng cách sửa c5330c0, 2026-12-01).
+      -Label: in một dòng mỗi lần thử lại (log cho lab-up).
+    #>
+    param([hashtable]$Ssh, [int]$TimeoutSec = 300, [string]$Label)
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
-    while ((Get-Date) -lt $deadline) {
-        & ssh @($Ssh.Args) $Ssh.Target 'true' 2>$null
-        if ($LASTEXITCODE -eq 0) { return $true }
-        Start-Sleep -Seconds 5
-    }
-    return $false
+    $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try {
+        $n = 0
+        while ((Get-Date) -lt $deadline) {
+            $n++
+            & ssh @($Ssh.Args) -o ConnectTimeout=8 $Ssh.Target 'true' 2>$null
+            if ($LASTEXITCODE -eq 0) {
+                if ($Label) { Write-Host "SSH $Label sẵn sàng (lần thử $n)" }
+                return $true
+            }
+            if ($Label) { Write-Host "chờ SSH $Label… (lần thử $n, exit $LASTEXITCODE)" }
+            Start-Sleep -Seconds 5
+        }
+        return $false
+    } finally { $ErrorActionPreference = $eap }
 }
 
 function Publish-Wazuh01Staging {

@@ -10,6 +10,7 @@
     4. Khởi động VM theo thứ tự fw01 → wazuh01 → các VM còn lại (nogui).
     5. Kết nối wazuh01/ethernet1 (vmrun connectNamedDevice).
     6. Chạy egress-check trong wazuh01 qua SSH (cgroup egress, ip_forward=0, prefs Tailscale, ufw khớp repo).
+    6b. Chờ SSH các VM còn lại có đích SSH trong .env (web01, kali01; ≤ 300 s mỗi VM, Wait-LabSsh).
     7. Chạy lab-netcheck.ps1 -Mode Run.
     8. kali01 lab-vmnet4 (eth2): profile ad → nmcli up; profile khác → down (idempotent, qua sudo -n hẹp).
   Nếu bước 6 hoặc 7 FAIL: NGẮT wazuh01/ethernet1 và dừng với lỗi (thiếu biện pháp bù thì không được giữ kênh).
@@ -146,6 +147,17 @@ Write-Host "egress-check: ssh $($ssh.Target) $checkCmd"
 if ($LASTEXITCODE -ne 0) {
     Disconnect-Channel "egress-check FAIL (exit $LASTEXITCODE)"
     throw 'Biện pháp bù trên wazuh01 không đạt — kênh đã ngắt.'
+}
+
+# 6b. Chờ SSH các VM còn lại của profile (≤ 300 s mỗi VM) trước lab-netcheck — mở rộng c5330c0 (2026-12-01).
+#     lab-netcheck đọc carrier NIC NAT qua SSH đúng MỘT lần; VM vừa boot chưa nhận SSH → "không đọc được carrier"
+#     → FAIL (an toàn) → kênh bị ngắt oan. wazuh01 đã chờ ở trên. VM không có đích SSH trong .env (fw01, dc01) bỏ qua.
+foreach ($name in @($vms | Where-Object { $_ -ne $channelVm })) {
+    $vs = Get-LabVmSsh -LabEnv $labEnv -Vm $name
+    if ($null -eq $vs) { continue }
+    if (-not (Wait-LabSsh -Ssh $vs -TimeoutSec 300 -Label "$name ($($vs.Target))")) {
+        Write-Host "CẢNH BÁO: SSH $name chưa sẵn sàng sau 300 s — lab-netcheck sẽ FAIL (an toàn)." -ForegroundColor Yellow
+    }
 }
 
 # 7. Kiểm tra cô lập + trạng thái NIC
