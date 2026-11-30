@@ -7,6 +7,9 @@
 > (`${SOAR_API_PASSWORD}`), role `soar_read` (đọc/search 200, ghi 403). Pull dùng để **đối soát**; push là luồng chính.
 > Không có tài khoản Wazuh API `soar_ro`, không RBAC (T081 DEFERRED); không có `soar_reader`. Rule 100403/100404/100407/
 > 100409 DEFERRED (T082, T083). Mục §1 bên dưới giữ làm thiết kế.
+>
+> **Thay đổi (2026-11-30)**: đã có một tài khoản Wazuh API cho SOAR, nhưng **chỉ để gọi Active Response**:
+> `soar_response`, xem [active-response-api.md](./active-response-api.md). `soar_ro` (§1) vẫn DEFERRED.
 (tailnet, gọi thẳng `wazuh01` bằng tên MagicDNS `${WAZUH_TAILNET_FQDN}`). Phía lab ghi nhận **tài khoản và
 IP tailnet** của thiết bị gọi; tài khoản SOAR dùng từ nguồn ngoài tailnet, hoặc tài khoản khác dùng từ
 tailnet, đều sinh alert (rule 100407, 100409).

@@ -2,6 +2,19 @@
 
 Thay đổi của contract (`docs/interface/README.md`, `specs/001-soc-infra-lab/contracts/`). Mới nhất ở trên.
 
+## 2026-11-30 — tài khoản Wazuh API `soar_response` (RBAC) cho Active Response
+
+- **User** `soar_response` (`allow_run_as=false`), mật khẩu `${SOAR_RESPONSE_API_PASSWORD}` (giao qua kênh riêng).
+  **Role** `soar_response` gồm đúng 2 policy: `active-response:command` và `agent:read`, cả hai trên
+  `agent:id:001`, `agent:id:002`. `rbac_mode=white`. Script: `scripts/wazuh01/soar-response-rbac.sh` (idempotent).
+- **Contract mới**: `specs/001-soc-infra-lab/contracts/active-response-api.md` (cách gọi, phản hồi, kiểm âm tính).
+- **Kiểm âm tính**: agent ngoài 001/002, tạo/xoá/restart agent, đổi user, manager/cluster/rules/logtest → **403**
+  (run_as → 401). Endpoint liệt kê (`GET /agents`, `/security/users`, `/security/roles`) trả **200 kèm danh sách đã
+  lọc** (chỉ 001/002; user/role rỗng), không trả 403.
+- **Bắt buộc truyền `agents_list`**: thiếu thì lệnh được gửi tới *mọi agent được phép* (001 và 002).
+- RBAC không khoá được theo tên lệnh AR (giới hạn của Wazuh). Phạm vi agent đã khoá đúng.
+- ACL tailnet không đổi: `tag:soar → tag:wazuh:55000` accept; policy đang chạy khớp repo, `acl/validate` → `{}`.
+
 ## 2026-11-29 — Active Response `firewall-drop` cho web01 + webhook kết quả AR
 
 - **Khối `<active-response>`** (manager): `command=firewall-drop`, `location=defined-agent`, `agent_id=001`, `timeout=900`.
