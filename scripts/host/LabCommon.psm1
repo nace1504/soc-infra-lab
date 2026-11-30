@@ -201,12 +201,15 @@ function Set-LabKaliInternal {
            'echo lab-vmnet4 active=$(act); ip route get 10.10.30.10 | head -1'
     $cmd = $tpl.Replace('WANT', $want).Replace('STATE', $State)
     $deadline = (Get-Date).AddSeconds($WaitSeconds)
-    do {
-        & ssh @($ssh.Args) -o ConnectTimeout=8 $ssh.Target 'true' 2>$null
-        if ($LASTEXITCODE -eq 0) { break }
-        Start-Sleep -Seconds 10
-    } while ((Get-Date) -lt $deadline)
-    $out = (& ssh @($ssh.Args) $ssh.Target $cmd 2>&1 | Out-String).Trim()
+    $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # stderr của ssh.exe không được làm dừng (PS 5.1)
+    try {
+        do {
+            & ssh @($ssh.Args) -o ConnectTimeout=8 $ssh.Target 'true' 2>$null
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds 10
+        } while ((Get-Date) -lt $deadline)
+        $out = (& ssh @($ssh.Args) $ssh.Target $cmd 2>&1 | Out-String).Trim()
+    } finally { $ErrorActionPreference = $eap }
     if ($LASTEXITCODE -ne 0 -or $out -notmatch "active=$want") { throw "kali01 lab-vmnet4 không về trạng thái '$State' (exit $LASTEXITCODE): $out" }
     return $out
 }

@@ -129,12 +129,16 @@ catch {
 # --require-online 120: kênh chỉ coi là 'on' khi tailscaled thật sự online qua bộ lọc egress (C17)
 # Chờ SSH wazuh01 sẵn sàng (≤ 300 s) trước egress-check: wazuh01 vừa bật mất ~1–2 phút mới nhận SSH; trước 2026-11-30
 # egress-check chạy ngay → "Connection timed out" → FAIL → kênh bị ngắt dù wazuh01 không có lỗi gì.
+# PS 5.1 + $ErrorActionPreference=Stop: stderr của ssh.exe (kể cả 2>$null) thành lỗi dừng script → tạm 'Continue',
+# đánh giá bằng exit code (lỗi 2026-12-01: timeout lần đầu làm lab-up thoát thay vì chờ).
 $deadline = (Get-Date).AddSeconds(300)
+$eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
 do {
     & ssh @($ssh.Args) -o ConnectTimeout=8 $ssh.Target 'true' 2>$null
     if ($LASTEXITCODE -eq 0) { break }
     Write-Host "chờ SSH $($ssh.Target)…"; Start-Sleep -Seconds 10
 } while ((Get-Date) -lt $deadline)
+$ErrorActionPreference = $eap
 $checkCmd = 'sudo -n /opt/soc-lab/tests/wazuh01/egress-check.sh --require-online 120'
 if ($labEnv.ContainsKey('WAZUH_EGRESS_CHECK') -and $labEnv['WAZUH_EGRESS_CHECK']) { $checkCmd = $labEnv['WAZUH_EGRESS_CHECK'] }
 Write-Host "egress-check: ssh $($ssh.Target) $checkCmd"
