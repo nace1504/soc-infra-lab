@@ -2,6 +2,26 @@
 
 Thay đổi của contract (`docs/interface/README.md`, `specs/001-soc-infra-lab/contracts/`). Mới nhất ở trên.
 
+## 2026-12-01 — Active Response `netsh` cho dc01 (agent 002) + rule kết quả 100151/100152, 100150 dùng chung
+
+- **Khối `<active-response>` thứ hai**: `command=netsh` (`netsh.exe`, có sẵn trong ossec.conf mặc định), `defined-agent`,
+  `agent_id=002`, `timeout=900`; `ar.conf` có `netsh900 - netsh.exe - 900`. Gọi:
+  `PUT /active-response?agents_list=002` body `{"command":"netsh","arguments":[],"alert":{"data":{"srcip":"<IP>"}}}`.
+- **Rule mới (level 3, `configs/wazuh/rules/100150-active-response.xml`)**: **100151** "Host Blocked by netsh Active Response",
+  **100152** "Host Unblocked by netsh Active Response" (con của 657). Wazuh không có rule riêng cho netsh: **651/652
+  KHÔNG bắn cho dc01**, chỉ 657 chung (657 cũng bắn cho `restart-wazuh.exe` → không đưa vào bộ lọc).
+- **100150 đổi thành dùng chung** cho mọi script AR (khớp `: Cannot read 'srcip'`; bản cũ khớp cứng `firewall-drop` nên
+  không bắn cho dc01). **Mô tả đổi** thành "Active Response thất bại — không đọc được srcip (không chặn IP nào)"; group
+  `soc_lab,active_response,ar_failed` (trước: `soc_lab,web,active_response,ar_failed`). ID không đổi. Rule chuyển từ
+  `100100-web.xml` sang `100150-active-response.xml`.
+- **Khối `<integration>` thứ hai** lọc `<rule_id>651,652,100150,100151,100152</rule_id>` (thêm 100151, 100152). Khối level ≥ 10
+  không đổi.
+- **Hành vi dc01** (đo 2026-11-30 UTC): chặn → 2 rule Windows Firewall `WAZUH ACTIVE RESPONSE BLOCKED IP` (**In + Out**,
+  `RemoteIP <IP>/32`) + 100151; gọi trùng → `abort`, không rule trùng, 100151 vẫn bắn, đồng hồ 900 s đặt lại; hết hạn →
+  xoá cả 2 rule + 100152; lỗi srcip → 100150 + 100151 không có `data.srcip`. Mọi alert → SOAR HTTP 202.
+- **Parse dc01**: `full_log` mang giờ địa phương dc01 (UTC+7), `alert.timestamp` là UTC; `location`
+  `active-response\active-responses.log`. Mẫu thật: `specs/001-soc-infra-lab/contracts/active-response-api.md` §6.
+
 ## 2026-11-30 — tài khoản Wazuh API `soar_response` (RBAC) cho Active Response
 
 - **User** `soar_response` (`allow_run_as=false`), mật khẩu `${SOAR_RESPONSE_API_PASSWORD}` (giao qua kênh riêng).

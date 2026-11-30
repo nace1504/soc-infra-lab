@@ -40,16 +40,4 @@
     <group>attack,authentication_failures,brute_force,</group>
   </rule>
 
-  <!-- Active Response (2026-11-29): firewall-drop chạy nhưng KHÔNG chặn vì message không có alert.data.srcip
-       (vd. PUT /active-response chỉ có "arguments":["<ip>"]). Rule 651 vẫn bắn với dòng JSON "command":"add"
-       ngay trước đó, nên 651 một mình không chứng minh đã chặn. Dòng log thô trên agent (active-responses.log):
-         2026/11/29 16:15:16 active-response/bin/firewall-drop: Cannot read 'srcip' from data or invalid IP format
-       Decoder ar_log_json (prematch "<ngày giờ> active-response/bin/<script>: ") → rule cha 650 (level 0). -->
-  <rule id="100150" level="3">
-    <if_sid>650</if_sid>
-    <match>active-response/bin/firewall-drop: Cannot read 'srcip'</match>
-    <description>firewall-drop thất bại — không đọc được srcip (Active Response không chặn IP nào)</description>
-    <group>active_response,ar_failed,</group>
-  </rule>
-
 </group>

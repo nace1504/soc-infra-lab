@@ -1,0 +1,41 @@
+<!-- SOC-LAB: kết quả Active Response gửi SOAR (khối <integration> thứ hai lọc theo rule_id).
+     Cha: 650 "Active Response JSON Messages Grouped" (decoder ar_log_json, prematch "<ngày giờ> active-response/bin/<script>: ").
+       firewall-drop (Linux, web01/001): rule mặc định 651 (chặn) / 652 (gỡ) — không cần rule riêng.
+       netsh.exe (Windows, dc01/002): Wazuh KHÔNG có rule riêng, chỉ rơi vào 657 "Active response: $(parameters.program) - $(command)"
+         (657 bắn cho MỌI script AR kể cả restart-wazuh.exe → không đưa 657 vào bộ lọc). 100151/100152 là con của 657
+         (rule cục bộ nạp sau 657 nên cùng cấp 650 sẽ không bao giờ thắng).
+     Giống 651: 100151 bắn theo dòng JSON "command":"add" TRƯỚC khi script kiểm IP/check_keys → bắn cả khi sau đó
+     abort (gọi trùng) hoặc lỗi srcip. -->
+<group name="soc_lab,active_response,">
+
+  <!-- 2026-11-29 (web01), mở rộng 2026-12-01 cho mọi script AR: script chạy nhưng KHÔNG chặn vì message không có
+       alert.data.srcip (vd. chỉ có "arguments":["<ip>"]). Dòng log thô:
+         web01 firewall-drop: 2026/11/29 16:15:16 active-response/bin/firewall-drop: Cannot read 'srcip' from data or invalid IP format
+         dc01 netsh.exe:      2026/12/01 00:11:24 active-response/bin/netsh.exe: Cannot read 'srcip' from data
+       (bản cũ khớp cứng "active-response/bin/firewall-drop:" → không bắn cho dc01). Dòng lỗi không phải JSON → alert
+       không có data.*; agent/script xem ở agent.id và full_log. -->
+  <rule id="100150" level="3">
+    <if_sid>650</if_sid>
+    <match>: Cannot read 'srcip'</match>
+    <description>Active Response thất bại — không đọc được srcip (không chặn IP nào)</description>
+    <group>ar_failed,</group>
+  </rule>
+
+  <!-- netsh.exe (dc01): tương đương 651 / 652 -->
+  <rule id="100151" level="3">
+    <if_sid>657</if_sid>
+    <field name="parameters.program">netsh.exe$</field>
+    <field name="command">^add$</field>
+    <description>Host Blocked by netsh Active Response</description>
+    <group>pci_dss_11.4,nist_800_53_SI.4,</group>
+  </rule>
+
+  <rule id="100152" level="3">
+    <if_sid>657</if_sid>
+    <field name="parameters.program">netsh.exe$</field>
+    <field name="command">^delete$</field>
+    <description>Host Unblocked by netsh Active Response</description>
+    <group>pci_dss_11.4,nist_800_53_SI.4,</group>
+  </rule>
+
+</group>
