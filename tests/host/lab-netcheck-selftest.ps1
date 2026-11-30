@@ -9,7 +9,8 @@
     A  NIC NAT cắm                    → Run PASS
     B  NIC NAT ngắt                   → Run FAIL wazuh01/ethernet1-connected
     C  SSH tới đích sai (không đọc được carrier) → FAIL nat-state-readable, NIC bị COI LÀ kết nối (an toàn)
-    D  .vmx bản sao với startConnected=TRUE → FAIL vmx-startConnected-false
+    D  web01 .vmx bản sao startConnected=TRUE → FAIL vmx-startConnected-false (VM không phải kênh)
+    D2 wazuh01 .vmx bản sao startConnected=TRUE → mục vmx-startConnected-false PASS (ngoại lệ kênh, 2026-11-30)
     E  Provision -Vm web01 (state giả), NIC NAT cắm  → FAIL wazuh01/ethernet1-disconnected
     F  Provision -Vm web01 (state giả), NIC NAT ngắt → PASS
   Bằng chứng: evidence/T010/<ts>/lab-netcheck-selftest.txt
@@ -71,10 +72,20 @@ try {
 
     Test-Case 'C' 'NIC NAT ngắt nhưng SSH tới đích sai → không đọc được carrier, coi là kết nối' 1 @('wazuh01/ethernet1-connected') @('nat-state-readable:wazuh01/ethernet1') @{ Mode = 'Run'; Vms = @('wazuh01'); EnvOverride = @{ WAZUH_SSH_TARGET = 'nguyen@10.10.40.250' } }
 
+    # D (sửa 2026-11-30): VM không phải kênh (web01) với NIC NAT startConnected=TRUE → FAIL
+    $webVmx = Get-LabVmxPath -LabEnv $labEnv -Vm 'web01'
+    $tmpWeb = Join-Path $env:TEMP "selftest-web01-$ts.vmx"
+    Copy-Item -LiteralPath $webVmx -Destination $tmpWeb
+    Set-VmxSetting -Path $tmpWeb -Key 'ethernet1.startConnected' -Value 'TRUE'
+    Test-Case 'D' 'web01 .vmx (bản sao) startConnected=TRUE' 1 @() @('vmx-startConnected-false:web01/ethernet1') @{ Mode = 'Run'; Vms = @('web01'); EnvOverride = @{ VMX_WEB01 = $tmpWeb } }
+    Remove-Item -LiteralPath $tmpWeb -Force -ErrorAction SilentlyContinue
+
+    # D2 (2026-11-30): wazuh01/ethernet1 startConnected=TRUE là ngoại lệ có chủ đích → mục này PASS
+    # (NIC đang ngắt từ ca B nên ethernet1-connected vẫn FAIL → exit 1)
     $tmpVmx = Join-Path $env:TEMP "selftest-wazuh01-$ts.vmx"
     Copy-Item -LiteralPath $vmx -Destination $tmpVmx
     Set-VmxSetting -Path $tmpVmx -Key 'ethernet1.startConnected' -Value 'TRUE'
-    Test-Case 'D' '.vmx (bản sao) startConnected=TRUE' 1 @() @('vmx-startConnected-false:wazuh01/ethernet1') @{ Mode = 'Run'; Vms = @('wazuh01'); EnvOverride = @{ VMX_WAZUH01 = $tmpVmx } }
+    Test-Case 'D2' 'wazuh01 .vmx (bản sao) startConnected=TRUE = ngoại lệ' 1 @('vmx-startConnected-false:wazuh01/ethernet1') @('wazuh01/ethernet1-connected') @{ Mode = 'Run'; Vms = @('wazuh01'); EnvOverride = @{ VMX_WAZUH01 = $tmpVmx } }
 
     New-Item -ItemType Directory -Force -Path (Split-Path $stateFile) | Out-Null
     Set-LabUtf8File -Path $stateFile -Text ('{"vm":"web01","opened_utc":"' + (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') + '","selftest":true}')

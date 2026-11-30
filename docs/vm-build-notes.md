@@ -78,7 +78,7 @@ Bằng chứng: `evidence/T025/20261125-1117/vmx-prep.txt`.
 
 | Mục | Giá trị / ghi chú |
 |---|---|
-| NetworkManager | `eth0` (MAC `00:50:56:0a:05:02`) → profile **`lab-vmnet2`**: `10.10.10.66/24`, gw `10.10.10.254`, manual; `eth1` (MAC `00:50:56:0a:05:08`) → profile **`lab-nat-noaddr`**: `ipv4.method disabled`, `ipv6.method disabled` (UP không địa chỉ → đọc được `carrier`) |
+| NetworkManager | `eth0` (MAC `00:50:56:0a:05:02`) → profile **`lab-vmnet2`**: `10.10.10.66/24`, gw `10.10.10.254`, manual; `eth1` (MAC `00:50:56:0a:05:08`) → profile **`lab-nat-noaddr`**: `ipv4.method disabled`, `ipv6.method disabled` (UP không địa chỉ → đọc được `carrier`). **2026-11-30**: thêm `eth2` (MAC `00:50:56:0a:05:04`, VMnet4) → profile **`lab-vmnet4`** `10.10.30.66/24` gw `10.10.30.254` metric 200; `ip_forward=0` persistent |
 | Profile mặc định | "Wired connection 1/2" (DHCP tự sinh) **đã xoá** — nếu NM tự tạo lại sau khi đổi MAC/NIC thì xoá tiếp, nếu không eth1 sẽ xin DHCP khi NAT được cắm |
 | SSH | `systemctl enable --now ssh`; hiện còn đăng nhập mật khẩu (chuyển sang khoá khi host SSH tới được — sau T027) |
 | Kernel | 6.11.2-amd64 |

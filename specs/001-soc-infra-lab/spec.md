@@ -377,7 +377,7 @@ phải chức năng demo.
   (3) *Integration*: cùng tập VM với *Web/Network*; chỉ khác ở chỗ có thiết bị của nhóm SOAR/AI tham gia
   để kiểm chứng kênh tích hợp (kênh tích hợp bật ở mọi profile — FR-025e).
   Mỗi profile MUST có tài liệu bật/tắt và tổng RAM tính sẵn ≤ 12 GB.
-  > **Thay đổi (2026-11-26)**: bật/tắt bằng `vmrun` tay theo `docs/runbooks/morning.md`; `lab-up.ps1 -DryRun` (T026, T044) DEFERRED. Profile `ad`: tắt web01, đổi `kali01` sang VMnet4.
+  > **Thay đổi (2026-11-26)**: bật/tắt bằng `vmrun` tay theo `docs/runbooks/morning.md`; `lab-up.ps1 -DryRun` (T026, T044) DEFERRED. Profile `ad`: tắt web01, đổi `kali01` sang VMnet4. **Thay đổi (2026-11-30)**: kali01 dual-homed (VMnet2 + VMnet4, `ip_forward=0`) — profile `ad` chỉ tắt web01, bật dc01.
 - **FR-029b**: Wazuh và firewall MUST có mặt trong mọi run profile (là thành phần nền).
 
 ### Key Entities

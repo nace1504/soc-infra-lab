@@ -172,6 +172,13 @@ không chặn việc bắt đầu triển khai.
 - **Alternatives considered**: hai VM attacker (WAN + Internal) — tốn thêm 2 GB; Kali hai NIC đồng thời —
   Kali thành cầu nối WAN ↔ Internal bỏ qua firewall — loại.
 
+> **Thay đổi (2026-11-30) — đảo quyết định trên**: kali01 **dual-homed** (`ethernet0` VMnet2 `10.10.10.66`,
+> `ethernet2` VMnet4 `10.10.30.66`, NM `lab-vmnet2`/`lab-vmnet4`), không chuyển VMnet theo profile nữa. Rủi ro "cầu nối"
+> được khoá bằng `net.ipv4.ip_forward=0` + `net.ipv6.conf.all.forwarding=0` (`/etc/sysctl.d/99-soc-no-forward.conf`):
+> kali không chuyển tiếp gói giữa 2 vùng. Lý do đổi: việc đổi IP + `.vmx` bằng tay để lẫn cấu hình (2026-11-29/30 kali
+> mang IP AD trên VMnet2 → lab-netcheck FAIL → kênh SOAR bị ngắt). Hệ quả: lưu lượng kali → `10.10.30.0/24` đi thẳng L2,
+> **không qua fw01** (xem `docs/decisions.md`).
+
 ## R-11. Đồng bộ thời gian (FR-017)
 
 > **DEFERRED (không làm trong phạm vi này)**: chrony wazuh01 (T037), V-02 (T102), resync sau khi host ngủ (T108) — đồng hồ VM có thể lệch (đo được dc01 ~+5 s).

@@ -6,7 +6,7 @@
   Thứ tự:
     1. Từ chối nếu đang có cửa sổ provisioning mở (lab-provision.ps1 -Close trước).
     2. Kiểm tra tổng RAM (memsize trong .vmx) của profile ≤ 12288 MB.
-    3. Đặt VMnet cho kali01 theo profile (chỉ khi kali01 đang tắt).
+    3. Kiểm kali01 dual-homed: ethernet0=VMnet2, ethernet2=VMnet4 (không chuyển VMnet theo profile nữa — 2026-11-30).
     4. Khởi động VM theo thứ tự fw01 → wazuh01 → các VM còn lại (nogui).
     5. Kết nối wazuh01/ethernet1 (vmrun connectNamedDevice).
     6. Chạy egress-check trong wazuh01 qua SSH (cgroup egress, ip_forward=0, prefs Tailscale, ufw khớp repo).
@@ -80,19 +80,18 @@ foreach ($name in @(Get-LabVmNames | Where-Object { $vms -notcontains $_ })) {
     }
 }
 
-# 3. VMnet của kali01 theo profile
+# 3. kali01 dual-homed (2026-11-30): ethernet0 = VMnet2 (WAN-sim), ethernet2 = VMnet4 (Internal) ở MỌI profile,
+#    không chuyển VMnet nữa; trong guest net.ipv4.ip_forward=0 (/etc/sysctl.d/99-soc-no-forward.conf). Chỉ kiểm .vmx.
 if ($vms -contains 'kali01') {
     $kaliVmx = Get-LabVmxPath -LabEnv $labEnv -Vm 'kali01'
-    $want = Get-LabKaliVnet -ProfileName $ProfileName
-    $cur = (Read-VmxFile -Path $kaliVmx)['ethernet0.vnet']
-    if ($cur -ne $want) {
-        if (Test-VmRunning -RunningPaths $running -VmxPath $kaliVmx) {
-            throw "kali01 đang chạy trên $cur; tắt kali01 để chuyển sang $want."
+    $kv = Read-VmxFile -Path $kaliVmx
+    foreach ($want in (Get-LabKaliNics).GetEnumerator()) {
+        $cur = $kv["$($want.Key).vnet"]
+        if ($kv["$($want.Key).present"] -ne 'TRUE' -or $cur -ne $want.Value) {
+            throw "kali01/$($want.Key) phải nối $($want.Value) (đang: present=$($kv["$($want.Key).present"]) vnet=$cur) — xem docs/network/vmnet-config.md (kali01 dual-homed)."
         }
-        Set-VmxSetting -Path $kaliVmx -Key 'ethernet0.connectionType' -Value 'custom'
-        Set-VmxSetting -Path $kaliVmx -Key 'ethernet0.vnet' -Value $want
-        Write-Host "kali01: ethernet0 → $want (nhớ chọn NM profile tương ứng trong guest — R-10)"
     }
+    Write-Host "kali01: dual-homed $(((Get-LabKaliNics).GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', ')"
 }
 
 # 4. Khởi động
@@ -127,6 +126,14 @@ catch {
 }
 # sudo -n: không bao giờ chờ mật khẩu; chỉ chạy được nhờ /etc/sudoers.d/soc-lab (bootstrap-opt.sh)
 # --require-online 120: kênh chỉ coi là 'on' khi tailscaled thật sự online qua bộ lọc egress (C17)
+# Chờ SSH wazuh01 sẵn sàng (≤ 300 s) trước egress-check: wazuh01 vừa bật mất ~1–2 phút mới nhận SSH; trước 2026-11-30
+# egress-check chạy ngay → "Connection timed out" → FAIL → kênh bị ngắt dù wazuh01 không có lỗi gì.
+$deadline = (Get-Date).AddSeconds(300)
+do {
+    & ssh @($ssh.Args) -o ConnectTimeout=8 $ssh.Target 'true' 2>$null
+    if ($LASTEXITCODE -eq 0) { break }
+    Write-Host "chờ SSH $($ssh.Target)…"; Start-Sleep -Seconds 10
+} while ((Get-Date) -lt $deadline)
 $checkCmd = 'sudo -n /opt/soc-lab/tests/wazuh01/egress-check.sh --require-online 120'
 if ($labEnv.ContainsKey('WAZUH_EGRESS_CHECK') -and $labEnv['WAZUH_EGRESS_CHECK']) { $checkCmd = $labEnv['WAZUH_EGRESS_CHECK'] }
 Write-Host "egress-check: ssh $($ssh.Target) $checkCmd"

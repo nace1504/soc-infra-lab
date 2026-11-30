@@ -104,3 +104,20 @@ log hoặc qua `lab-up.ps1`/`lab-provision.ps1`.
 | wazuh01 | **`TRUE`** (từ 2026-11-27) | **Ngoại lệ có chủ đích cho chế độ ổn định** (trước đây `FALSE`): giữ wazuh01 online trên tailnet cho nhóm SOAR. Bộ lọc egress T013–T016 không đổi; `egress-check.sh` PASS sau boot — xem `docs/snapshots/wazuh01.md` |
 | web01, kali01 | `FALSE` | mặc định (chỉ cửa sổ provisioning) |
 | fw01, dc01 | — | không có NIC NAT |
+
+## kali01 dual-homed, `ip_forward=0` (2026-11-30)
+
+| VM | .vmx | VMnet | MAC | NIC guest | NM connection | IP |
+|---|---|---|---|---|---|---|
+| kali01 | ethernet0 | VMnet2 | `00:50:56:0A:05:02` | `eth0` | `lab-vmnet2` | `10.10.10.66/24` gw `10.10.10.254` (metric 100, default route) |
+| kali01 | ethernet1 | VMnet8 (NAT) | `00:50:56:0A:05:08` | `eth1` | `lab-nat-noaddr` | — (chỉ cửa sổ provisioning, `startConnected=FALSE`) |
+| kali01 | ethernet2 | VMnet4 | `00:50:56:0A:05:04` | `eth2` | `lab-vmnet4` | `10.10.30.66/24` gw `10.10.30.254` (metric 200) |
+
+- **Trước**: `ethernet0` đổi VMnet2 ↔ VMnet4 theo profile, kèm đổi IP `lab-vmnet2` bằng tay. **Nay**: cả hai card luôn nối;
+  profile `ad` chỉ cần bật dc01. `lab-up.ps1` kiểm `.vmx` (`ethernet0`=VMnet2, `ethernet2`=VMnet4) thay vì sửa.
+- **Lý do**: tránh phải chuyển đổi (hai nơi phải khớp: `.vmx` và IP trong guest; lệch → kali mất mạng, lab-netcheck FAIL).
+- **Bắt buộc**: kali **không được định tuyến** giữa 2 vùng → `/etc/sysctl.d/99-soc-no-forward.conf`:
+  `net.ipv4.ip_forward = 0`, `net.ipv6.conf.all.forwarding = 0`, `net.ipv6.conf.default.forwarding = 0`.
+  Kiểm: `cat /proc/sys/net/ipv4/ip_forward` → `0` (đã kiểm sau reboot 2026-11-30). Bảo đảm "lưu lượng giữa các vùng
+  bắt buộc qua fw01" vẫn giữ cho mọi máy khác; riêng kali (máy tấn công) nay chạm trực tiếp cả WAN-sim lẫn Internal,
+  nên gói kali → `10.10.30.0/24` **không đi qua fw01**.

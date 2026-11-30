@@ -22,6 +22,7 @@
     * VM đang tắt → `startConnected` trong .vmx (power cycle tuân theo giá trị này — T010).
     * Mục riêng vmx-startConnected-false: MỌI NIC NAT phải có startConnected = FALSE trong .vmx (chỉ
       lab-up/lab-provision cắm NIC bằng connectNamedDevice; reset/reboot guest giữ trạng thái đang có).
+      Ngoại lệ duy nhất (2026-11-30): NIC kênh tích hợp của VM kênh (wazuh01/ethernet1) = TRUE → PASS có ghi chú.
 
   Trả exit code 0 khi PASS, 1 khi FAIL. Không thay đổi gì trên VM.
 
@@ -77,7 +78,13 @@ foreach ($name in $scope) {
     if ($natNics.Count -gt 1) { Add-Check "one-nat-nic:$name" $false "có $($natNics.Count) NIC NAT ($(($natNics | ForEach-Object { $_.Nic }) -join ',')) — mỗi VM tối đa 1 (carrier chỉ đo được 1 NIC/VM)" }
     foreach ($n in $natNics) {
         # Mục riêng: .vmx phải để FALSE (power cycle tuân theo giá trị này — T010)
-        Add-Check "vmx-startConnected-false:$name/$($n.Nic)" (-not $n.StartConnected) $(if ($n.StartConnected) { '.vmx startConnected = TRUE → NIC tự cắm khi bật VM' } else { '' })
+        # Ngoại lệ có chủ đích (2026-11-27, docs/network/vmnet-config.md "NIC NAT"): NIC kênh tích hợp của VM kênh
+        # (wazuh01/ethernet1) để TRUE cho chế độ ổn định → PASS kèm ghi chú. Trước 2026-11-30 mục này FAIL nên
+        # lab-up ngắt kênh mỗi lần chạy (rớt webhook). Mọi NIC NAT khác vẫn bắt buộc FALSE.
+        $exempt = $n.StartConnected -and $name -eq $channelVm -and $n.Nic -eq $channelNic
+        $detail = if ($exempt) { '.vmx startConnected = TRUE — ngoại lệ có chủ đích cho kênh tích hợp (vmnet-config.md)' }
+                  elseif ($n.StartConnected) { '.vmx startConnected = TRUE → NIC tự cắm khi bật VM' } else { '' }
+        Add-Check "vmx-startConnected-false:$name/$($n.Nic)" ((-not $n.StartConnected) -or $exempt) $detail
         if ($isRunning) {
             $c = Get-LabNicCarrier -LabEnv $labEnv -Vm $name
             if ($null -eq $c.Carrier) {

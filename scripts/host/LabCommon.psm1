@@ -19,12 +19,13 @@ $script:LabProfiles = @{
     'ad'          = @('fw01', 'wazuh01', 'dc01', 'kali01')
     'integration' = @('fw01', 'wazuh01', 'web01', 'kali01')
 }
-# kali01/ethernet0 đổi VMnet theo profile (WAN-sim hoặc Internal — research R-10)
-$script:KaliVnet = @{ 'web' = 'VMnet2'; 'ad' = 'VMnet4'; 'integration' = 'VMnet2' }
+# kali01 dual-homed (2026-11-30, thay việc đổi ethernet0.vnet theo profile — research R-10): NIC cố định ở mọi profile.
+# ethernet1 = NAT (cửa sổ provisioning, startConnected=FALSE) nên card Internal là ethernet2.
+$script:KaliNics = [ordered]@{ 'ethernet0' = 'VMnet2'; 'ethernet2' = 'VMnet4' }
 
 function Get-LabRepoRoot { return $script:RepoRoot }
 function Get-LabProfileVms { param([string]$ProfileName) return $script:LabProfiles[$ProfileName] }
-function Get-LabKaliVnet { param([string]$ProfileName) return $script:KaliVnet[$ProfileName] }
+function Get-LabKaliNics { return $script:KaliNics }
 function Get-LabChannelVm { return $script:ChannelVm }
 function Get-LabChannelNic { return $script:ChannelNic }
 function Get-LabRamLimitMb { return $script:RamLimitMb }
