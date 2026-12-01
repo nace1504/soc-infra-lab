@@ -17,6 +17,8 @@ Ca kiểm:
  10. log integrations không chứa secret/X-SOC-Webhook-Key ở mọi ca trên
  11. body (2026-11-28): {"source":"wazuh","source_mode":"live","alert":<alert gốc>}; X-SOC-Signature = HMAC của đúng
      bytes nhận được (bọc), không phải của alert trần; Content-Length khớp
+ 12. V2 (2026-12-01, W-05): X-SOC-Signature-V2 = hex TRẦN HMAC(secret, X-SOC-Timestamp + "." + body) gửi song song V1;
+     V1 không đổi; retry giữ cùng timestamp/V2
 """
 import hashlib, hmac, http.server, json, os, shutil, ssl, subprocess, sys, tempfile, threading, unittest
 
@@ -213,6 +215,28 @@ class TlsTests(unittest.TestCase):
         self.assertEqual(h["X-SOC-Signature"], want)  # ký trên bytes thực gửi
         bare = json.dumps(ALERT, ensure_ascii=False, separators=(",", ":")).encode()
         self.assertNotEqual(want, "sha256=" + hmac.new(SECRET.encode(), bare, hashlib.sha256).hexdigest())
+
+    def test_12_signature_v2_alongside_v1(self):
+        """W-05 (2026-12-01): X-SOC-Signature-V2 = hex trần HMAC(secret, ts + "." + body), ts = header X-SOC-Timestamp;
+        V1 giữ nguyên công thức cũ; V2 khác V1; retry gửi cùng (ts, V2) và V2 vẫn khớp."""
+        s = Receiver(self.p("srv.pem"), self.p("srv.key"), status=503)   # 503 → 4 lần gửi để kiểm retry
+        try:
+            code, log = self.run_hook(s.url)
+        finally:
+            s.close()
+        self.assertEqual(s.hits, 4, log)
+        for raw, h in zip(s.bodies, s.headers):
+            ts = h.get("X-SOC-Timestamp", "")
+            self.assertRegex(ts, r"^\d{10}$")
+            v1 = "sha256=" + hmac.new(SECRET.encode(), raw, hashlib.sha256).hexdigest()
+            v2 = hmac.new(SECRET.encode(), ts.encode() + b"." + raw, hashlib.sha256).hexdigest()   # hex trần
+            self.assertEqual(h.get("X-SOC-Signature"), v1)        # V1 không đổi
+            self.assertEqual(h.get("X-SOC-Signature-V2"), v2)     # V2 đúng công thức
+            self.assertNotEqual(v1, v2)
+            self.assertRegex(h.get("X-SOC-Signature-V2", ""), r"^[0-9a-f]{64}$")   # không tiền tố sha256=
+        self.assertEqual(len({h["X-SOC-Timestamp"] for h in s.headers}), 1)       # retry giữ timestamp
+        self.assertEqual(len({h["X-SOC-Signature-V2"] for h in s.headers}), 1)
+        self.assertNotIn(SECRET, log)
 
 
 if __name__ == "__main__":

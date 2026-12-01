@@ -38,6 +38,11 @@
 >   `"live"` (sự kiện thật do agent Wazuh phát hiện). Trường `alert` vẫn đúng [alert.schema.json](./alert.schema.json).
 > - `X-SOC-Signature` tính trên **đúng bytes body đã bọc** (serialize một lần, gửi nguyên chuỗi đó); bên nhận kiểm HMAC
 >   trên bytes thô trước khi parse. Header `X-SOC-Webhook-Key`, `X-SOC-Timestamp`, `X-SOC-Alert-Id`, `X-SOC-Rule-Id` giữ nguyên.
+>
+> **Thay đổi (2026-12-01) — W-05 `X-SOC-Signature-V2`** ([CHANGELOG](../../../docs/interface/CHANGELOG.md)):
+> - Thêm **`X-SOC-Signature-V2: <hex trần>`** = HMAC-SHA256(secret, `"<X-SOC-Timestamp>" + "." + body`), gửi **song song**
+>   `X-SOC-Signature` (V1, không đổi). Timestamp = đúng giá trị header `X-SOC-Timestamp` (epoch giây). Không có tiền tố
+>   `sha256=` — SOAR trả 401 nếu có. Bật bắt buộc V2 (`SOAR_WEBHOOK_HMAC_V2_REQUIRED`) do nhóm SOAR tự quyết.
 
 ## Gửi
 

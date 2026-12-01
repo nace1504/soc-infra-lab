@@ -2,6 +2,24 @@
 
 Thay đổi của contract (`docs/interface/README.md`, `specs/001-soc-infra-lab/contracts/`). Mới nhất ở trên.
 
+## 2026-12-01 — W-05: sender ký thêm `X-SOC-Signature-V2` (song song V1)
+
+- **Header mới** `X-SOC-Signature-V2: <hex>` = HMAC-SHA256(`SOAR_WEBHOOK_SECRET`, `"<X-SOC-Timestamp>" + "." + body`), giá trị là
+  **hex TRẦN** (64 ký tự, **không** có tiền tố `sha256=`, khác V1). `<X-SOC-Timestamp>` = đúng chuỗi header đang gửi
+  (Unix epoch **giây**, số nguyên); body = đúng bytes gửi đi. Cùng khoá với V1. Timestamp tính một lần → mọi lần retry
+  gửi cùng cặp (timestamp, V2).
+- **V1 không đổi**: `X-SOC-Signature: sha256=<hex HMAC-SHA256(secret, body)>` (cùng alert → cùng giá trị V1 trước/sau đổi).
+  `X-SOC-Webhook-Key`, `X-SOC-Timestamp`, `X-SOC-Alert-Id`, `X-SOC-Rule-Id`, body, retry giữ nguyên.
+- **Đã triển khai trên wazuh01 2026-12-01 13:23:50Z**; kiểm: `tests/host/test_socwebhook_tls.py` 11/11 (thêm ca 12: V2 đúng
+  công thức, hex trần, V1 không đổi, retry giữ timestamp); bắt request thật (alert 60159) → V1 và V2 tự tính lại đều khớp;
+  S7 → SOAR **HTTP 202** lần 1.
+- **Sự cố khi triển khai (13:19:43–13:23:50Z)**: bản đầu gửi V2 dạng `sha256=<hex>` → SOAR trả **401**
+  `{"status":"REJECTED","detail":"invalid webhook HMAC v2 signature"}` cho 1 alert (S7, 100301 `1796131264.1295105`) —
+  **SOAR kiểm V2 mỗi khi header có mặt, kể cả khi `SOAR_WEBHOOK_HMAC_V2_REQUIRED=false`**. Thử trực tiếp: hex trần → 202
+  `ACCEPTED` (alert đó đã giao bù), chỉ V1 → 200 `DUPLICATE`. Đã sửa sang hex trần.
+- **CHƯA đề nghị SOAR bật `SOAR_WEBHOOK_HMAC_V2_REQUIRED`** — nhóm SOAR tự quyết thời điểm; V1 vẫn gửi song song nên bật
+  hay chưa đều tương thích.
+
 ## 2026-12-01 — Active Response `netsh` cho dc01 (agent 002) + rule kết quả 100151/100152, 100150 dùng chung
 
 - **Khối `<active-response>` thứ hai**: `command=netsh` (`netsh.exe`, có sẵn trong ossec.conf mặc định), `defined-agent`,

@@ -52,6 +52,9 @@ Kéo tăng dần: lưu `timestamp` của alert cuối, lần sau dùng `"gt": "<
   - `X-SOC-Webhook-Key: <SOAR_WEBHOOK_SECRET>` — *(thêm 2026-11-28, theo yêu cầu SOAR)* cùng giá trị với khoá ký HMAC;
     SOAR kiểm **cả** header này **và** chữ ký, thiếu/sai → **401**. Phía lab không bao giờ ghi giá trị này vào log.
   - `X-SOC-Timestamp` (Unix epoch **giây**, số nguyên, vd. `1795638887`), `X-SOC-Alert-Id` (= `id` của alert), `X-SOC-Rule-Id`
+  - `X-SOC-Signature-V2: <hex>` *(thêm 2026-12-01, W-05)* — HMAC-SHA256(`SOAR_WEBHOOK_SECRET`, `"<X-SOC-Timestamp>" + "." + body thô`),
+    **hex trần** (không có `sha256=`). Gửi **song song** V1; SOAR kiểm V2 khi header có mặt (cờ `SOAR_WEBHOOK_HMAC_V2_REQUIRED`
+    phía SOAR quyết định có *bắt buộc* hay không)
 - Trả **2xx** = đã nhận. Lỗi mạng, **429** hoặc **5xx** → Wazuh thử lại 4 lần (0, 2, 4, 8 s); **4xx khác** (401, 400, …) hoặc
   **lỗi chứng chỉ TLS** → không thử lại. *(2026-11-28: thêm 429 vào nhóm thử lại.)*
   (= 1 lần gửi + **3 lần thử lại** sau 2, 4, 8 s. *Thay đổi (2026-11-26): quyết định ghi 1/5/15 s; code đang chạy là 2/4/8 s — bên nhận không cần phụ thuộc khoảng chờ.*)
@@ -63,6 +66,10 @@ import hmac, hashlib
 def verify(body: bytes, header: str, secret: str) -> bool:
     want = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(want, header or "")
+
+def verify_v2(body: bytes, ts_header: str, v2_header: str, secret: str) -> bool:   # 2026-12-01: hex trần
+    want = hmac.new(secret.encode(), ts_header.encode() + b"." + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(want, v2_header or "")
 ```
 Mock receiver tham khảo (chạy được): [`configs/wazuh/integrations/webhook-mock.py`](../../configs/wazuh/integrations/webhook-mock.py).
 **Từ 2026-11-28 lab đẩy tới SOAR thật**: `SOAR_WEBHOOK_URL=https://<SOAR_TAILNET_IP>/api/webhook/wazuh`, `SOAR_WEBHOOK_MOCK=0`,

@@ -7,8 +7,12 @@ Wazuh gọi: custom-socwebhook <alert_file> <api_key> <hook_url> [...]
              S1/S5… là sự kiện thật do agent Wazuh phát hiện → luôn "live". Serialize MỘT lần; ký và gửi đúng bytes đó.
   - header : X-SOC-Signature: sha256=<hex HMAC-SHA256(secret=api_key, body)>
              X-SOC-Webhook-Key: <api_key> (2026-11-28, SOAR yêu cầu; thiếu → 401) — cùng khoá ký HMAC, KHÔNG BAO GIỜ ghi log
-             X-SOC-Timestamp: <unix giây, số nguyên — không nằm trong chuỗi ký>, X-SOC-Alert-Id: <alert id>,
+             X-SOC-Timestamp: <unix giây, số nguyên — không nằm trong chuỗi ký V1>, X-SOC-Alert-Id: <alert id>,
              X-SOC-Rule-Id: <rule id>
+             X-SOC-Signature-V2 (2026-12-01, W-05): <hex TRẦN HMAC-SHA256(secret, "<X-SOC-Timestamp>" + "." + body)> — KHÔNG
+             có tiền tố "sha256=" (khác V1): SOAR kiểm V2 mỗi khi header có mặt (kể cả khi chưa bắt buộc) và trả 401
+             "invalid webhook HMAC v2 signature" với dạng có tiền tố (đo 2026-12-01)
+             — gửi SONG SONG với V1 (V1 không đổi); cùng khoá; timestamp = đúng giá trị header X-SOC-Timestamp.
   - retry  : 4 lần (0, 2, 4, 8 s) khi lỗi mạng, HTTP 429 hoặc HTTP >= 500; 4xx khác (401, 400, …) thì không thử lại.
   - TLS (2026-11-28): hook_url https:// → kiểm chứng chỉ server CHỈ bằng CA tin cậy của webhook
              (CA_FILE = /var/ossec/etc/soar-webhook-ca.pem, configure.sh cài từ file mà SOAR_WEBHOOK_CA trong .env
@@ -65,11 +69,17 @@ def main():
     envelope = {"source": "wazuh", "source_mode": "live", "alert": alert}
     body = json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode("utf-8")  # serialize một lần duy nhất
     rid = str(alert.get("rule", {}).get("id", "?")); aid = str(alert.get("id", "?"))
-    sig = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()  # ký đúng bytes `body` gửi đi (data=body)
+    key = secret.encode("utf-8")
+    sig = hmac.new(key, body, hashlib.sha256).hexdigest()  # V1: ký đúng bytes `body` gửi đi (data=body) — KHÔNG đổi
+    # V2 (2026-12-01, W-05): HMAC-SHA256(secret, "<X-SOC-Timestamp>" + "." + body). Timestamp tính MỘT lần, dùng cho cả
+    # header lẫn chuỗi ký → mọi lần retry gửi cùng cặp (timestamp, V2) khớp nhau. Gửi song song với V1.
+    ts = str(int(time.time()))
+    sig_v2 = hmac.new(key, ts.encode("ascii") + b"." + body, hashlib.sha256).hexdigest()
     # X-SOC-Webhook-Key = secret: chỉ nằm trong header gửi đi, không log, không in (log chỉ có rule/alert/HTTP code).
     headers = {"Content-Type": "application/json", "X-SOC-Signature": "sha256=" + sig,
+               "X-SOC-Signature-V2": sig_v2,  # hex TRẦN (không "sha256=") — SOAR từ chối 401 nếu có tiền tố
                "X-SOC-Webhook-Key": secret,
-               "X-SOC-Timestamp": str(int(time.time())), "X-SOC-Alert-Id": aid, "X-SOC-Rule-Id": rid,
+               "X-SOC-Timestamp": ts, "X-SOC-Alert-Id": aid, "X-SOC-Rule-Id": rid,
                "User-Agent": "soc-lab-wazuh-webhook/1"}
     for i, delay in enumerate(DELAYS, 1):
         if delay:
