@@ -46,25 +46,6 @@ PY
   changed=1; log "vulnerability-detection → no (không có Internet)"
 fi
 
-# 1c. active-responses.log: đặt <log_format>json</log_format> (decoder ar_log_json cần JSON, không syslog)
-# Lịch sử: default Wazuh 4.14.11 không có (hoặc có syslog) cho active-responses.log → decoder ar_log_json không match →
-# rule 650/651/652 không trigger. Sau host reboot (2026-12-02) vấn đề nổi lên. Fix: đặt log_format=json.
-python3 - "$O" <<'PY'
-import re,sys; p=sys.argv[1]; s=open(p).read()
-# Tìm localfile entry với active-responses.log, replace/add log_format=json
-# Pattern: <localfile> ... <location>/var/ossec/logs/active-responses.log</location> ... </localfile>
-pattern_replace = r'(<localfile>\s*)<log_format>syslog</log_format>(\s*<location>/var/ossec/logs/active-responses\.log</location>)'
-pattern_add = r'(<localfile>\s*)(<location>/var/ossec/logs/active-responses\.log</location>)'
-s_new = s
-if re.search(pattern_replace, s):
-    s_new = re.sub(pattern_replace, r'\1<log_format>json</log_format>\2', s_new, count=1)
-elif re.search(pattern_add, s):
-    s_new = re.sub(pattern_add, r'\1<log_format>json</log_format>\n    \2', s_new, count=1)
-if s_new != s:
-    open(p,'w').write(s_new); print('CHANGED')
-PY
-[ $? -eq 0 ] && changed=1; log "active-responses.log: log_format=json (decoder ar_log_json)"
-
 # 2. rule + decoder của lab
 for d in rules decoders; do
   for f in "$CW/$d"/*.xml; do
