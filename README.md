@@ -48,19 +48,20 @@ graph LR
 | # | Tài liệu | Nội dung |
 |---|---|---|
 | 1 | [`docs/architecture.md`](docs/architecture.md) | Kiến trúc tổng thể: mạng, zoning, Wazuh, tích hợp SOAR, Tailscale, phiên bản — **đọc đầu tiên** |
-| 2 | [`docs/scenarios/S1.md`](docs/scenarios/S1.md) | S1 — SQL injection vào DVWA |
-| 3 | [`docs/scenarios/S2.md`](docs/scenarios/S2.md) | S2 — XSS (phản xạ + lưu trữ) |
-| 4 | [`docs/scenarios/S4.md`](docs/scenarios/S4.md) | S4 — Brute force đăng nhập DVWA |
-| 5 | [`docs/scenarios/S5.md`](docs/scenarios/S5.md) | S5 — Quét cổng từ WAN-sim |
-| 6 | [`docs/scenarios/S6.md`](docs/scenarios/S6.md) | S6 — Truy cập vùng bị cấm |
-| 7 | [`docs/scenarios/S7.md`](docs/scenarios/S7.md) | S7 — Brute force SMB vào AD |
-| 8 | [`docs/scenarios/S8.md`](docs/scenarios/S8.md) | S8 — Leo thang đặc quyền AD (Domain Admins) |
-| 9 | [`docs/test-plan.md`](docs/test-plan.md) | Kế hoạch & trạng thái kiểm thử từng kịch bản (ĐÃ PASS / chỉ API / chưa test) |
-| 10 | [`docs/threat-model.md`](docs/threat-model.md) | Mô hình mối đe doạ (STRIDE, trust model Active Response/Four-Eyes) |
-| 11 | [`docs/risks-limitations.md`](docs/risks-limitations.md) | Rủi ro & giới hạn ở mức đồ án (phạm vi cắt, môi trường lab) |
-| 12 | [`docs/compliance-matrix.md`](docs/compliance-matrix.md) | Đối chiếu FR-xx/V-xx + MITRE ATT&CK |
-| 13 | [`docs/weekly-report.md`](docs/weekly-report.md) | Báo cáo tiến độ tuần 1–6 (theo git log thật) |
-| 14 | [`docs/decisions.md`](docs/decisions.md) | Nhật ký quyết định (tra cứu khi cần "vì sao làm thế") |
+| 2 | [`docs/implementation.md`](docs/implementation.md) | Chi tiết các bước đã cấu hình thật từng VM (fw01/wazuh01/web01/dc01/kali01) — dùng cho phụ lục báo cáo |
+| 3 | [`docs/scenarios/S1.md`](docs/scenarios/S1.md) | S1 — SQL injection vào DVWA |
+| 4 | [`docs/scenarios/S2.md`](docs/scenarios/S2.md) | S2 — XSS (phản xạ + lưu trữ) |
+| 5 | [`docs/scenarios/S4.md`](docs/scenarios/S4.md) | S4 — Brute force đăng nhập DVWA |
+| 6 | [`docs/scenarios/S5.md`](docs/scenarios/S5.md) | S5 — Quét cổng từ WAN-sim |
+| 7 | [`docs/scenarios/S6.md`](docs/scenarios/S6.md) | S6 — Truy cập vùng bị cấm |
+| 8 | [`docs/scenarios/S7.md`](docs/scenarios/S7.md) | S7 — Brute force SMB vào AD |
+| 9 | [`docs/scenarios/S8.md`](docs/scenarios/S8.md) | S8 — Leo thang đặc quyền AD (Domain Admins) |
+| 10 | [`docs/test-plan.md`](docs/test-plan.md) | Kế hoạch & trạng thái kiểm thử từng kịch bản (ĐÃ PASS / chỉ API / chưa test) |
+| 11 | [`docs/threat-model.md`](docs/threat-model.md) | Mô hình mối đe doạ (STRIDE, trust model Active Response/Four-Eyes) |
+| 12 | [`docs/risks-limitations.md`](docs/risks-limitations.md) | Rủi ro & giới hạn ở mức đồ án (phạm vi cắt, môi trường lab) |
+| 13 | [`docs/compliance-matrix.md`](docs/compliance-matrix.md) | Đối chiếu FR-xx/V-xx + MITRE ATT&CK |
+| 14 | [`docs/weekly-report.md`](docs/weekly-report.md) | Báo cáo tiến độ tuần 1–6 (theo git log thật) |
+| 15 | [`docs/decisions.md`](docs/decisions.md) | Nhật ký quyết định (tra cứu khi cần "vì sao làm thế") |
 
 > Tài liệu phụ: [`docs/interface/`](docs/interface/) (contract cho nhóm SOAR), [`docs/runbooks/`](docs/runbooks/)
 > (các bước dựng/vận hành), [`docs/network/`](docs/network/), [`docs/snapshots/`](docs/snapshots/),
