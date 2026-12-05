@@ -167,7 +167,7 @@ Pull đối soát: Wazuh **Indexer** (TCP 9200, index `wazuh-alerts-*`). Alert �
 |---|---|---|---|
 | **100101** | 10 | S1 — SQLi vào DVWA bị WAF phát hiện (CRS 942xxx) | 30401 (modsecurity) |
 | **100103** | 10 | S2 — XSS bị WAF phát hiện (CRS 941xxx) | 30401 |
-| **100110** | 10 | WAF chặn request (ModSecurity 403) — kèm S1/S2/S4 | 30411 |
+| **100110** | 10 | WAF chặn request (ModSecurity 403) — kèm S1/S2 (S4 trên lý thuyết, chưa quan sát 403) | 30411 |
 | **100119** | 3 | một POST `/login.php` (đơn lẻ) | accesslog |
 | **100120** | 10 | S4 — brute force đăng nhập: ≥ 10 POST `/login.php` / 60 s cùng IP | 100119 |
 | **100200** | 3 | fw01 chặn một kết nối (gốc cho S5/S6) | 87701 (pf) |
@@ -240,7 +240,7 @@ SOAR gọi Wazuh API `:55000` để chặn một IP, bằng tài khoản **`soar
 | dc01 (002) | Windows | `netsh` | Windows Firewall 2 rule (In + Out), Block | **100151 / 100152 / 100150** |
 
 - IP **phải** ở `alert.data.srcip`; để sai chỗ → không chặn + sinh 100150. Luôn truyền `agents_list` (mỗi lần
-  một agent). URL kiểm bằng `root-ca.pem` (SHA-256 `c0ad3448…6e44016`), **không** dùng `-k`.
+  một agent). URL kiểm bằng `root-ca.pem` (SHA-256 `1C:48:2D:F7:1F:2B:B2:5D:2B:88:05:8F:FF:31:97:E2:CC:52:EA:A3:FC:97:6A:3A:6D:0E:EF:FB:AE:72:B9:65`), **không** dùng `-k`.
 - **Auto-unblock**: Wazuh **tự gỡ sau 900 s = 15 phút** (`<active-response>` không có `<level>/<rules_id>`
   → chỉ chạy khi gọi API); hết giờ → 652 (web01) / 100152 (dc01). Gọi trùng khi đang chặn → `check_keys` →
   `abort`, không tạo rule trùng, **đặt lại đồng hồ 900 s**.

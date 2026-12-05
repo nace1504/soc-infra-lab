@@ -57,7 +57,7 @@
 | I | Lộ GUI/SSH ra vùng khác | GUI/SSH chỉ nghe SOC; redirect HTTP tắt; IPv6 tắt |
 | D | Quét cổng (S5) sinh nhiều `filterlog` | Rule **100201** có ngưỡng (≥15/60 s) + chỉ nguồn WAN-sim để tránh báo giả |
 | E | Console vào thẳng shell root | **Đã sửa**: password-protect console menu (T022) |
-| ⚠️ | **Lệch giờ sau host sleep** (−2400,6 s/40 phút) → sai timestamp log | §5 R-OPS1 |
+| ⚠️ | **Lệch giờ sau host sleep** (02/12: −20,57 h; lần sớm hơn 25/11: −2400,6 s/40 phút) → sai timestamp log | §5 R-OPS1 |
 
 ### 3.2 wazuh01 — Wazuh 4.14.11 all-in-one + Tailscale (`tag:wazuh`) — thành phần trọng yếu
 
@@ -111,7 +111,7 @@ Ba luồng duy nhất: **T01** `tag:soar→tag:wazuh:55000` (API AR), **T02** `:
 | Mối đe doạ | Mô tả | Biện pháp / trạng thái |
 |---|---|---|
 | S | Giả webhook gửi tới SOAR | HMAC-SHA256 **V1** (`X-SOC-Signature`) + **V2** (`X-SOC-Signature-V2`) + `X-SOC-Webhook-Key`; thiếu → SOAR 401 |
-| T | Sửa body trên đường | Ký trên **đúng bytes** body đã gửi; `X-SOC-Timestamp`; HTTPS verify bằng `root-ca.pem` (không `-k`) |
+| T | Sửa body trên đường | Ký trên **đúng bytes** body đã gửi; `X-SOC-Timestamp`; HTTPS verify bằng `soar-webhook-ca.pem` (CA `SOC-AIsoar-Lab-CA`, không `-k`) |
 | R | Chối bỏ đã gửi/nhận | `integrations.log` ghi từng lần (HTTP, ms, `X-SOC-Alert-Id`) |
 | I | Lộ khoá/bí mật | Khoá HMAC không ghi log; TLS ≥ 1.2 |
 | D | Lần gửi đầu **500** rồi retry 200 (ghi nhận thật) | retry 2/4/8 s; "KHÔNG còn 500" ở lần đo sau (28/11) |
@@ -213,9 +213,11 @@ alert **hai lần**.
 
 ### 5.1 R-OPS1 — Lệch giờ fw01 sau khi host ngủ
 
-`specs/.../tasks.md` T108 + `docs/runbooks/morning.md`: sau ~40 phút host Modern Standby, **fw01 lệch −2400,6 s**;
-resync tay → −0,006 s (`evidence/P3-fw01/20261125-1458/timesync.txt`). NTP WAN-sim chỉ `.LOCL.` nên fw01 **không
-tự sửa** drift. Ảnh hưởng **A5**: timestamp/log sai, tương quan sự kiện lệch.
+`specs/.../tasks.md` T108 + `docs/runbooks/morning.md` + `docs/decisions.md` 2026-12-02: sau khi host Modern
+Standby (ngủ), fw01 lệch giờ vì NTP WAN-sim chỉ `.LOCL.` nên fw01 **không tự sửa** drift. **Lần nghiêm trọng nhất —
+02/12: fw01 lệch −20,57 giờ** (host tắt cứng cả 4 VM; phải resync tay từ giờ host thật). **Lần sớm hơn — 25/11**
+(lúc dựng T027, ~40 phút Modern Standby): **−2400,6 s**, resync tay → −0,006 s
+(`evidence/P3-fw01/20261125-1458/timesync.txt`). Ảnh hưởng **A5**: timestamp/log sai, tương quan sự kiện lệch.
 
 - **Đã giảm thiểu**: từ **2026-12-05** `lab-up.ps1` **tự chỉnh giờ fw01** sau khi VM lên (bỏ qua nếu lệch < 5 s);
   quy trình resync tay ghi trong runbook; wazuh01/web01/kali01 lấy giờ host khi boot.
@@ -225,10 +227,10 @@ tự sửa** drift. Ảnh hưởng **A5**: timestamp/log sai, tương quan sự 
 ### 5.2 R-OPS2 — Chẩn đoán sai `log_format` rồi phải đính chính (bài học: không kiểm kỹ trước khi áp fix)
 
 `docs/decisions.md` 2026-12-03 → **đính chính 2026-12-04**: một "BUG/FIX" cho rằng 651/652 không bắn vì
-`log_format=syslog` lệch với AR log JSON, đã thêm xử lý vào `configure.sh` (section 1c, 0300351). Hôm sau xác định
+`log_format=syslog` lệch với AR log JSON, đã thêm xử lý vào `configure.sh` (section 1c, mã section `0300351` — không phải commit). Hôm sau xác định
 chẩn đoán **SAI**: 651/652 **vẫn bắn đúng** với `syslog` (có trong `alerts/…/ossec-alerts-03.json`), nguồn alert
 là **agent 001/web01** chứ không phải localfile manager; nguyên nhân "không chạy" thật ra là **`configure.sh`
-trên VM chưa đồng bộ với repo**. → **revert** (commit 4265d46), trả wazuh01 về `syslog`, `wazuh-analysisd -t` OK.
+trên VM chưa đồng bộ với repo**. → **revert** (commit 08d06dc), trả wazuh01 về `syslog`, `wazuh-analysisd -t` OK.
 
 - **Bản chất**: đây là **bài học quy trình**, không phải lỗ hổng kỹ thuật — đã áp một thay đổi dựa trên chẩn đoán
   chưa kiểm chứng đủ (và trên một máy có cấu hình lệch bản repo), gây rối trong lúc điều tra và góp phần vào các

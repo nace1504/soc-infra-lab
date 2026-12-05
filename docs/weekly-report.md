@@ -1,6 +1,8 @@
 # Báo cáo tiến độ Tuần 1–6 — soc-infra-lab
 
-> **Nguồn dữ liệu**: toàn bộ `git log --all` của repo (118 commit). Nội dung mỗi tuần
+> **Nguồn dữ liệu**: toàn bộ `git log --all` của repo (118 commit — chốt tại thời điểm commit `6f5c13f`; các
+> commit tài liệu nộp bài sau đó, gồm chính các file docs/ này, không nằm trong đếm này; xem `git log --oneline`
+> để biết tổng số commit hiện tại). Nội dung mỗi tuần
 > chỉ dựa trên commit thật — không bịa, không diễn giải ngoài message/nội dung commit.
 >
 > **Cách chia tuần**: khoảng thời gian **có commit thật** (24/11 → 05/12/2026, đúng 12 ngày)
@@ -40,7 +42,7 @@ Khởi tạo repo và đặt nền hạ tầng lab SOC. Hai mảng chính:
   20348.587), kali01 (T025: IP tĩnh 10.10.10.66, Kali 2024.4); mỗi máy chụp snapshot
   `00-os-installed`. Bắt đầu cấu hình OPNsense (T027): fw01 đặt UTC, GUI/SSH chỉ LAN, SSH root
   chỉ khoá — **phát hiện lệch giờ −2401 s do host Modern Standby** và resync từ UTC host; WAN bỏ
-  `blockpriv/blockbogons`, tắt Dnsmasq/DHCP, 15 alias khớp pfctl, rule SOC + tắt default-allow
+  `blockpriv/blockbogons`, tắt Dnsmasq/DHCP, 15 alias khớp pfctl (15 lúc bước 5; 16 sau khi thêm `P_DNSNTP` ở bước 6b), rule SOC + tắt default-allow
   LAN, tắt anti-lockout (P11 PASS). Sang T028: P15 floating chặn+log TAILNET/NAT_VMNET, WAN
   P01/P02.
 

@@ -16,7 +16,7 @@ Thực thi theo **"chế độ nhanh tối giản"** (quyết định 2026-11-26
 
 ## 1. Kiến trúc tóm tắt
 
-4 vùng mạng VMware host-only (L2 cô lập, DHCP tắt) → mọi lưu lượng giữa các vùng **bắt buộc qua `fw01``**.
+4 vùng mạng VMware host-only (L2 cô lập, DHCP tắt) → mọi lưu lượng giữa các vùng **bắt buộc qua `fw01`**.
 `wazuh01` có thêm một NIC NAT **chỉ** cho Tailscale ra ngoài. Sơ đồ đầy đủ (mermaid) + bảng phiên bản phần mềm:
 **[`docs/architecture.md`](docs/architecture.md) §2**.
 
@@ -65,7 +65,11 @@ graph LR
 
 > Tài liệu phụ: [`docs/interface/`](docs/interface/) (contract cho nhóm SOAR), [`docs/runbooks/`](docs/runbooks/)
 > (các bước dựng/vận hành), [`docs/network/`](docs/network/), [`docs/snapshots/`](docs/snapshots/),
-> [`docs/CHANGES-vs-design.md`](docs/CHANGES-vs-design.md) (thiết kế gốc vs thực tế).
+> [`docs/CHANGES-vs-design.md`](docs/CHANGES-vs-design.md) (thiết kế gốc vs thực tế),
+> [`docs/versions.md`](docs/versions.md) (pin phiên bản phần mềm), [`docs/vm-build-notes.md`](docs/vm-build-notes.md)
+> (ghi chú dựng VM), [`docs/spikes/`](docs/spikes/) (SP1–SP5, nghiên cứu kỹ thuật).
+>
+> Tra cứu mã/thuật ngữ (ADR, T0xx, FR/V, P-xx, R-xx, "chế độ nhanh"…): [`docs/glossary.md`](docs/glossary.md).
 
 ## 3. Cấu trúc thư mục
 

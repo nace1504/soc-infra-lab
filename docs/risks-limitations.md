@@ -70,7 +70,8 @@ Chi tiết trạng thái từng kịch bản ở bảng tổng hợp `docs/test-
 ## 4. Giới hạn về con người / thời gian
 
 - **Một người làm phần hạ tầng**, trong khoảng **có commit thật** chỉ **12 ngày** (24/11 → 05/12/2026),
-  **118 commit** (`docs/weekly-report.md`).
+  **118 commit** (`docs/weekly-report.md`; chốt tại commit `6f5c13f` — các commit tài liệu nộp bài sau đó, gồm
+  chính các file docs/ này, không nằm trong đếm này; xem `git log --oneline` để biết tổng số hiện tại).
 - **Phân bố rất lệch**: Tuần 2 (26–27/11) **54 commit** — dồn vào **một đợt "chế độ nhanh" xuyên đêm** đưa toàn
   bộ chuỗi end-to-end lên chạy; các giai đoạn sau thưa dần (T3 9, T4 8, **T5 chỉ 1**, T6 9). Việc dồn vào một
   đợt ngắn là lý do trực tiếp của phạm vi tối giản ở §1.
