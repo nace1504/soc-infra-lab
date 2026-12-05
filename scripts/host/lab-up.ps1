@@ -175,4 +175,58 @@ if ($vms -contains 'kali01') {
     Write-Host (Set-LabKaliInternal -LabEnv $labEnv -State $kState)
 }
 
+# 9. Tự chỉnh giờ fw01 (2026-12-05). OPNsense ở zone WAN-sim cô lập không có Internet thật → NTP chỉ nguồn local
+#    (127.127.1.0 .LOCL.), KHÔNG tự sửa clock drift sau khi host sleep / VM bị hard-stop. Lấy epoch UTC của host,
+#    so với giờ fw01; lệch < 5 s thì bỏ qua, ngược lại set bằng `date -u -f %s <epoch>` (cách đã làm thủ công, ~1 s).
+#    SSH fw01 = SSH_TARGET_FW01 (root@…) + khoá WAZUH_SSH_KEY. Lỗi ở bước này KHÔNG ngắt kênh và KHÔNG làm lab-up
+#    thất bại — chỉ cảnh báo (chỉnh giờ là bổ trợ, không phải biện pháp bù cô lập).
+if ($order -contains 'fw01') {
+    try {
+        $fwSsh = Get-LabVmSsh -LabEnv $labEnv -Vm 'fw01'
+        if ($null -eq $fwSsh) {
+            Write-Host "fw01 timesync: BỎ QUA — thiếu SSH_TARGET_FW01 trong .env." -ForegroundColor Yellow
+        }
+        elseif (-not (Wait-LabSsh -Ssh $fwSsh -TimeoutSec 180 -Label "fw01 ($($fwSsh.Target))")) {
+            Write-Host "fw01 timesync: BỎ QUA — SSH fw01 chưa sẵn sàng sau 180 s." -ForegroundColor Yellow
+        }
+        else {
+            # stderr của ssh.exe (kể cả 2>$null) thành lỗi DỪNG dưới $ErrorActionPreference=Stop (PS 5.1) → tạm 'Continue'
+            $eapFw = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            try {
+                $hostEpoch = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+                $fwEpoch = (& ssh @($fwSsh.Args) $fwSsh.Target 'date -u +%s' 2>$null | Out-String).Trim()
+                $readCode = $LASTEXITCODE
+            }
+            finally { $ErrorActionPreference = $eapFw }
+            if ($readCode -ne 0 -or $fwEpoch -notmatch '^\d+$') {
+                Write-Host "fw01 timesync: LỖI — không đọc được giờ fw01 (exit $readCode): $fwEpoch" -ForegroundColor Red
+            }
+            else {
+                $drift = [math]::Abs([int64]$hostEpoch - [int64]$fwEpoch)
+                if ($drift -lt 5) {
+                    Write-Host "fw01 timesync: BỎ QUA — lệch $drift s (< 5 s), không cần set."
+                }
+                else {
+                    $setEpoch = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()   # lấy lại epoch ngay trước khi set
+                    $eapSet = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+                    try {
+                        $setOut = (& ssh @($fwSsh.Args) $fwSsh.Target "date -u -f %s $setEpoch" 2>&1 | Out-String).Trim()
+                        $setCode = $LASTEXITCODE
+                    }
+                    finally { $ErrorActionPreference = $eapSet }
+                    if ($setCode -eq 0) {
+                        Write-Host "fw01 timesync: ĐÃ SET (lệch trước đó $drift s) → $setOut" -ForegroundColor Green
+                    }
+                    else {
+                        Write-Host "fw01 timesync: LỖI khi set giờ (exit $setCode): $setOut" -ForegroundColor Red
+                    }
+                }
+            }
+        }
+    }
+    catch {
+        Write-Host "fw01 timesync: LỖI — $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+
 Write-Host "Profile '$ProfileName' sẵn sàng; kênh tích hợp: on. Ghi 'integ_channel=on' vào evidence." -ForegroundColor Green
