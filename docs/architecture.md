@@ -249,10 +249,16 @@ SOAR gọi Wazuh API `:55000` để chặn một IP, bằng tài khoản **`soar
 
 ### 5.4 Four-Eyes (phê duyệt hai người)
 
-> **TODO: cần bổ sung — không tìm thấy nguồn trong repo.** Four-Eyes / human-in-the-loop là cơ chế **phía
-> SOAR/AI** (nhóm khác) quyết định trước khi gọi Active Response; repo hạ tầng **chỉ** cung cấp API chặn/gỡ
-> (§5.3) và không triển khai luồng phê duyệt. Nếu cần mô tả Four-Eyes trong báo cáo bảo vệ, lấy từ tài liệu
-> của nhóm SOAR/AI.
+Four-Eyes / human-in-the-loop là cơ chế **phía SOAR/AI** (nhóm khác) quyết định trước khi gọi Active Response;
+repo hạ tầng **chỉ** cung cấp API chặn/gỡ (§5.3) và **không** triển khai luồng phê duyệt.
+
+> Four-Eyes được backend-enforce ở phía SOAR (không phải UI): kiểm tra `requested_by != approver_id` cả trong code
+> (`soar/approval_store.py`) lẫn DB CHECK constraint `ck_soar_approvals_four_eyes`. Có bộ test riêng
+> (`tests/test_mission4n32_four_eyes_e2e.py`). Ngoài ra có cơ chế Break-Glass khẩn cấp (TTL 15 phút, role
+> `BREAK_GLASS_SUPERUSER` riêng, audit log riêng) cho tình huống cần bỏ qua quy trình bình thường.
+> **Nguồn**: `README.md` + `docs/security/SECURITY.md` + `soar/approval_store.py` của repo SOC-AIsoar-HybridRAG
+> (Quang), branch `release/2026-11-28-baseline` — tài liệu/code công khai, **CHƯA tự kiểm chứng bằng diễn tập thật
+> từ phía lab hạ tầng**.
 
 ---
 

@@ -147,6 +147,10 @@ trên agent 001/002 (ví dụ `restart-wazuh`), không chỉ 2 lệnh dự kiế
   (651/652/100150/100151/100152) có thể giám sát.
 - **Còn thiếu**: không có cách ép giới hạn theo tên lệnh ở phía Wazuh → **phải tin** SOAR chỉ gọi đúng lệnh.
   Khuyến nghị: giám sát 657/651/652/100151/100152 để phát hiện lệnh AR ngoài dự kiến.
+- **Xác nhận chéo**: ghi chú trong code repo SOAR (Quang) cũng xác nhận cùng phát hiện — *"Wazuh RBAC không lọc được
+  theo tên lệnh"* (comment trong `.env.example`, dòng cấu hình `SOAR_EDR_AR_ALLOWED_COMMANDS`) — 2 bên độc lập phát
+  hiện cùng 1 rủi ro. (Nguồn: repo SOC-AIsoar-HybridRAG (Quang), branch `release/2026-11-28-baseline`, công khai —
+  chưa tự kiểm chứng.)
 
 ### 4.3 R-AR2 — Four-Eyes là kiểm soát TẦNG SOAR (dependency bên ngoài, không phải kiểm soát của hệ thống này)
 
@@ -162,6 +166,14 @@ API chặn/gỡ (TB-2) và **không** triển khai, **không** tự enforce bấ
   hạn thời gian chặn sai); scope 2 agent; mọi AR đều để lại alert.
 - **Còn thiếu / phụ thuộc**: SOAR **phải** tự dựng luồng phê duyệt và bảo vệ creds. Nếu cần mô tả Four-Eyes
   trong báo cáo bảo vệ → lấy tài liệu từ nhóm SOAR (ngoài phạm vi repo này).
+- **Cập nhật — đã có bằng chứng công khai control này tồn tại** (trước đây hoàn toàn không rõ): Four-Eyes được
+  **backend-enforce** ở phía SOAR (không phải UI) — kiểm `requested_by != approver_id` cả trong code
+  (`soar/approval_store.py`) lẫn DB CHECK constraint `ck_soar_approvals_four_eyes`, có bộ test riêng
+  (`tests/test_mission4n32_four_eyes_e2e.py`); kèm cơ chế Break-Glass khẩn cấp (TTL 15 phút, role
+  `BREAK_GLASS_SUPERUSER`, audit log riêng). **Nguồn**: `README.md` + `docs/security/SECURITY.md` +
+  `soar/approval_store.py` của repo SOC-AIsoar-HybridRAG (Quang), branch `release/2026-11-28-baseline` —
+  tài liệu/code công khai, **CHƯA tự kiểm chứng bằng diễn tập thật từ phía lab hạ tầng**. Bản chất rủi ro vẫn là
+  **trust boundary + dependency bên ngoài** vì control nằm ngoài repo hạ tầng.
 
 ### 4.4 R-AR3 — Nghẽn hàng đợi integratord + mất alert khi restart manager (rủi ro toàn vẹn cảnh báo, thật)
 
@@ -206,6 +218,10 @@ alert **hai lần**.
   trùng** theo id.
 - **Còn thiếu**: lab chưa đo được phía SOAR có nhận trùng hay không; cần SOAR xác nhận cơ chế dedup theo
   `X-SOC-Alert-Id`. (Nếu timeout-10 s-rồi-retry là gốc nghẽn R-AR3 thì xử lý được cả hai cùng lúc.)
+- **Cập nhật**: theo `docs/security/SECURITY.md` §7 của repo SOAR (Quang) công khai, có cơ chế chống trùng lặp trong
+  cửa sổ ±300 s bằng HMAC v2 (`X-SOC-Signature-V2`) + idempotent dedup theo fingerprint/alert id — nếu đúng như tài
+  liệu mô tả thì rủi ro R-AR5 đã được giảm thiểu phía SOAR. Vẫn giữ mức **"chưa tự kiểm chứng trực tiếp"** vì lab
+  hạ tầng chưa tự test lại kịch bản trùng lặp này.
 
 ---
 
