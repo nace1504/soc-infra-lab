@@ -1,0 +1,87 @@
+================================================================================
+HỒI QUY BỔ SUNG S6 — 100204/100205/100206 QUA ĐÚNG CẶP VÙNG
+================================================================================
+Ngày chạy        : 2026-12-07 (traffic UTC 2026-12-06T18:49–18:58Z)
+Mục tiêu         : Test 3 rule 100204 (DMZ→Internal), 100205 (DMZ→SOC),
+                   100206 (Internal→SOC) bằng traffic THẬT qua ĐÚNG cặp vùng
+                   nguồn→đích của nó. 3 rule này đã vá dedup cùng commit a2f2f39
+                   (chung XML với 100202/100203) nhưng trước giờ chỉ hồi quy
+                   traffic từ WAN; nay bổ sung nguồn DMZ (web01) và Internal (dc01).
+Người thực hiện  : Doãn Hữu Nguyên
+Nguồn số liệu    : /var/ossec/logs/alerts/alerts.json (đọc trực tiếp bằng python3).
+KHÔNG sửa rule   : chỉ test xác nhận; 100204-206 đã dùng chung cơ chế dedup với
+                   100202/100203 từ a2f2f39 (if_matched_sid=100200 + frequency=10 +
+                   timeframe=120 + same_source_ip, KHÔNG dùng ignore).
+
+Điều kiện rule thật (configs/wazuh/rules/100200-firewall.xml):
+  100204: srcip 10.10.20.0/24 (DMZ) → dstip 10.10.30.0/24 (Internal), freq=10/120s
+  100205: srcip 10.10.20.0/24 (DMZ) → dstip 10.10.40.0/24 (SOC),      freq=10/120s
+  100206: srcip 10.10.30.0/24 (Internal) → dstip 10.10.40.0/24 (SOC), freq=10/120s
+  (tất cả if_matched_sid=100200 + same_source_ip)
+
+================================================================================
+PHẦN 1 — Profile web, nguồn = web01 (DMZ 10.10.20.10)
+================================================================================
+Phương pháp: SSH web01, 12 lần bash /dev/tcp (timeout 3s) + sleep 1, mỗi rule 1 vòng.
+(web01 có nc nhưng dùng /dev/tcp cho nhất quán; fw01 chặn+log theo policy bất kể
+máy đích có mở cổng hay không — xác nhận hành vi P05/P06.)
+
+--- 100204 (DMZ→Internal, P05): web01 → 10.10.30.10:445 ---
+Cửa sổ: 2026-12-06T18:49:37Z – 18:50:26Z. Kết quả connect: 12/12 CHẶN.
+  Base 100200 (srcip=10.10.20.10): 22 sự kiện block
+  Alert 100204: 2 alert, srcip = ['10.10.20.10']
+    2026-12-06T18:50:12.190Z | 100204 | 10.10.20.10 -> 10.10.30.10:445
+    2026-12-06T18:50:15.462Z | 100204 | 10.10.20.10 -> 10.10.30.10:445
+  Sample full_log:
+    Dec  6 18:49:55 fw01 filterlog[38742]: 48,...,em1,match,block,in,4,...,tcp,...,
+      10.10.20.10,10.10.30.10,44280,445,0,S,...
+
+--- 100205 (DMZ→SOC, P06, cổng 22 ∉ allowlist P03 1514/1515): web01 → 10.10.40.10:22 ---
+Cửa sổ: 2026-12-06T18:50:35Z – 18:51:24Z. Kết quả connect: 12/12 CHẶN.
+  Base 100200 (srcip=10.10.20.10): 22 sự kiện block
+  Alert 100205: 2 alert, srcip = ['10.10.20.10']
+    2026-12-06T18:50:45.613Z | 100205 | 10.10.20.10 -> 10.10.40.10:22
+    2026-12-06T18:51:05.763Z | 100205 | 10.10.20.10 -> 10.10.40.10:22
+  Sample full_log:
+    Dec  6 18:50:45 fw01 filterlog[38742]: 49,...,em1,match,block,in,4,...,tcp,...,
+      10.10.20.10,10.10.40.10,36888,22,0,S,...
+
+================================================================================
+PHẦN 2 — Profile ad, nguồn = dc01 (Internal 10.10.30.10)
+================================================================================
+Phương pháp: chạy PowerShell trong guest dc01 qua `vmrun runProgramInGuest`
+(-EncodedCommand), 12 lần TcpClient.BeginConnect tới 10.10.40.10:22 (timeout 2s) +
+Start-Sleep 1. (dc01 là Windows, không SSH; dùng vmrun để nguồn ĐÚNG là dc01
+10.10.30.10 chứ không phải kali.) vmrun exit=0.
+
+--- 100206 (Internal→SOC, P09, cổng 22 ∉ allowlist P07 1514/1515): dc01 → 10.10.40.10:22 ---
+Cửa sổ: 2026-12-06T18:56:55Z – 18:57:33Z.
+  Base 100200 (srcip=10.10.30.10): 30 sự kiện block
+  Alert 100206: 3 alert, srcip = ['10.10.30.10']
+    2026-12-06T18:56:57.131Z | 100206 | 10.10.30.10 -> 10.10.40.10:22
+    2026-12-06T18:57:07.180Z | 100206 | 10.10.30.10 -> 10.10.40.10:22
+    2026-12-06T18:57:19.326Z | 100206 | 10.10.30.10 -> 10.10.40.10:22
+  Sample full_log:
+    Dec  6 18:56:57 fw01 filterlog[78654]: 53,...,em2,match,block,in,4,...,tcp,...,
+      10.10.30.10,10.10.40.10,50109,22,0,SEC,...
+
+================================================================================
+TỔNG KẾT — 3 rule x số alert x srcip x dedup x PASS/FAIL
+================================================================================
+Rule     Nguồn (vùng)        Base 100200   Alert   srcip thật      Dedup (không 1:1)       Verdict
+------------------------------------------------------------------------------------------------------
+100204   web01 10.10.20.10   22            2       10.10.20.10     22 gói → 2 (⌊22/10⌋)    PASS
+(DMZ→Internal)
+100205   web01 10.10.20.10   22            2       10.10.20.10     22 gói → 2 (⌊22/10⌋)    PASS
+(DMZ→SOC)
+100206   dc01  10.10.30.10   30            3       10.10.30.10     30 gói → 3 (⌊30/10⌋)    PASS
+(Internal→SOC)
+------------------------------------------------------------------------------------------------------
+
+KẾT LUẬN:
+  3/3 rule PASS. Cả 100204, 100205, 100206 bắn ĐÚNG khi traffic đi qua đúng cặp
+  vùng nguồn→đích của nó, srcip ghi nhận ĐÚNG vùng nguồn (DMZ 10.10.20.10 /
+  Internal 10.10.30.10), và dedup per-source hoạt động ĐÚNG (số alert = ⌊base/10⌋,
+  KHÔNG phải 1:1 với số gói chặn). Xác nhận bản vá dedup a2f2f39 áp dụng đúng cho
+  cả 3 rule dùng chung XML, không chỉ riêng 100202/100203 đã test từ WAN trước đây.
+================================================================================
