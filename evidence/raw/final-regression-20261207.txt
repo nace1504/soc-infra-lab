@@ -1,0 +1,144 @@
+================================================================================
+HỒI QUY CUỐI CÙNG — TOÀN BỘ 7 KỊCH BẢN SAU KHI GỘP CÁC BẢN VÁ
+================================================================================
+Ngày chạy        : 2026-12-07 (traffic UTC 2026-12-06T18:0x–18:22Z)
+Mục tiêu         : Xác nhận các bản vá KHÔNG đụng nhau / KHÔNG gây regression chéo.
+Người thực hiện  : Doãn Hữu Nguyên
+Nguồn số liệu    : /var/ossec/logs/alerts/alerts.json (đọc trực tiếp bằng python3).
+Phương pháp      : bật lab 1 lần/profile, chạy LẦN LƯỢT từng kịch bản bằng
+                   tests/kali01/scenarios.sh, bucket alert theo cửa sổ UTC thật
+                   của từng kịch bản (in bởi script) + đối chiếu theo rule.id và
+                   loại sự kiện. KHÔNG sửa rule nào trong lần kiểm này.
+
+Các bản vá đang gộp trong HEAD (đã ở origin/main):
+  354f608  100301 (S7) gom theo win.eventdata.ipAddress — chống FP brute force AD
+  a2f2f39  dedup S6 100202-100206 per-source (if_matched_sid + frequency, bỏ ignore)
+  4a00ca9  100103 (S2) thu hẹp match -> id "941 (loại FP dòng anomaly-score/echo)
+  592e0de  100304 (S8) anchor tên nhóm đặc quyền ^...$ (loại FP Hyper-V/Backup Admins)
+
+Trạng thái git lúc kiểm: HEAD = origin/main = 592e0de, working tree sạch, đủ 6 commit.
+
+================================================================================
+A. PROFILE web — S1, S2, S4, S5, S6
+================================================================================
+Cửa sổ UTC thật của từng kịch bản (từ scenarios.sh):
+  S1  2026-12-06T18:09:05–18:09:14Z   (sqlmap + 4 curl SQLi)
+  S2  2026-12-06T18:09:18Z            (6 payload XSS phản xạ/lưu trữ)
+  S4  2026-12-06T18:09:26–18:09:29Z   (hydra brute force POST /login.php)
+  S5  2026-12-06T18:09:36–18:10:10Z   (nmap --top-ports tới web01 + fw01)
+  S6  2026-12-06T18:10:15–18:10:39Z   (/dev/tcp tới Internal dc01 + SOC)
+
+MA TRẬN rule x kịch ban (số alert thật):
+  rule       S1   S2   S4   S5   S6
+  100101     23   .    .    .    .      (SQLi — CRS 942xxx)
+  100103     3    20   .    .    .      (XSS  — CRS 941xxx)
+  100110     25   6    100  .    .      (WAF 403 — CRS 949110 anomaly block)
+  100119     .    .    99   .    .      (POST /login.php — base)
+  100120     .    .    1    .    .      (brute force web >=10 POST/60s)
+  100200     .    .    8*   294  21     (fw01 block — base; *8 = nền wazuh01->DNS)
+  100201     .    .    .    1    .      (port scan >=15 block WAN/60s)
+  100202     .    .    .    .    2      (WAN->Internal bị chặn, >=10/120s)
+  100203     .    .    .    .    1      (WAN->SOC bị chặn, >=10/120s)
+
+srcip theo (rule, bucket) — xác nhận per-source:
+  100200 @S4: ['10.10.40.10']   (nền: wazuh01 -> fw01:53 UDP, không phải tấn công)
+  100200 @S5: ['10.10.10.66']   (kali)
+  100200 @S6: ['10.10.10.66']   (kali)
+  100201 @S5: ['10.10.10.66']
+  100202 @S6: ['10.10.10.66']
+  100203 @S6: ['10.10.10.66']
+
+GIẢI THÍCH điểm lệch 100110 = 100 ở S4 (ĐÃ TRUY NGUYÊN — KHÔNG phải regression):
+  - 100110 = if_sid 30411 (ModSecurity "Access denied 403"). Trong S4, WAF (OWASP
+    CRS rule 949110 "Inbound Anomaly Score Exceeded (Total Score: 8)") trả 403 THẬT
+    cho ~99 request POST /login.php của hydra. 100110 phản ánh đúng mỗi lần WAF chặn
+    (~1:1 với request) — là hành vi WAF hợp lệ (brute-force login bị chặn), KHÔNG phải
+    false positive, KHÔNG phải storm.
+  - KHÔNG bản vá nào đụng tới 100110 / rule 30411 / cấu hình WAF -> không liên quan vá.
+  - S4 có 0 dòng chứa "980130" và 0 CRS id "941" -> rule 100103 MỚI bắn 0 ở S4
+    (xác nhận fix 100103 vững cả khi S4 sinh nhiều WAF 403).
+  - Quyết định của chủ nhiệm đồ án: ghi nhận là hành vi WAF đúng, chấp nhận, đi tiếp.
+
+XÁC NHẬN chống regression chéo (web):
+  - 100101 chỉ S1; 100103 chỉ S1(941 thật)+S2; KHÔNG bắn ở S4/S5/S6.
+  - 100120/100119 chỉ S4; 100201 chỉ S5; 100202/100203 chỉ S6 (1 nguồn, không che lẫn).
+  - Không rule tùy chỉnh nào bắn lẫn kịch bản, không storm bất thường.
+
+SAMPLE full_log (rút gọn) — profile web:
+  [100101 @S1] [Sun Dec 06 18:09:05 2026] ... ModSecurity: Warning. detected SQLi using
+    libinjection with fingerprint 's&sos' [file ".../REQUEST-942-APPLICATION-ATTACK-SQLI.conf"]
+    [id "942100"] [msg "SQL Injection Attack Detected via libinjection"] ...
+  [100103 @S1] [Sun Dec 06 18:09:12 2026] ... ModSecurity: Warning. detected XSS using
+    libinjection. [file ".../REQUEST-941-APPLICATION-ATTACK-XSS.conf"] [id "941100"]
+    [msg "XSS Attack Detected via libinjection"] ...   (941 THẬT từ payload UNION của sqlmap)
+  [100110 @S1] [Sun Dec 06 18:09:05 2026] ... ModSecurity: Access denied with code 403
+    (phase 2). Operator GE matched 5 at TX:anomaly_score. [id "949110"] ...
+  [100110 @S4] [Sun Dec 06 18:09:26 2026] ... ModSecurity: Access denied with code 403
+    (phase 2). [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 8)"] ...
+  [100119 @S4] 10.10.10.66 - - [06/Dec/2026:18:09:26 +0000] "POST /login.php HTTP/1.0" 403 278 "-" "Mozilla/5.0 (Hydra)"
+  [100120 @S4] 10.10.10.66 - - [06/Dec/2026:18:09:26 +0000] "POST /login.php HTTP/1.0" 403 278 "-" "Mozilla/5.0 (Hydra)"
+  [100200 @S4] Dec  6 18:08:14 fw01 filterlog[...]: ...block,in,4,...,udp,...,10.10.40.10,10.10.40.254,36582,53,...  (nền wazuh01->DNS)
+  [100201 @S5] Dec  6 18:10:03 fw01 filterlog[...]: ...block,in,4,...,tcp,...,10.10.10.66,10.10.20.10,59896,587,0,S,...
+  [100202 @S6] Dec  6 18:10:19 fw01 filterlog[...]: ...block,in,4,...,tcp,...,10.10.10.66,10.10.30.10,58656,445,0,S,...
+  [100203 @S6] Dec  6 18:10:28 fw01 filterlog[...]: ...block,in,4,...,tcp,...,10.10.10.66,10.10.40.10,43004,443,0,S,...
+
+================================================================================
+B. PROFILE ad — S7, S8
+================================================================================
+Cửa sổ UTC thật:
+  S7  2026-12-06T18:21:23–18:21:41Z   (netexec smb brute force 5 user x 5 pass -> 4625)
+  S8  2026-12-06T18:21:50Z            (net rpc: tạo user soc_bd132150 + add Domain Admins)
+
+MA TRẬN rule x kịch bản:
+  rule       S7   S8
+  100301     1    .      (AD brute force — gom theo win.eventdata.ipAddress)
+  100304     .    1      (thêm thành viên nhóm đặc quyền — 4728)
+  100305     .    1      (tạo user AD mới — 4720)
+
+CHI TIẾT từng alert (ts | rule | win | field thật):
+  2026-12-06T18:21:42.708Z | 100301 | S7 | eid=4625 tgt=bob subj=None ip=10.10.30.66
+  2026-12-06T18:21:52.161Z | 100305 | S8 | eid=4720 tgt=soc_bd132150 subj=it_admin ip=None
+  2026-12-06T18:21:52.305Z | 100304 | S8 | eid=4728 tgt=Domain Admins subj=it_admin ip=None
+
+XÁC NHẬN:
+  - 100301 CHỈ bắn ở S7, gom 25 lần 4625 -> 1 alert theo ipAddress=10.10.30.66 (kali
+    Internal) — đúng bản vá 354f608. Không bắn lúc S8.
+  - 100304/100305 CHỈ bắn ở S8, mỗi cái đúng 1, field đúng (targetUserName=tên nhóm/
+    user, subjectUserName=it_admin), không đảo, không nhân bản. Không bắn lúc S7.
+  - 100304 (rule anchor ^Domain Admins$|...) bắn đúng trên nhóm "Domain Admins" THẬT
+    -> true positive giữ nguyên sau khi vá anchor.
+  - Không lẫn rule giữa S7 và S8.
+
+SAMPLE full_log (rút gọn) — profile ad:
+  [100301] {"win":{"system":{"eventID":"4625",...}}}  (failed logon 4625, ipAddress 10.10.30.66)
+  [100304] {"win":{"system":{"eventID":"4728",...}}}  (member added to Domain Admins, subj it_admin)
+  [100305] {"win":{"system":{"eventID":"4720",...}}}  (user account created soc_bd132150, subj it_admin)
+
+DỌN DẸP S8:
+  net rpc group delmem "Domain Admins" soc_bd132150 ; net rpc user delete soc_bd132150
+  -> Domain Admins còn lại: CORP\Administrator CORP\it_admin  (sạch, về trạng thái gốc)
+
+================================================================================
+C. BẢNG TỔNG KẾT — 7 KỊCH BẢN x RULE x SỐ ALERT x PASS/FAIL
+================================================================================
+Kịch bản        Rule kỳ vọng (chính)   Số alert thật                         Verdict
+-----------------------------------------------------------------------------------------
+S1 (SQLi)       100101                 100101=23 (+100110=25, 100103=3*)     PASS
+S2 (XSS)        100103                 100103=20 (+100110=6)                 PASS
+S4 (brute web)  100119 / 100120        100119=99, 100120=1 (+100110=100**)   PASS
+S5 (port scan)  100201                 100201=1 (+100200=294)                PASS
+S6 (unauth)     100202 / 100203        100202=2, 100203=1 (+100200=21)       PASS
+S7 (AD brute)   100301                 100301=1 (gom theo ipAddress)         PASS
+S8 (priv group) 100304 / 100305        100304=1, 100305=1                    PASS
+-----------------------------------------------------------------------------------------
+  *  100103=3 ở S1 là XSS 941 THẬT (payload UNION của sqlmap), không phải FP.
+  ** 100110=100 ở S4 là WAF 403 (CRS 949110) THẬT cho brute-force — hành vi đúng,
+     không phải regression, không bản vá nào liên quan (xem mục A).
+
+KẾT LUẬN:
+  7/7 kịch bản PASS. Mọi rule đã vá (100103, 100202-100206, 100301, 100304) và các
+  rule nền hoạt động ĐÚNG kịch bản, ĐỘC LẬP, KHÔNG xung đột, KHÔNG regression chéo.
+  Không có bão cảnh báo bất thường. Điểm lệch duy nhất (100110@S4) đã truy nguyên là
+  hành vi WAF hợp lệ, không liên quan các bản vá. Phần hạ tầng detection đủ điều kiện
+  khóa sổ.
+================================================================================
