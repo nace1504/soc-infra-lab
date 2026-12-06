@@ -96,6 +96,16 @@ Liệt kê ngắn, chi tiết + biện pháp xem `docs/threat-model.md` (cùng I
 - **R-DC-1** — user `soc_bd*` có thể sót trong Domain Admins nếu quên bước dọn thủ công sau S8.
 - **R-NET-1** — ACL tailnet chưa tự áp + tự kiểm/drift.
 - **R-WAF-1** — WAF CRS mặc định, chưa kiểm fail-closed / detect-only.
+- **R-WAF-2** — **False positive rule 100103 (XSS) khi chạy thuần S1 (SQLi)** — *đã VÁ 2026-12-06 (deploy
+  17:21Z), có bằng chứng hồi quy*. Bản gốc `100103` dùng `<match>XSS</match>` (khớp chuỗi con "XSS" trên toàn
+  dòng ModSecurity) nên bắn cả khi không có XSS: 34/37 alert trong một lượt S1 khớp `XSS=0` ở dòng điểm anomaly
+  CRS 980130 hoặc chữ "XSS" trong payload sqlmap echo ở `[data]`; chỉ 3/37 là XSS thật (CRS 941xxx). Vì 100103
+  ∈ `SOAR_EDR_RULE_IDS` (ADR-63), FP này còn có thể kích hoạt Active Response SAI. **Đã vá**: đổi sang
+  `<match>id "941</match>` (chỉ khớp khi CRS bắn rule category 941xxx). **Hồi quy thật** (bằng chứng
+  `evidence/raw/s1-s2-crossfire-root-cause-20261206.txt`): S1 100103 giảm **37 → 3** (cả 3 là XSS thật, `[id
+  "941..."]`), 100101 **23 → 23** không đổi (không có FP, giữ nguyên), S2 (XSS thật) vẫn bắn **20** alert 100103
+  đúng. 100101 đã xác nhận đủ chặt (`<match>SQL Injection</match>` không khớp dòng 980130 vốn viết tắt "SQLI=")
+  nên không sửa.
 
 ## 6. Hướng phát triển nếu có thêm thời gian
 

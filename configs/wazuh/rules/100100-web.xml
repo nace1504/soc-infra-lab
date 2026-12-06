@@ -11,10 +11,19 @@
     <group>attack,sqlinjection,modsecurity,</group>
   </rule>
 
-  <!-- S2: XSS bị CRS phát hiện (941xxx: "XSS Attack Detected", "XSS Filter", "NoScript XSS") -->
+  <!-- S2: XSS bị CRS phát hiện (941xxx: "XSS Attack Detected", "XSS Filter", "NoScript XSS").
+       SỬA 2026-12-07 (bug FP rule-quality, bằng chứng evidence/raw/s1-s2-crossfire-root-cause-20261206.txt):
+       bản gốc <match>XSS</match> so khớp CHUỖI CON "XSS" trên toàn dòng ModSecurity → bắn cả khi KHÔNG có
+       XSS. Trong 1 lượt S1 thuần (SQLi): 34/37 alert 100103 là FP — 25 khớp "XSS=0" ở dòng điểm anomaly
+       CRS 980130 (RESPONSE-980-CORRELATION, [id "980130"]), 9 khớp chữ "XSS" trong payload sqlmap echo ở
+       [data] của rule CRS khác; chỉ 3 là XSS thật (CRS 941100). Vì 100103 ∈ SOAR_EDR_RULE_IDS (ADR-63),
+       FP này còn có thể kích hoạt Active Response SAI. Vá: match theo CRS id 941xxx thật — chuỗi `id "941`
+       (đúng format full_log: [id "941100"] [msg "XSS Attack Detected via libinjection"]). Cách này tự loại
+       dòng 980130 (id khác) và payload echo (không có [id "941...]). KHÔNG match theo text "XSS Attack"
+       (dễ đổi theo bản CRS). -->
   <rule id="100103" level="10">
     <if_sid>30401</if_sid>
-    <match>XSS</match>
+    <match>id "941</match>
     <description>S2 XSS vào DVWA bị WAF phát hiện từ $(srcip) (CRS 941xxx)</description>
     <group>attack,xss,modsecurity,</group>
   </rule>

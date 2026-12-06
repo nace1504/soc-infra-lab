@@ -48,6 +48,8 @@ evidence/T034/20261206-0712/
 evidence/T034/20261206-0740/
 # Lần chạy T034 2026-12-06 (deploy bản 3 dedup S6 — PASS cả 4 case): log configure có IP tailnet thật của SOAR — không commit
 evidence/T034/20261206-0803/
+# Lần chạy T034 2026-12-06 (vá FP rule 100103 — thu hẹp match id "941): log configure có IP tailnet thật của SOAR — không commit
+evidence/T034/20261206-1721/
 
 # --- Báo cáo công cụ quét bí mật (có thể chứa chuỗi nhạy cảm) — không commit ---
 gitleaks-report.json

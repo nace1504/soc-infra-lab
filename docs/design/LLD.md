@@ -186,18 +186,19 @@ Group gốc: `<group name="soc_lab,web,">`. WAF: Apache `mod_security2` + OWASP 
 #### Rule 100103 — S2 XSS bị WAF phát hiện
 
 ```xml
-  <!-- S2: XSS bị CRS phát hiện (941xxx: "XSS Attack Detected", "XSS Filter", "NoScript XSS") -->
   <rule id="100103" level="10">
     <if_sid>30401</if_sid>
-    <match>XSS</match>
+    <match>id "941</match>
     <description>S2 XSS vào DVWA bị WAF phát hiện từ $(srcip) (CRS 941xxx)</description>
     <group>attack,xss,modsecurity,</group>
   </rule>
 ```
 
-- **Điều kiện khớp**: `if_sid=30401` + `match` chuỗi `XSS`.
+- **Điều kiện khớp**: `if_sid=30401` + `match` chuỗi `id "941` (chỉ khớp khi CRS bắn rule category 941xxx).
 - **Rule cha**: 30401.
 - **Ý nghĩa**: S2 — XSS phản xạ/lưu trữ bị CRS 941xxx phát hiện. Level 10 → webhook.
+- **Lưu ý (sửa 2026-12-06)**: bản gốc dùng `<match>XSS</match>` gây false positive khi chạy thuần S1 (SQLi);
+  đã thu hẹp sang `<match>id "941</match>` — xem case study §4.3.
 
 #### Rule 100110 — WAF chặn request (403)
 
@@ -717,6 +718,62 @@ VM wazuh01 đang chạy bản 3 (hợp lệ). Sẵn sàng commit — chờ revie
    `same_source_ip` — chấp nhận đánh đổi storm M gói/nguồn → ~M/N alert thay vì đúng 1.
 4. Lưu ý từ evidence: rule 100201 (S5) cũng dùng `ignore`+`same_source_ip` → cũng mang tính global-ignore (quan
    sát, không sửa trong phạm vi này).
+
+### 4.3 Rule 100103 (S2 — XSS): `<match>` quá lỏng → false positive khi chạy thuần S1 (SQLi)
+
+Nguồn số liệu: `evidence/raw/s1-s2-crossfire-root-cause-20261206.txt` (điều tra + hồi quy thật trên profile `web`).
+
+#### 4.3.1 Hiện tượng
+
+Chạy **thuần S1** (sqlmap SQLi, không hề có XSS) nhưng rule `100103` (nhãn S2/XSS) vẫn bắn dày. Trong một lượt
+S1: 100101 (SQLi)=23, **100103 (XSS)=37** — nhiều hơn cả 100101.
+
+#### 4.3.2 Chẩn đoán gốc (theo `full_log` thật)
+
+Bản gốc: `<match>XSS</match>` — Wazuh so khớp **chuỗi con "XSS"** trên toàn dòng ModSecurity. Phân loại 37
+alert 100103:
+
+- **25/37** khớp `XSS=0` trong dòng điểm anomaly **CRS 980130** (`RESPONSE-980-CORRELATION`, msg
+  `Inbound Anomaly Score Exceeded (Total Inbound Score: 8 - SQLI=5,XSS=0,...)`) — XSS score = **0**.
+- **9/37** khớp chữ "XSS" nằm trong **payload** sqlmap echo ở `[data]` của rule CRS khác (vd 930100 LFI với
+  payload `...<script>alert("XSS")</script>...`).
+- **3/37** là XSS **thật**: CRS **941100** "XSS Attack Detected via libinjection" (payload UNION của sqlmap có
+  vector `<script>`). Đây là đa-category hợp lệ trên cùng request SQLi.
+
+→ 34/37 (~92%) là **false positive của chính rule Wazuh** (match quá lỏng), không phải CRS gán nhãn XSS. Vì
+`100103 ∈ SOAR_EDR_RULE_IDS` (ADR-63 §5.4), FP này còn có thể kích hoạt **Active Response SAI**.
+
+#### 4.3.3 Bản vá
+
+```xml
+  <match>id "941</match>   <!-- thay cho <match>XSS</match> -->
+```
+
+Chỉ khớp khi `full_log` chứa `[id "941...]` — tức CRS thật sự bắn rule category 941xxx (XSS). Tự loại dòng
+980130 (id khác) và payload echo (không có `[id "941...]`). Chọn match theo **CRS id** thay vì text
+`"XSS Attack"` vì text message dễ đổi giữa các bản CRS.
+
+Validate `wazuh-analysisd -t` rc=0; deploy `sync-to-wazuh01.ps1 -RunRoot t034-run.sh` → manager active.
+
+#### 4.3.4 Hồi quy thật (trước → sau)
+
+| Kịch bản | Rule | Trước vá | Sau vá | Nhận xét |
+|---|---|---|---|---|
+| S1 (sqlmap thuần) | 100101 (SQLi) | 23 | **23** | không đổi; toàn CRS 942xxx, 0 từ 980130 |
+| S1 | 100103 (XSS) | 37 | **3** | giảm ~92%; cả 3 đều `[id "941..."]` = XSS thật |
+| S2 (XSS thật) | 100103 (XSS) | — | **20** | đều `[id "941..."]`; detection XSS vẫn nguyên |
+
+`full_log` 3 alert S1 còn lại (xác nhận TP): `[id "941100"] msg "XSS Attack Detected via libinjection"
+[data "...<script>alert(\x22XSS\x22)</script>..."]`.
+
+#### 4.3.5 Bài học detection engineering (S2)
+
+1. `<match>` của Wazuh là **so khớp chuỗi con trên toàn dòng log**, không phải "khớp theo trường" → một từ khoá
+   quá chung (`XSS`) sẽ dính cả dòng điểm tổng hợp (980130 luôn in `XSS=<n>`) lẫn payload echo.
+2. Khi muốn ánh xạ "đúng loại tấn công CRS", nên **neo theo CRS rule id** (`id "941`, `id "942`) thay vì tên
+   category dạng text — ổn định hơn qua các bản CRS.
+3. 100101 (`<match>SQL Injection</match>`) **không dính** lỗi này: dòng 980130 viết tắt `SQLI=`, không chứa cụm
+   "SQL Injection"; đã xác nhận bằng hồi quy (23→23, không FP) nên giữ nguyên, không sửa khi không có bằng chứng FP.
 
 ---
 

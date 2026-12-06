@@ -1,0 +1,169 @@
+S1/S2 CROSS-FIRE — truy tìm nguyên nhân gốc: vì sao rule 100103 (nhãn S2/XSS) bắn trong lúc chạy THUẦN S1 (SQLi)
+Ngày: 2026-12-06 (UTC). Lab profile 'web'. Nguồn tấn công: kali01 10.10.10.66 (WAN-sim) → web01 10.10.20.10 (DVWA
+sau WAF Apache mod_security2 + OWASP CRS 3.3.2). Agent Wazuh 001/web01, decoder apache-errorlog, full_log = dòng
+error.log ModSecurity nguyên văn (L3 CÓ đầy đủ full_log, khác eventchannel Windows).
+
+Cách chạy (không tự chế lệnh — dùng script có sẵn):
+  ssh kali@10.10.10.66 "bash scenarios.sh s1"
+  → 4 payload SQLi qua curl GET (id=...) + sqlmap -u .../sqli/?id=1 --batch --level 1 --risk 1 --technique=B.
+  Cửa sổ chạy (script tự in): bắt đầu 2026-12-06T16:13:40Z, kết thúc 16:13:42Z. sqlmap heuristic kéo tới ~16:13:43Z.
+  4 curl SQLi đều HTTP 403 (WAF chặn). sqlmap: phát hiện WAF, 'id'/'Submit' "might not be injectable" (vì WAF 403).
+
+Phân tích: python3 đọc trực tiếp /var/ossec/logs/alerts/alerts.json trên wazuh01 (sudo), lọc rule.id ∈
+{100101, 100103, 100110}, timestamp 2026-12-06T16:13:30 .. 16:14:30Z. (Cùng cách đã dùng cho 4625 ở S7.)
+
+================================================================================
+SỐ LIỆU TRONG CỬA SỔ
+================================================================================
+  rule 100101 (SQLi, <match>SQL Injection</match>) : 23 alert
+  rule 100110 (WAF 403, cha 30411)                 : 25 alert
+  rule 100103 (XSS,  <match>XSS</match>)           : 37 alert   ← đối tượng điều tra
+
+================================================================================
+PHÂN LOẠI 37 ALERT 100103 THEO full_log THẬT (không suy đoán)
+================================================================================
+  25/37  <match>XSS</match> khớp chuỗi "XSS=0" trong dòng ĐIỂM ANOMALY của CRS 980130
+         (RESPONSE-980-CORRELATION.conf) — KHÔNG phải phát hiện XSS, XSS score = 0.
+   9/37  <match>XSS</match> khớp chuỗi "XSS" NẰM TRONG payload tấn công (vd. alert("XSS"))
+         được CRS in lại ở trường [data "Matched Data: ..."] của rule CRS KHÁC (930100 LFI, 942xxx...).
+   3/37  XSS THẬT: CRS 941100 "XSS Attack Detected via libinjection" bắn vì payload sqlmap UNION có
+         chuỗi '<script>alert("XSS")</script>' — vector XSS thật trong cùng request (đa category hợp lệ).
+
+→ 34/37 (~92%) KHÔNG do CRS kết luận XSS; chỉ do rule Wazuh 100103 dùng <match>XSS</match> (so khớp
+  CHUỖI CON "XSS" trên toàn dòng log) nên khớp cả "XSS=0" (dòng điểm) lẫn chữ "XSS" trong payload.
+  Chỉ 3/37 là XSS thật (CRS 941xxx) — và cũng là đa-category hợp lệ trên request SQLi của sqlmap.
+
+================================================================================
+BẰNG CHỨNG full_log NGUYÊN VĂN (mỗi lớp 1 ví dụ)
+================================================================================
+
+--- LỚP 1 (25/37): khớp "XSS=0" trong dòng điểm anomaly 980130 ---
+ts=2026-12-06T16:13:41.875+0000  rule.id=100103  crs=[980130]
+[Sun Dec 06 16:13:41.195784 2026] [:error] [pid 1139] [client 10.10.10.66:0] [client 10.10.10.66] ModSecurity: Warning. Operator GE matched 5 at TX:inbound_anomaly_score. [file "/usr/share/modsecurity-crs/rules/RESPONSE-980-CORRELATION.conf"] [line "91"] [id "980130"] [msg "Inbound Anomaly Score Exceeded (Total Inbound Score: 8 - SQLI=5,XSS=0,RFI=0,LFI=0,RCE=0,PHPI=0,HTTP=0,SESS=0): individual paranoia level scores: 8, 0, 0, 0"] [ver "OWASP_CRS/3.3.2"] [tag "event-correlation"] [hostname "10.10.20.10"] [uri "/vulnerabilities/sqli/"] [unique_id "axWJtQ6yEFEEDPmSOq_x5AAAAAA"]
+    ↳ Chuỗi khớp duy nhất: "XSS=0". SQLI=5, XSS=0 → đây là request SQLi, điểm XSS bằng 0.
+
+--- LỚP 2 (9/37): khớp "XSS" trong payload ở [data] của rule CRS khác (vd 930100 path traversal) ---
+ts=2026-12-06T16:13:41.936+0000  rule.id=100103  crs=[930100]
+[Sun Dec 06 16:13:42.311666 2026] [:error] [pid 1139] [client 10.10.10.66:0] [client 10.10.10.66] ModSecurity: Warning. Pattern match "(?i)(?:\\x5c|(?:%(?:c(?:0%(?:[2aq]f|5c|9v)|1%(?:[19p]c|8s|af))|2(?:5(?:c(?:0%25af|1%259c)|2f|5c)|%46|f)|...))" at REQUEST_URI_RAW. [file "/usr/share/modsecurity-crs/rules/REQUEST-930-APPLICATION-ATTACK-LFI.conf"] [line "47"] [id "930100"] [msg "Path Traversal Attack (/../)"] [data "Matched Data: %2F..%2F found within REQUEST_URI_RAW: /vulnerabilities/sqli/?id=1&Submit=Submit&mFUi=1466%20AND%201%3D1%20UNION%20ALL%20SELECT%201%2CNULL%2C%27%3Cscript%3Ealert%28%22XSS%22%29%3C%2Fscript%3E%27%2Ctable_name%20FROM%20information_schema.tables%20WHERE%202%3E1--%2F%2A%2A%2F%3B%20EXEC%20xp_cmdshell%28%27cat%20..%2F..%2F..%2Fetc%2Fpasswd%27%29%23"] [severity "CRITICAL"] [ver "OWASP_CRS/3.3.2"] ... [uri "/vulnerabilities/sqli/"] [unique_id "axWJtg6yEFEEDPmSOq_x5QAAAAA"]
+    ↳ Rule CRS là 930100 (LFI), KHÔNG phải XSS. "XSS" xuất hiện vì payload sqlmap chứa
+      %3Cscript%3Ealert%28%22XSS%22%29 (= <script>alert("XSS")). <match>XSS</match> khớp chuỗi này.
+
+--- LỚP 3 (3/37): XSS THẬT — CRS 941100 (đa category hợp lệ, cùng request với SQLi) ---
+ts=2026-12-06T16:13:41.955+0000  rule.id=100103  crs=[941100]
+[Sun Dec 06 16:13:42.312128 2026] [:error] [pid 1139] [client 10.10.10.66:0] [client 10.10.10.66] ModSecurity: Warning. detected XSS using libinjection. [file "/usr/share/modsecurity-crs/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf"] [line "55"] [id "941100"] [msg "XSS Attack Detected via libinjection"] [data "Matched Data: XSS data found within ARGS:mFUi: 1466 AND 1=1 UNION ALL SELECT 1,NULL,'<script>alert(\x22XSS\x22)</script>',table_name FROM information_schema.tables WHERE 2>1--/**/; EXEC xp_cmdshell('cat ../../../etc/passwd')#"] [severity "CRITICAL"] [ver "OWASP_CRS/3.3.2"] [tag "attack-xss"] ... [uri "/vulnerabilities/sqli/"] [unique_id "axWJtg6yEFEEDPmSOq_x5QAAAAA"]
+    ↳ XSS thật: CRS 941100 libinjection. Cùng unique_id axWJtg6yEFEEDPmSOq_x5QAAAAA với dòng 930100 ở trên
+      → MỘT request của sqlmap vừa SQLi vừa chứa vector XSS → nhiều category (H1 đúng, không bug).
+
+================================================================================
+ĐỐI CHIẾU CÙNG unique_id (100101 SQLi vs 100103 XSS) — 3 cặp đầu
+================================================================================
+Cả 3 cặp: 100103 đi kèm KHÔNG do CRS XSS mà do dòng điểm anomaly 980130 chứa "XSS=0".
+
+### unique_id axWJtQ6yEFEEDPmSOq_x5AAAAAA  (payload id=1' OR '1'='1)
+  [100101] crs=[942100] full_log:
+    ...detected SQLi using libinjection with fingerprint 's&sos' ... [id "942100"] [msg "SQL Injection Attack
+    Detected via libinjection"] [data "Matched Data: s&sos found within ARGS:id: 1' OR '1'='1"] ...
+  [100103] crs=[980130] full_log:
+    ...Operator GE matched 5 at TX:inbound_anomaly_score ... [id "980130"] [msg "Inbound Anomaly Score Exceeded
+    (Total Inbound Score: 8 - SQLI=5,XSS=0,RFI=0,...)"] ...   ← khớp "XSS=0", không phải XSS thật
+
+### unique_id axWJtdlq3wIhw5l4oNDCfAAAAAE  (payload 1' UNION SELECT user,password FROM users-- -)
+  [100101] crs=[942360] "Detects concatenated basic SQL injection..." [data "...1' UNION SELECT found within ARGS:id..."]
+  [100103] crs=[980130] "...Total Inbound Score: 23 - SQLI=20,XSS=0,..."   ← khớp "XSS=0"
+
+### unique_id axWJtfFoVf70X-MTVCxEbwAAAAI  (payload 1 AND 1=1-- -)
+  [100101] crs=[942100] "SQL Injection Attack Detected via libinjection" [data "...1&1c found within ARGS:id: 1 AND 1=1-- -"]
+  [100103] crs=[980130] "...Total Inbound Score: 8 - SQLI=5,XSS=0,..."   ← khớp "XSS=0"
+
+Có 8/37 alert 100103 có unique_id KHÔNG kèm 100101 nào (request heuristic riêng của sqlmap, bản thân chỉ
+vượt ngưỡng anomaly nhưng SQLI=0,XSS=0) — vẫn bắn 100103 chỉ vì dòng 980130 có "XSS=0". Ví dụ:
+  unique_id axWJtt4QPoIp6gAsliUUtwAAAAQ  crs=[980130]  "...Total Inbound Score: 8 - SQLI=0,XSS=0,RFI=0,..."
+
+================================================================================
+KẾT LUẬN (dựa đúng trên full_log thật)
+================================================================================
+Câu hỏi treo (mục #4): "100103 bắn khi chạy thuần S1 có phải bug không?"
+
+Phân biệt rõ 3 cơ chế (không kết luận hồ đồ):
+  • H1 (đa category trên CÙNG 1 request, KHÔNG phải bug): CÓ, nhưng chỉ 3/37. Một request sqlmap chứa
+    '<script>alert("XSS")</script>' nên CRS 941100 (XSS libinjection) bắn thật bên cạnh 942xxx (SQLi).
+    Đây là hành vi CRS đúng.
+  • H2 (request khác nhau, sqlmap dò nhiều payload tình cờ khớp signature XSS): KHÔNG đúng theo nghĩa
+    "CRS flag XSS do payload". Các request riêng (8 cái) bắn 100103 KHÔNG vì CRS phát hiện XSS mà vì dòng
+    điểm 980130 luôn in "XSS=0".
+  • H3 (NGUYÊN NHÂN GỐC CHÍNH, 34/37 ~92%): rule Wazuh 100103 dùng <match>XSS</match> = so khớp CHUỖI CON
+    "XSS" trên toàn dòng ModSecurity. Chuỗi "XSS" xuất hiện trong MỌI request vượt ngưỡng (dòng 980130
+    "...XSS=0...") và trong payload echo lại ở [data]. Do đó 100103 bắn gần như mỗi request S1 dù XSS
+    score = 0. Đây là FALSE POSITIVE do rule Wazuh khớp quá lỏng — KHÔNG phải lỗi CRS, KHÔNG chỉ là
+    "hành vi dò quét tự nhiên".
+
+=> Trả lời dứt điểm: phần lớn 100103 "cross-fire" trong S1 là FALSE POSITIVE của chính rule 100103
+   (<match>XSS</match> khớp "XSS=0" của dòng điểm anomaly 980130), không phải CRS gán nhãn XSS. Chỉ 3/37
+   là XSS thật (đa category hợp lệ). Mục #4 ĐÃ GIẢI QUYẾT về mặt chẩn đoán.
+
+ĐỀ XUẤT SỬA (CHƯA ÁP — chờ review, không tự ý sửa rule):
+   Thu hẹp điều kiện 100103 để chỉ khớp phát hiện XSS THẬT của CRS, loại dòng điểm/anomaly. Ví dụ:
+     - Đổi <match>XSS</match> → khớp thông điệp XSS thật, vd <match>XSS Attack|NoScript XSS|XSS Filter</match>
+       hoặc ràng theo field CRS id 941xxx (nếu decoder tách được id), và/hoặc loại dòng 980130/949110.
+   Tương tự nên soát lại 100101 (<match>SQL Injection</match>) xem có khớp "SQLI=" trong dòng 980130 không
+   (dòng 980130 ghi "SQLI=5" chứ không phải chuỗi "SQL Injection" → 100101 có thể KHÔNG dính lỗi này;
+   cần kiểm nếu muốn chắc). KHÔNG áp bất kỳ thay đổi nào trong lần chạy này.
+
+
+################################################################################
+# BẢN VÁ + HỒI QUY (deploy UTC 2026-12-06T17:21Z, test 17:22Z) — nối tiếp, không ghi đè phần điều tra trên
+################################################################################
+
+VÁ ĐÃ ÁP (configs/wazuh/rules/100100-web.xml, rule 100103):
+  - Trước: <match>XSS</match>  (khớp chuỗi con "XSS" trên toàn dòng)
+  - Sau  : <match>id "941</match>  (chỉ khớp khi CRS thật sự bắn rule category 941xxx — đúng format
+           full_log: [id "941100"] [msg "XSS Attack Detected via libinjection"]). Tự loại dòng 980130
+           (id khác) và payload echo (không có [id "941...]).
+  - 100101 (<match>SQL Injection</match>): GIỮ NGUYÊN — xem mục xác nhận dưới (không có FP thật).
+Deploy: sync-to-wazuh01.ps1 -RunRoot t034-run.sh -SudoFromEnv WAZUH01_SUDO_PASSWORD → configure cài
+  rules/100100-web.xml, wazuh-analysisd -t rc=0, wazuh-manager active, t034 exit=0. Rule live.
+
+CÁCH CHẠY HỒI QUY (đúng tests/kali01/scenarios.sh, không chế lệnh):
+  ssh kali@10.10.10.66 "bash scenarios.sh s1"   # cửa sổ 17:22:36→17:22:39Z (4 curl SQLi 403 + sqlmap --technique=B)
+  ssh kali@10.10.10.66 "bash scenarios.sh s2"   # cửa sổ 17:22:43→17:22:44Z (XSS phản xạ + lưu trữ, 6 request, đều 403)
+Phân tích: python3 đọc alerts.json, tách bucket S1 (<17:22:42Z) / S2 (>=17:22:42Z).
+
+================================================================================
+KẾT QUẢ HỒI QUY — SỐ LIỆU TRƯỚC/SAU
+================================================================================
+  S1 (sqlmap thuần):
+     rule 100101 (SQLi): 23  → 23   (KHÔNG đổi; CRS id = 942100/942140/942270/942360; 0 alert từ 980130)
+     rule 100103 (XSS) : 37  → 3    (GIẢM ~92%; cả 3 đều có [id "941..."] = XSS thật, cùng request UNION
+                                     của sqlmap chứa '<script>alert("XSS")</script>')
+     rule 100110 (403) : 25  → 25   (không đổi)
+  S2 (XSS thật):
+     rule 100103 (XSS) : 20 alert, TẤT CẢ có [id "941..."] (941100/941110/941120/941160/941180) → TP.
+     rule 100110 (403) : 6
+     rule 100101       : 0  (đúng — S2 không có SQLi)
+
+→ FP đã bị loại hết (34/37 alert S1 trước đây là FP nay = 0), TP giữ nguyên (S1 còn đúng 3 XSS thật;
+  S2 vẫn bắn đủ 20). Vá KHÔNG làm hỏng detection XSS thật, KHÔNG đổi hành vi 100101.
+
+XÁC NHẬN 100101 KHÔNG CẦN SỬA (có bằng chứng, không suy đoán):
+  Trong cả S1 lẫn S2, mọi alert 100101 đều kèm CRS id 942xxx; KHÔNG có alert 100101 nào khớp từ dòng
+  980130 (dòng điểm dùng viết tắt "SQLI=5", không chứa chuỗi "SQL Injection" mà <match> của 100101 tìm).
+  Không có payload nào sinh chuỗi literal "SQL Injection". → 100101 đã đủ chặt, giữ nguyên.
+
+================================================================================
+full_log ALERT 100103 CÒN LẠI SAU VÁ (xác nhận true positive)
+================================================================================
+--- S1 (3 alert, cùng unique_id axWZ3vVX_945uebiNT5z-QAAAAA — request UNION của sqlmap có vector XSS) ---
+[id "941100"] detected XSS using libinjection. [msg "XSS Attack Detected via libinjection"]
+  [data "Matched Data: XSS data found within ARGS:LbDu: 8669 AND 1=1 UNION ALL SELECT 1,NULL,
+  '<script>alert(\x22XSS\x22)</script>',table_name FROM information_schema.tables WHERE 2>1--/**/; ..."]
+  → XSS THẬT (có <script> trong payload). Đây chính là 3/37 "H1" ở phần điều tra, nay là alert 100103 DUY NHẤT còn lại ở S1.
+
+--- S2 (20 alert, vài ví dụ XSS thật từ DVWA xss_r/xss_s) ---
+[id "941100"] "XSS Attack Detected via libinjection" [data "...within ARGS:name: <script>alert(1)</script>"] [uri "/vulnerabilities/xss_r/"]
+[id "941120"] "XSS Filter - Category 2: Event Handler Vector" [data "... onerror= found within ARGS:name: <img src=x onerror=alert(document.cookie)>"] [uri "/vulnerabilities/xss_r/"]
+[id "941160"] "NoScript XSS InjectionChecker: HTML Injection" [data "...<svg/onload= found within ARGS:mtxMessage: <svg/onload=alert('xss')>"] [uri "/vulnerabilities/xss_s/"]
+  → tất cả là XSS thật do CRS 941xxx bắn; 100103 vẫn phát hiện đúng.
+
+VERDICT VÁ: thu hẹp <match> theo CRS id 941xxx loại hết FR (false positive) từ dòng điểm anomaly 980130
+và payload echo, GIỮ nguyên true positive (S1 3 XSS thật, S2 20). Vì 100103 ∈ SOAR_EDR_RULE_IDS (ADR-63),
+vá này cũng loại nguy cơ Active Response bị kích hoạt sai bởi FP. Sẵn sàng commit (không tự push).
