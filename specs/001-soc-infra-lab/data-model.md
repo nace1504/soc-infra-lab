@@ -199,19 +199,19 @@ Chỉ `verified` mới được tính là DONE (constitution III).
 | Rule | Level | Điều kiện thực tế | Kịch bản |
 |---|---|---|---|
 | 100101 | 10 | ModSecurity (Apache error log, if_sid 30401) CRS 942xxx — WAF phát hiện SQLi | S1 |
-| 100103 | 10 | CRS 941xxx — WAF phát hiện XSS | S2 |
+| 100103 | 10 | WAF phát hiện XSS — match theo `id "941` (CRS rule id 941xxx thật), **không** còn match chuỗi "XSS" tự do (đã vá 2026-12-06, loại FP từ dòng anomaly-score/payload echo — evidence/raw/s1-s2-crossfire-root-cause-20261206.txt) | S2 |
 | 100110 | 10 | ModSecurity chặn 403 (if_sid 30411) | S1, S2 |
 | 100119 | 3 | một POST `/login.php` | (gốc của S4) |
 | 100120 | 10 | ≥ 10 lần 100119 / 60 s, cùng IP | S4 |
 | 100200 | 3 | fw01 filterlog block | (gốc) |
 | 100201 | 10 | ≥ 15 lần 100200 / 60 s cùng IP, **chỉ nguồn WAN-sim `10.10.10.0/24`** | S5 |
-| 100202 | 10 | WAN → Internal bị chặn | S6 |
-| 100203 | 10 | WAN → SOC bị chặn | S6 |
-| 100204 | 10 | DMZ → Internal bị chặn (P05) | S6 |
-| 100205 | 10 | DMZ → SOC bị chặn | S6 |
-| 100206 | 10 | Internal → SOC bị chặn | S6 |
-| 100301 | 10 | ≥ 8 sự kiện 4625 / 120 s trên dc01 | S7 |
-| 100304 | 12 | 4728/4732/4756 vào Domain Admins / Enterprise Admins / Administrators / Schema Admins | S8 |
+| 100202 | 10 | WAN → Internal bị chặn; dedup per-source: `if_matched_sid=100200` + `frequency=10`/`timeframe=120` + `same_source_ip`, **bỏ** `ignore` (đã vá 2026-12-06, dedup theo từng nguồn — evidence/raw/s6-dedup-fix-20261206.txt) | S6 |
+| 100203 | 10 | WAN → SOC bị chặn; dedup per-source như 100202 (đã vá 2026-12-06 — evidence/raw/s6-dedup-fix-20261206.txt) | S6 |
+| 100204 | 10 | DMZ → Internal bị chặn (P05); dedup per-source như 100202 (đã vá 2026-12-06 — evidence/raw/s6-dedup-fix-20261206.txt) | S6 |
+| 100205 | 10 | DMZ → SOC bị chặn; dedup per-source như 100202 (đã vá 2026-12-06 — evidence/raw/s6-dedup-fix-20261206.txt) | S6 |
+| 100206 | 10 | Internal → SOC bị chặn; dedup per-source như 100202 (đã vá 2026-12-06 — evidence/raw/s6-dedup-fix-20261206.txt) | S6 |
+| 100301 | 10 | ≥ 8 sự kiện 4625 / 120 s trên dc01, gom theo `same_field=win.eventdata.ipAddress` (không dùng `same_source_ip` vì `data.srcip` không populate cho 4625 qua eventchannel) (đã vá 2026-12-06 — evidence/raw/s7-samefield-fix-20261206.txt) | S7 |
+| 100304 | 12 | 4728/4732/4756 + `win.eventdata.targetUserName` match anchor từng tên `^Domain Admins$|^Enterprise Admins$|^Administrators$|^Schema Admins$` (**không** còn khớp chuỗi con kiểu "Hyper-V Administrators") (đã vá 2026-12-07 — evidence/raw/s8-privgroup-audit-20261207.txt) | S8 |
 | 100305 | 10 | 4720 tạo user | S8 |
 
 **Validation**: mỗi rule có ít nhất một dòng log mẫu trong `tests/logtest/<rule-id>.log` chạy qua
