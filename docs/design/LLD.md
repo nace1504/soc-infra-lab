@@ -597,7 +597,7 @@ VERDICT: CASE ÂM ĐẠT + CASE DƯƠNG ĐẠT → fix same_field=win.eventdata.
 ```
 
 > Lưu ý phụ (không ảnh hưởng kết quả S7, nguyên văn evidence): `wazuh-integratord` báo ERROR gửi
-> `custom-socwebhook` tới `https://100.91.253.107` (SOAR URL không reachable trong profile `ad`) — chỉ ảnh hưởng
+> `custom-socwebhook` tới `https://<SOAR_TAILNET_IP>` (SOAR URL không reachable trong profile `ad`) — chỉ ảnh hưởng
 > forward alert level ≥ 10 sang SOAR, KHÔNG ảnh hưởng việc match rule / ghi alerts.json.
 
 ### 4.2 Rule 100202–100206 (S6 — dedup port scan): 3 phiên bản
