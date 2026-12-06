@@ -1,0 +1,154 @@
+S8 PRIV-GROUP AUDIT — rule 100304 (thêm vào nhóm đặc quyền) / 100305 (tạo user AD)
+Ngày: 2026-12-07 (giờ chạy UTC 2026-12-06T17:36–17:39Z; đồng hồ dc01 nhanh ~+5s, V-02 deferred).
+Lab profile 'ad' (fw01 + wazuh01 + dc01 + kali01@Internal 10.10.30.66). DC: dc01.corp.internal 10.10.30.10.
+Mục tiêu: soát 100304/100305 có dính bug cùng loại #1 (field sai/đảo) hay #2 (match quá lỏng → FP) không.
+
+Rule đang kiểm (configs/wazuh/rules/100300-ad.xml, HEAD 4a00ca9):
+  100304 level=12: if_group windows_security
+     field win.system.eventID    = ^4728$|^4732$|^4756$
+     field win.eventdata.targetUserName = Domain Admins|Enterprise Admins|Administrators|Schema Admins   (KHÔNG anchor ^$)
+  100305 level=10: if_group windows_security
+     field win.system.eventID    = ^4720$
+
+Cách chạy:
+  - POSITIVE: tests/kali01/scenarios.sh s8  (S8_USER=it_admin DOMAIN=CORP) → net rpc user add soc_bd<ts> +
+    net rpc group addmem "Domain Admins" soc_bd<ts>. Host UTC 17:36:39–41Z.
+  - NEGATIVE/FP (net rpc từ kali, đúng cơ chế script, có phép theo yêu cầu audit): host UTC 17:38:27–53Z.
+Phân tích: python3 đọc /var/ossec/logs/alerts/alerts.json trên wazuh01, lọc rule.id ∈ {100304,100305},
+cửa sổ 17:36:30–17:40:30Z, đọc trực tiếp data.win.system.eventID + data.win.eventdata.* + full_log.
+
+================================================================================
+BẢNG ALERT THẬT (cửa sổ 17:36:30–17:40:30Z) — 100305:3, 100304:3
+================================================================================
+timestamp                    rule    evID  targetUserName            subject   memberName
+17:36:41.328Z                100305  4720  'soc_bd123640'            it_admin  -
+17:36:41.453Z                100304  4728  'Domain Admins'           it_admin  CN=soc_bd123640,CN=Users,DC=corp,DC=internal
+17:38:28.875Z                100305  4720  'soc_neg173828'           it_admin  -
+17:38:29.157Z                100305  4720  'soc_fp173828'            it_admin  -
+17:38:29.281Z                100304  4728  'Backup Administrators'   it_admin  CN=soc_fp173828,CN=Users,DC=corp,DC=internal   ← FP
+17:38:54.219Z                100304  4732  'Hyper-V Administrators'  it_admin  -                                               ← FP (builtin)
+
+================================================================================
+1) POSITIVE (S8 chuẩn: tạo user + thêm Domain Admins) — ĐÚNG, KHÔNG dính bug #1, KHÔNG nhân bản
+================================================================================
+- 100305: ĐÚNG 1 alert cho 1 user tạo. eventID=4720, targetUserName='soc_bd123640' (user MỚI — đúng),
+  subjectUserName='it_admin' (người thực hiện — đúng). Không đảo field, không nhân bản.
+- 100304: ĐÚNG 1 alert cho 1 lần addmem. eventID=4728, targetUserName='Domain Admins' (TÊN NHÓM — đúng,
+  KHÔNG đảo với subject), subjectUserName='it_admin' (đúng), memberName='CN=soc_bd123640,...' (thành viên
+  được thêm, dạng DN), targetSid=...-512 (RID Domain Admins).
+- KHÔNG có hiện tượng 4732 lồng 4728 làm nhân đôi: 1 hành động addmem global group → đúng 1 event 4728 →
+  đúng 1 alert 100304. (targetUserName là TÊN NGẮN "Domain Admins", KHÔNG phải DN; DN nằm ở memberName.)
+=> Bug #1 (field sai/đảo) + nhân bản: KHÔNG CÓ.
+
+full_log 100304 positive (rút gọn): "A member was added to a security-enabled global group... Subject
+Account Name: it_admin ... Member Account Name: CN=soc_bd123640,CN=Users,DC=corp,DC=internal ... Group
+Name: Domain Admins ..."  eventdata.targetUserName="Domain Admins", subjectUserName="it_admin".
+
+================================================================================
+2) NEGATIVE SẠCH (Backup Operators — nhóm KHÔNG chứa substring regex) — ĐÚNG, 100304 KHÔNG bắn
+================================================================================
+Thêm soc_neg173828 vào builtin "Backup Operators" (sinh event 4732 THẬT). Wazuh CÓ xử lý event này
+(bằng chứng: rule BUILTIN của Wazuh bắn — 60176 level 12 "Backup Operators Group Changed", 60147 level 5
+"Security Enabled Local Group Changed") NHƯNG rule 100304 KHÔNG bắn (targetUserName="Backup Operators"
+không khớp regex). → Negative hợp lệ: event được thấy, 100304 đúng khi không khớp.
+(Lưu ý phụ: Wazuh ruleset mặc định đã có 60176 cho Backup Operators — hạ tầng có thể tận dụng họ rule
+60xxx thay vì tự liệt kê tên nhóm.)
+
+================================================================================
+3) FALSE POSITIVE (bug #2 — field match QUÁ LỎNG, regex targetUserName KHÔNG anchor) — CÓ THẬT
+================================================================================
+Domain corp.internal CÓ các nhóm chứa chuỗi con "Administrators": "Administrators" (builtin, đúng chủ
+đích), "Hyper-V Administrators", "Storage Replica Administrators". Regex 100304 có `Administrators` KHÔNG
+anchor → khớp substring bất kỳ tên nhóm nào chứa "Administrators".
+
+FP #1 — nhóm custom "Backup Administrators" (global, event 4728):
+  eventdata.targetUserName="Backup Administrators", Group Domain=CORP, targetSid=...-1113.
+  → 100304 BẮN (level 12) dù "Backup Administrators" KHÔNG phải nhóm tier-0.
+  full_log: {"win":{"system":{...eventID":"4728"..."message":"...A member was added to a security-enabled
+  global group... Group Name: Backup Administrators..."},"eventdata":{"memberName":"CN=soc_fp173828,CN=
+  Users,DC=corp,DC=internal","targetUserName":"Backup Administrators","targetSid":"...-1113","subjectUser
+  Name":"it_admin"...}}}
+
+FP #2 — nhóm BUILTIN THẬT "Hyper-V Administrators" (local, event 4732):
+  eventdata.targetUserName="Hyper-V Administrators", Group Domain="Builtin", targetSid="S-1-5-32-578"
+  (well-known SID Hyper-V Administrators). → 100304 BẮN (level 12). Đây là FP nghiêm trọng hơn: nhóm này
+  tồn tại MẶC ĐỊNH trong mọi AD; thêm user vào nó KHÔNG phải leo thang tier-0 như Domain/Enterprise/Schema
+  Admins, nhưng bị gán cùng mức critical 12.
+  full_log: {"win":{"system":{...eventID":"4732"..."message":"...A member was added to a security-enabled
+  local group... Group Name: Hyper-V Administrators  Group Domain: Builtin  SID: S-1-5-32-578..."},
+  "eventdata":{"targetUserName":"Hyper-V Administrators","targetDomainName":"Builtin","targetSid":"S-1-5-32-578",
+  "subjectUserName":"it_admin"...}}}
+
+Ghi chú về các token "Admins": "Domain Admins"/"Enterprise Admins"/"Schema Admins" là cụm 2 từ, ít khả
+năng là substring của tên nhóm khác ("Enterprise Key Admins", "Key Admins" KHÔNG chứa các cụm này). Rủi
+ro FP tập trung ở từ đơn "Administrators".
+
+================================================================================
+KẾT LUẬN
+================================================================================
+- 100305: ĐÚNG, không bug (1 user tạo → 1 alert, targetUserName = user mới, subject = người tạo).
+- 100304: field ĐÚNG (không đảo, không nhân bản) NHƯNG CÓ BUG #2 THẬT — regex win.eventdata.targetUserName
+  KHÔNG anchor nên "Administrators" khớp substring → FALSE POSITIVE trên "Hyper-V Administrators"
+  (builtin thật) và mọi nhóm "* Administrators". Mức 12 (critical) → gây nhiễu SIEM; 100304 KHÔNG nằm
+  trong SOAR_EDR_RULE_IDS (ADR-63 chỉ có 100101/100103/100110/100120/100301) nên KHÔNG kích hoạt AR sai —
+  tác động giới hạn ở nhiễu/sai phân loại, không bằng mức 100103.
+
+ĐỀ XUẤT VÁ (CHƯA ÁP — chờ duyệt):
+  Anchor từng tên nhóm theo đúng chuỗi trong full_log "Group Name:\t\t<tên>" hoặc neo biên. Hai hướng:
+   (A) Dùng regex anchor trên targetUserName, liệt kê CHÍNH XÁC (word-boundary/anchor):
+       ^(Domain Admins|Enterprise Admins|Schema Admins|Administrators)$
+       (field match của Wazuh so trên giá trị targetUserName đã tách → ^...$ sẽ khớp đúng cả tên, loại
+        "Backup/Hyper-V/Storage Replica Administrators"). CẦN xác nhận lại trên VM vì cú pháp anchor
+        field Wazuh.
+   (B) Neo theo targetSid (well-known RID/SID) thay tên: Domain Admins=...-512, Enterprise Admins=...-519,
+       Schema Admins=...-518, Administrators builtin=S-1-5-32-544. Chắc chắn nhất (SID không đổi tên),
+       nhưng phải kiểm field win.eventdata.targetSid có luôn hiện không.
+  KHÔNG áp trong lần chạy này.
+
+ARTIFACT TẠO RA KHI AUDIT (đã dọn sau khi lưu bằng chứng):
+  user: soc_bd123640 (Domain Admins), soc_neg173828 (Backup Operators), soc_fp173828 (Backup Administrators,
+  Hyper-V Administrators); group custom: "Backup Administrators". Đã xóa sạch; Domain Admins về
+  {Administrator, it_admin}.
+
+
+################################################################################
+# BẢN VÁ + HỒI QUY (deploy UTC 2026-12-06T17:55Z, test 17:56Z) — nối tiếp, không ghi đè phần audit trên
+################################################################################
+
+VÁ ĐÃ ÁP (configs/wazuh/rules/100300-ad.xml, rule 100304) — HƯỚNG A (anchor tên nhóm):
+  - Trước: <field name="win.eventdata.targetUserName">Domain Admins|Enterprise Admins|Administrators|Schema Admins</field>
+  - Sau  : <field name="win.eventdata.targetUserName">^Domain Admins$|^Enterprise Admins$|^Administrators$|^Schema Admins$</field>
+  LƯU Ý CÚ PHÁP: KHÔNG dùng ^(...)$ vì os_regex của Wazuh KHÔNG hỗ trợ nhóm (); `|` tách ở cấp cao nhất.
+  ^(...)$ sẽ bị hiểu thành 4 nhánh "^(Domain Admins" / "Enterprise Admins" / "Administrators" /
+  "Schema Admins)$" → vừa KHÔNG khớp Domain Admins (false negative) vừa GIỮ "Administrators" không anchor
+  (FP còn nguyên). Phải anchor ^...$ CHO TỪNG tên — cùng kiểu field eventID ^4728$|^4732$|^4756$.
+Deploy: sync-to-wazuh01.ps1 -RunRoot t034-run.sh -SudoFromEnv WAZUH01_SUDO_PASSWORD → configure cài
+  rules/100300-ad.xml, wazuh-analysisd -t rc=0 (anchor hợp lệ), wazuh-manager active, t034 exit=0.
+
+HỒI QUY (host UTC 17:56:42–44Z; dc01 +~5s): S8 chuẩn (scenarios.sh s8 → Domain Admins) + net rpc 3 case:
+  Backup Administrators (custom, 4728), Hyper-V Administrators (builtin, 4732), Backup Operators (4732).
+
+KẾT QUẢ HỒI QUY 4 CASE (đọc alerts.json, cửa sổ 17:56:30–18:00:30Z):
+  rule.id counts: 100305=3 (3 user tạo), 100304=1 (CHỈ Domain Admins).
+  targetUserName đã bắn 100304: ['Domain Admins']
+  +--------------------------+-------+----------------+----------+--------+
+  | targetUserName           | evID  | 100304 fired   | kỳ vọng  | verdict|
+  +--------------------------+-------+----------------+----------+--------+
+  | Domain Admins            | 4728  | True           | True     | PASS   |  ← TP giữ nguyên
+  | Backup Administrators    | 4728  | False          | False    | PASS   |  ← FP đã hết
+  | Hyper-V Administrators   | 4732  | False          | False    | PASS   |  ← FP đã hết (builtin thật)
+  | Backup Operators         | 4732  | False          | False    | PASS   |  ← negative sạch vẫn đúng
+  +--------------------------+-------+----------------+----------+--------+
+  100305 (4720) vẫn bắn đủ 3 cho 3 user tạo (soc_bd125643/soc_fp175644/soc_neg175644), target = user mới,
+  subject = it_admin — không đổi hành vi.
+
+VERDICT VÁ: anchor ^...$ từng tên nhóm loại hết FP "* Administrators" (Hyper-V/Backup Administrators),
+GIỮ nguyên true positive (Domain Admins) và negative sạch (Backup Operators). 100305 không ảnh hưởng.
+Vì 100304 KHÔNG thuộc SOAR_EDR_RULE_IDS (ADR-63), vá này giảm nhiễu SIEM/sai phân loại (không liên quan AR).
+
+DỌN DẸP HỒI QUY: xóa soc_bd125643, soc_fp175644, soc_neg175644 + group "Backup Administrators"; xác nhận
+Domain Admins về {Administrator, it_admin}. Lab tắt (fw01 hard power-off), vmrun list = 0.
+
+HƯỚNG B (cải tiến tương lai, CHƯA làm — quyết định có ý thức ưu tiên thời gian): neo theo win.eventdata.targetSid
+theo well-known RID/SID thay vì tên — Domain Admins -512, Enterprise Admins -519, Schema Admins -518,
+Administrators builtin S-1-5-32-544. Bền hơn nếu nhóm bị đổi tên; cần kiểm targetSid luôn hiện ở 4728/4732.

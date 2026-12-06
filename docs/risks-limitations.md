@@ -106,6 +106,18 @@ Liệt kê ngắn, chi tiết + biện pháp xem `docs/threat-model.md` (cùng I
   "941..."]`), 100101 **23 → 23** không đổi (không có FP, giữ nguyên), S2 (XSS thật) vẫn bắn **20** alert 100103
   đúng. 100101 đã xác nhận đủ chặt (`<match>SQL Injection</match>` không khớp dòng 980130 vốn viết tắt "SQLI=")
   nên không sửa.
+- **R-WAF-3** — **False positive rule 100304 (thêm vào nhóm đặc quyền) do regex không anchor** — *đã VÁ
+  2026-12-07 (deploy 17:55Z), có bằng chứng hồi quy*. Bản gốc field `win.eventdata.targetUserName` =
+  `...|Administrators|...` **không** anchor `^$` → "Administrators" khớp **chuỗi con** → bắn level 12 cho mọi
+  nhóm "* Administrators". Đã chứng minh FP thật trên builtin **Hyper-V Administrators** (4732, SID
+  `S-1-5-32-578`) và nhóm custom "Backup Administrators" (4728). (Không ảnh hưởng Active Response: 100304
+  **không** thuộc `SOAR_EDR_RULE_IDS`; tác động là nhiễu SIEM + sai phân loại.) **Đã vá**: anchor từng tên —
+  `^Domain Admins$|^Enterprise Admins$|^Administrators$|^Schema Admins$` (os_regex không hỗ trợ nhóm `()`, nên
+  anchor lặp theo từng nhánh như field `eventID`). **Hồi quy thật 4 case** (bằng chứng
+  `evidence/raw/s8-privgroup-audit-20261207.txt`): Domain Admins **vẫn bắn** (TP), Hyper-V Administrators +
+  Backup Administrators **hết bắn** (FP đã loại), Backup Operators **vẫn không bắn** (negative). **Cải tiến
+  tương lai (chưa làm)**: neo theo `targetSid` well-known (Domain Admins -512, Enterprise Admins -519, Schema
+  Admins -518, Administrators builtin S-1-5-32-544) để bền với việc đổi tên nhóm.
 
 ## 6. Hướng phát triển nếu có thêm thời gian
 

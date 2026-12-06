@@ -475,19 +475,20 @@ rule có sẵn 60122.
 #### Rule 100304 — S8 thêm thành viên nhóm đặc quyền
 
 ```xml
-  <!-- S8: thêm thành viên vào nhóm đặc quyền (4728 global, 4732 local, 4756 universal) -->
   <rule id="100304" level="12">
     <if_group>windows_security</if_group>
     <field name="win.system.eventID">^4728$|^4732$|^4756$</field>
-    <field name="win.eventdata.targetUserName">Domain Admins|Enterprise Admins|Administrators|Schema Admins</field>
+    <field name="win.eventdata.targetUserName">^Domain Admins$|^Enterprise Admins$|^Administrators$|^Schema Admins$</field>
     <description>S8 thêm thành viên vào nhóm đặc quyền $(win.eventdata.targetUserName) bởi $(win.eventdata.subjectUserName)</description>
     <group>privilege_escalation,group_changed,</group>
   </rule>
 ```
 
 - **Điều kiện khớp**: `if_group=windows_security` + `field win.system.eventID` khớp regex `^4728$|^4732$|^4756$` +
-  `field win.eventdata.targetUserName` khớp regex `Domain Admins|Enterprise Admins|Administrators|Schema Admins`.
+  `field win.eventdata.targetUserName` khớp đúng một trong 4 tên nhóm (anchor `^...$`).
 - **Rule cha**: nhóm `windows_security`.
+- **Lưu ý (sửa 2026-12-07)**: bản gốc regex `targetUserName` **không** anchor → "Administrators" khớp chuỗi con
+  gây false positive (vd "Hyper-V Administrators"); đã anchor `^...$` từng tên — xem case study §4.4.
 - **Ý nghĩa**: S8 — thêm thành viên vào nhóm đặc quyền (4728 global / 4732 local / 4756 universal). Level 12 —
   cao nhất trong bộ rule đang chạy.
 
@@ -774,6 +775,58 @@ Validate `wazuh-analysisd -t` rc=0; deploy `sync-to-wazuh01.ps1 -RunRoot t034-ru
    category dạng text — ổn định hơn qua các bản CRS.
 3. 100101 (`<match>SQL Injection</match>`) **không dính** lỗi này: dòng 980130 viết tắt `SQLI=`, không chứa cụm
    "SQL Injection"; đã xác nhận bằng hồi quy (23→23, không FP) nên giữ nguyên, không sửa khi không có bằng chứng FP.
+
+### 4.4 Rule 100304 (S8 — thêm vào nhóm đặc quyền): `<field>` regex không anchor → false positive
+
+Nguồn số liệu: `evidence/raw/s8-privgroup-audit-20261207.txt` (audit + hồi quy thật trên profile `ad`).
+
+#### 4.4.1 Hiện tượng & chẩn đoán
+
+Field `win.eventdata.targetUserName` bản gốc = `Domain Admins|Enterprise Admins|Administrators|Schema Admins`
+**không** anchor `^$`. Matching của Wazuh (`<field>`/os_regex) là **chuỗi con** → nhánh `Administrators` khớp mọi
+tên nhóm chứa "Administrators". Chạy S8 + các case kiểm chứng (dữ liệu field thật, không suy đoán):
+
+| target (Group Name) | eventID | 100304 bản gốc | Ghi chú |
+|---|---|---|---|
+| Domain Admins | 4728 | bắn | true positive (đúng chủ đích) |
+| Backup Administrators (custom) | 4728 | **bắn** | **FP** — chỉ chứa chuỗi con "Administrators" |
+| Hyper-V Administrators (builtin) | 4732 | **bắn** | **FP** — nhóm mặc định mọi AD, SID `S-1-5-32-578` |
+| Backup Operators | 4732 | không bắn | đúng (không chứa chuỗi khớp); Wazuh builtin 60176 vẫn bắt |
+
+`full_log` FP builtin: `...A member was added to a security-enabled local group... Group Name: Hyper-V
+Administrators  Group Domain: Builtin  SID: S-1-5-32-578 ...`, `eventdata.targetUserName="Hyper-V Administrators"`.
+Field đúng (không đảo: `targetUserName`=nhóm, `subjectUserName`=người thực hiện) và không nhân bản (1 hành động →
+1 alert); lỗi **chỉ** là match quá lỏng.
+
+#### 4.4.2 Bản vá & lưu ý cú pháp os_regex
+
+```xml
+  <field name="win.eventdata.targetUserName">^Domain Admins$|^Enterprise Admins$|^Administrators$|^Schema Admins$</field>
+```
+
+**Không** dùng `^(Domain Admins|…|Schema Admins)$`: os_regex của Wazuh **không hỗ trợ nhóm `()`** và `|` tách ở
+cấp cao nhất → `^(…)$` bị hiểu thành `^(Domain Admins` / `Enterprise Admins` / `Administrators` /
+`Schema Admins)$`, vừa làm Domain Admins **không khớp** (false negative) vừa giữ `Administrators` **không anchor**
+(FP còn nguyên). Phải anchor `^…$` cho **từng** tên — đúng kiểu field `eventID` `^4728$|^4732$|^4756$`.
+
+#### 4.4.3 Hồi quy thật (4 case, sau vá) — `wazuh-analysisd -t` rc=0, deploy OK
+
+| target | eventID | 100304 fired | kỳ vọng | verdict |
+|---|---|---|---|---|
+| Domain Admins | 4728 | True | True | **PASS** (TP giữ nguyên) |
+| Backup Administrators | 4728 | False | False | **PASS** (FP hết) |
+| Hyper-V Administrators | 4732 | False | False | **PASS** (FP hết) |
+| Backup Operators | 4732 | False | False | **PASS** (negative) |
+
+100305 (tạo user) vẫn bắn đủ cho mỗi user tạo, không ảnh hưởng. 100304 `∉ SOAR_EDR_RULE_IDS` nên vá chỉ giảm
+nhiễu SIEM/sai phân loại, không liên quan Active Response.
+
+#### 4.4.4 Bài học & hướng cải tiến
+
+1. `<field>` của Wazuh cũng là **os_regex substring** — tên liệt kê phải anchor `^…$`, và **không** dùng `()`.
+2. **Hướng B (chưa làm — quyết định có ý thức, ưu tiên thời gian)**: neo theo `win.eventdata.targetSid` theo
+   well-known RID/SID (Domain Admins `…-512`, Enterprise Admins `…-519`, Schema Admins `…-518`, Administrators
+   builtin `S-1-5-32-544`) — bền hơn nếu nhóm bị đổi tên; cần kiểm `targetSid` luôn hiện ở cả 4728/4732.
 
 ---
 

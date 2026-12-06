@@ -16,11 +16,21 @@
     <group>authentication_failures,brute_force,</group>
   </rule>
 
-  <!-- S8: thêm thành viên vào nhóm đặc quyền (4728 global, 4732 local, 4756 universal) -->
+  <!-- S8: thêm thành viên vào nhóm đặc quyền (4728 global, 4732 local, 4756 universal).
+       SỬA 2026-12-07 (bug FP rule-quality, bằng chứng evidence/raw/s8-privgroup-audit-20261207.txt):
+       regex targetUserName bản gốc KHÔNG anchor (^$) → "Administrators" khớp CHUỖI CON → false positive
+       khi thêm user vào nhóm builtin "Hyper-V Administrators" (4732, SID S-1-5-32-578) hay bất kỳ nhóm
+       "* Administrators" (đã dựng "Backup Administrators" để chứng minh). Các nhóm này KHÔNG phải tier-0
+       nhưng bị gán level 12. Vá: anchor ^...$ CHO TỪNG tên (os_regex KHÔNG hỗ trợ nhóm (), `|` tách ở
+       cấp cao nhất — cùng kiểu đã dùng ở field eventID ^4728$|^4732$|^4756$) để chỉ khớp ĐÚNG tên nhóm
+       (targetUserName là tên NGẮN, vd "Domain Admins" — DN nằm ở memberName). Hướng B (neo theo targetSid
+       well-known: Domain Admins
+       -512, Enterprise Admins -519, Schema Admins -518, Administrators builtin S-1-5-32-544) bền hơn nếu
+       nhóm bị đổi tên — để lại làm cải tiến tương lai, không áp ngay (xem LLD §4.4). -->
   <rule id="100304" level="12">
     <if_group>windows_security</if_group>
     <field name="win.system.eventID">^4728$|^4732$|^4756$</field>
-    <field name="win.eventdata.targetUserName">Domain Admins|Enterprise Admins|Administrators|Schema Admins</field>
+    <field name="win.eventdata.targetUserName">^Domain Admins$|^Enterprise Admins$|^Administrators$|^Schema Admins$</field>
     <description>S8 thêm thành viên vào nhóm đặc quyền $(win.eventdata.targetUserName) bởi $(win.eventdata.subjectUserName)</description>
     <group>privilege_escalation,group_changed,</group>
   </rule>
