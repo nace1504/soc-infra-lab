@@ -4,6 +4,17 @@
      Level ≥ 10 được integration custom-socwebhook đẩy tới SOAR.
      LƯU Ý (2026-11-26): `<srcip>!10.10.40.0/24</srcip>` KHÔNG phải phủ định trong bản này (khớp như "trong dải") → mỗi
      cặp vùng nguồn → đích là một rule với điều kiện nguồn khẳng định. Nguồn SOC (host quản trị, wazuh01) không sinh S6. -->
+<!-- SỬA 2026-12-06 (item #2 audit rule, bản 3 - bản 2/C2 bị loại sau test thật trên VM):
+     100202–100206 trước đây dùng if_sid + KHÔNG có dedup → mỗi gói bị fw01 chặn lặp lại sinh alert
+     riêng (alert storm). Bản C2 (if_matched_sid + frequency=2 + same_source_ip + ignore=120) deploy
+     được nhưng FAIL test thật: ignore="N" trong Wazuh là GLOBAL theo rule, same_source_ip chỉ scope
+     việc ĐẾM frequency chứ không làm ignore per-source — hễ 1 IP bắn alert thì IP khác bị chặn trong
+     120s kế tiếp cũng bị che (xác nhận thật: .67 bắn → .69 bị che dù khác nguồn hoàn toàn). Bản 3:
+     bỏ hẳn ignore, chỉ dùng if_matched_sid + frequency=10 timeframe=120 + same_source_ip — đếm theo
+     từng IP (không global-suppress), đổi N=2→10 để giảm storm (N nhỏ sẽ bắn lại gần như mỗi gói kế
+     tiếp vì sliding window không reset sau khi bắn). Đánh đổi: 1 nguồn bị chặn liên tục M lần có thể
+     vẫn sinh nhiều hơn 1 alert/120s (không global-suppress), nhưng ít hơn hẳn bản gốc 1:1; cần N lớn
+     hơn nữa nếu test thật cho thấy vẫn ồn. -->
 <group name="soc_lab,opnsense,firewall,">
 
   <rule id="100200" level="3">
@@ -22,40 +33,45 @@
   </rule>
 
   <!-- S6: truy cập trái phép bị chặn — đích Internal (10.10.30.0/24) -->
-  <rule id="100202" level="10">
-    <if_sid>100200</if_sid>
+  <rule id="100202" level="10" frequency="10" timeframe="120">
+    <if_matched_sid>100200</if_matched_sid>
     <srcip>10.10.10.0/24</srcip>
     <dstip>10.10.30.0/24</dstip>
+    <same_source_ip />
     <description>S6 WAN → Internal bị chặn: $(srcip) → $(dstip):$(dstport)</description>
     <group>policy_violation,</group>
   </rule>
-  <rule id="100204" level="10">
-    <if_sid>100200</if_sid>
+  <rule id="100204" level="10" frequency="10" timeframe="120">
+    <if_matched_sid>100200</if_matched_sid>
     <srcip>10.10.20.0/24</srcip>
     <dstip>10.10.30.0/24</dstip>
+    <same_source_ip />
     <description>S6 DMZ → Internal bị chặn (P05): $(srcip) → $(dstip):$(dstport)</description>
     <group>policy_violation,</group>
   </rule>
 
   <!-- S6: đích vùng SOC (10.10.40.0/24) từ WAN / DMZ / Internal -->
-  <rule id="100203" level="10">
-    <if_sid>100200</if_sid>
+  <rule id="100203" level="10" frequency="10" timeframe="120">
+    <if_matched_sid>100200</if_matched_sid>
     <srcip>10.10.10.0/24</srcip>
     <dstip>10.10.40.0/24</dstip>
+    <same_source_ip />
     <description>S6 WAN → SOC bị chặn: $(srcip) → $(dstip):$(dstport)</description>
     <group>policy_violation,</group>
   </rule>
-  <rule id="100205" level="10">
-    <if_sid>100200</if_sid>
+  <rule id="100205" level="10" frequency="10" timeframe="120">
+    <if_matched_sid>100200</if_matched_sid>
     <srcip>10.10.20.0/24</srcip>
     <dstip>10.10.40.0/24</dstip>
+    <same_source_ip />
     <description>S6 DMZ → SOC bị chặn: $(srcip) → $(dstip):$(dstport)</description>
     <group>policy_violation,</group>
   </rule>
-  <rule id="100206" level="10">
-    <if_sid>100200</if_sid>
+  <rule id="100206" level="10" frequency="10" timeframe="120">
+    <if_matched_sid>100200</if_matched_sid>
     <srcip>10.10.30.0/24</srcip>
     <dstip>10.10.40.0/24</dstip>
+    <same_source_ip />
     <description>S6 Internal → SOC bị chặn: $(srcip) → $(dstip):$(dstport)</description>
     <group>policy_violation,</group>
   </rule>

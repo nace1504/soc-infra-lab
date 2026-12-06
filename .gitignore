@@ -42,6 +42,12 @@ evidence/T034/20261201-1319/
 evidence/T034/20261201-1323/
 # Lần chạy T034 2026-12-06 (fix same_field rule 100301): log configure có IP tailnet thật của SOAR — không commit
 evidence/T034/20261206-0616/
+# Lần chạy T034 2026-12-06 (thử fix dedup S6 rule 100202-100206 — FAIL cú pháp): log configure có IP tailnet thật của SOAR — không commit
+evidence/T034/20261206-0712/
+# Lần chạy T034 2026-12-06 (deploy C2 dedup S6 — deploy PASS nhưng case b FAIL ngữ nghĩa): log configure có IP tailnet thật của SOAR — không commit
+evidence/T034/20261206-0740/
+# Lần chạy T034 2026-12-06 (deploy bản 3 dedup S6 — PASS cả 4 case): log configure có IP tailnet thật của SOAR — không commit
+evidence/T034/20261206-0803/
 
 # --- Báo cáo công cụ quét bí mật (có thể chứa chuỗi nhạy cảm) — không commit ---
 gitleaks-report.json

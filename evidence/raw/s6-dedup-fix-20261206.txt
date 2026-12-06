@@ -1,0 +1,117 @@
+S6 (rule 100202-100206) — thử fix dedup (ignore=120 + same_source_ip). KẾT QUẢ: FAIL Ở BƯỚC DEPLOY.
+Ngày: 2026-12-06 (UTC). Lab profile 'web' (kali01 eth2/Internal DOWN → gói kali→10.10.30.0/24 đi qua fw01;
+xác nhận: 10.10.30.10 via 10.10.10.254 dev eth0 src 10.10.10.66). Chưa chạy được case regression nào.
+
+== Bước 1: diff ==
+5 rule 100202/100203/100204/100205/100206 được thêm ignore="120" + <same_source_ip /> trên rule <if_sid>100200.
+100200, 100201 giữ nguyên. (diff sạch, đúng mô tả.)
+
+== Bước 2: profile web lên ==
+lab-up -ProfileName web: lần 1 FAIL (web01 "operation was canceled" — lỗi vmrun tạm thời), lần 2 PASS.
+lab-netcheck PASS. kali01 lab-vmnet4 down (đúng cho S6 WAN→Internal).
+
+== Bước 3: deploy (sync-to-wazuh01.ps1 -RunRoot t034-run.sh) — FAIL ==
+configure.sh đã copy rules/100200-firewall.xml vào /var/ossec/etc/rules/ rồi chạy wazuh-analysisd -t:
+  wazuh-analysisd: ERROR: Invalid use of frequency/context options. Missing if_matched on rule '100202'.
+  wazuh-analysisd: CRITICAL: (1220): Error loading the rules: 'etc/rules/100200-firewall.xml'.
+configure.sh ĐÚNG MỰC: phát hiện lỗi -t → KHÔNG restart wazuh-manager (manager vẫn chạy ruleset cũ in-memory).
+t034-run.sh exit=1, KẾT QUẢ run: FAIL.
+
+== Nguyên nhân gốc ==
+<same_source_ip /> là "context/correlation option" → Wazuh CHỈ cho dùng trên rule composite có
+<if_matched_sid>/<if_matched_group>, KHÔNG dùng được trên rule <if_sid>. Đây đúng là lý do 100201 (S5)
+chạy được (nó dùng <if_matched_sid>100200</if_matched_sid> + frequency), còn 5 rule S6 dùng
+<if_sid>100200</if_sid> nên bị analysisd từ chối. (Bản sửa đã quên đổi if_sid→if_matched_sid như 100201.)
+
+== Khắc phục landmine (an toàn, không sửa thiết kế) ==
+File on-disk /var/ossec/etc/rules/100200-firewall.xml trên wazuh01 đã bị ghi đè = bản hỏng → nếu wazuh01
+reboot/restart manager thì manager KHÔNG start được. Đã khôi phục file on-disk về bản committed (HEAD),
+chown wazuh:wazuh 660. Xác nhận wazuh-analysisd -t rc=0, wazuh-manager active. Lab an toàn.
+(File trong repo của mày vẫn là bản hỏng chưa commit — chờ mày sửa theo đề xuất rồi deploy lại.)
+
+== Ứng viên sửa đã TEST cú pháp trên VM (wazuh-analysisd -t, test xong khôi phục bản tốt) ==
+C1 = đổi <if_sid>100200</if_sid> → <if_matched_sid>100200</if_matched_sid> (giữ ignore+same_source_ip, KHÔNG frequency)
+     → analysisd -t rc=0 (HỢP LỆ cú pháp). Lưu ý: ngữ nghĩa bắn khi if_matched_sid không có frequency
+       CHƯA test runtime — cần xác nhận trước khi dùng.
+C2 = <rule ... level="10" frequency="2" timeframe="120" ignore="120"> + <if_matched_sid>100200</if_matched_sid>
+       + srcip + dstip + <same_source_ip /> (đúng khuôn 100201)
+     → analysisd -t rc=0 (HỢP LỆ). Ngữ nghĩa rõ ràng: cùng 1 IP nguồn bị chặn >=2 lần trong 120s → 1 alert,
+       sau đó ignore 120s theo từng IP (IP khác vẫn alert riêng). Nhược: 1 gói chặn ĐƠN LẺ (không lặp) sẽ
+       không bắn (thực tế fw01 log nhiều gói mỗi lần kết nối TCP bị chặn → thường vẫn đạt 2).
+
+CHƯA chạy case a/b/c vì rule chưa load được. CHƯA commit (đúng yêu cầu: FAIL → dừng, chờ review).
+
+================================================================================
+BẢN C2 (áp 2026-12-06, lần 2) — if_matched_sid + frequency=2 timeframe=120 + same_source_ip + ignore=120
+================================================================================
+Deploy: sync-to-wazuh01.ps1 -RunRoot t034-run.sh. configure: cài rules/100200-firewall.xml;
+wazuh-analysisd -t rc=0; wazuh-manager active. => DEPLOY PASS (khác lần 1). Rule live.
+Sinh gói bị chặn: hping3 -S -a <srcIP> (IP thật trên eth0 kali, WAN 10.10.10.0/24) → 10.10.30.10,
+mỗi gói 1 SYN; fw01 chặn WAN→Internal → filterlog → 100200 → composite 100202.
+
+CASE a (dedup 1 nguồn): 6 SYN từ 10.10.10.66 trong ~7s.
+  100200 base (.66) = 5-6; rule 100202 = 1 alert [07:43:11, .66→10.10.30.10:4441].
+  => ĐÚNG KỲ VỌNG (1 alert, không phải N, không phải 0).
+
+CASE #5 biên (1 gói đơn lẻ): 1 SYN từ 10.10.10.68.
+  100200 base (.68) = 1; rule 100202 = 0.
+  => ĐÚNG KỲ VỌNG (frequency=2 không đạt → không bắn; đánh đổi đã biết).
+
+CASE b (tách nguồn khi nguồn khác đang ignore) — ❌ SAI KỲ VỌNG (FAIL, case quan trọng nhất):
+  - Lần 1: A=.66 bắn alert 07:43:11 (ignore tới ~07:45:11). Trong cửa sổ đó, B=.67 gửi 3 SYN
+    (07:44:29-32) → 100200 base(.67)=3 NHƯNG rule 100202(.67) = 0 alert.
+  - Chẩn đoán quyết định (không còn cửa sổ ignore nào): bắn 2 nguồn MỚI liên tiếp —
+    .67 (2 gói) rồi .69 (2 gói) cách nhau ~2s. Kết quả: CHỈ .67 bắn 1 alert [07:46:23];
+    .69 (có đủ 2 base event) = 0 alert, dù là IP nguồn KHÁC. Query lại sau 2 phút: vẫn 0.
+  => KẾT LUẬN: thuộc tính `ignore` của Wazuh là GLOBAL theo rule, KHÔNG theo từng source.
+     `same_source_ip` chỉ gom việc ĐẾM frequency theo IP, KHÔNG làm ignore thành per-source.
+     Hệ quả: khi 1 nguồn vừa bắn 100202, MỌI nguồn khác bị chặn trong 120s kế tiếp đều bị
+     che (global-suppress) → KHÔNG đạt yêu cầu case b.
+
+CASE c: KHÔNG chạy (đã dừng tại case b FAIL theo yêu cầu "sai kỳ vọng thì dừng, không sửa rule thêm").
+
+TRẠNG THÁI VM: wazuh01 đang chạy bản C2 on-disk (HỢP LỆ cú pháp, không landmine). Chưa commit.
+             Repo HEAD vẫn là bản gốc (không dedup). Cần quyết hướng mới rồi deploy lại.
+
+ĐỀ XUẤT HƯỚNG (CHƯA áp — chờ quyết):
+  - Nguyên nhân gốc: Wazuh không có "per-source ignore". Muốn dedup-theo-thời-gian mà KHÔNG che
+    nguồn khác thì KHÔNG dùng được `ignore`.
+  - Opt-1 (gần ý định nhất): bỏ `ignore`, giữ frequency=N timeframe=120 + same_source_ip.
+    Per-source, không global-suppress (case b sẽ đạt). Nhược: storm M gói/nguồn → ~M/N alert
+    (không gom về đúng 1); chọn N lớn để giảm ồn. CẦN test lại số alert/storm.
+  - Opt-2: giữ C2 (ignore global) và CHẤP NHẬN case b không đạt (1 alert S6 / 120s toàn cục;
+    analyst vẫn thấy mọi nguồn bị chặn trên dashboard). Mâu thuẫn yêu cầu case b hiện tại.
+  - Lưu ý: rule 100201 (S5) cũng dùng ignore+same_source_ip → cũng mang tính global-ignore
+    (quan sát, không sửa trong phạm vi này).
+  KHÔNG commit. Chờ review + quyết hướng.
+
+================================================================================
+BẢN 3 (Opt-1, áp 2026-12-06) — if_matched_sid + frequency=10 timeframe=120 + same_source_ip, BỎ ignore
+================================================================================
+Quyết định: bỏ hẳn ignore (nguyên nhân global-suppress), N=2→10 (vì bỏ ignore thì sliding window
+reset sau mỗi lần bắn → N nhỏ bắn lại quá dày; N=10 giảm storm rõ mà vẫn nhạy).
+Deploy: sync-to-wazuh01.ps1 -RunRoot t034-run.sh → configure: cài rules/100200-firewall.xml;
+wazuh-analysisd -t rc=0; wazuh-manager active; t034 exit=0; KẾT QUẢ run PASS. Rule live:
+<rule id="100202" level="10" frequency="10" timeframe="120"> (không còn ignore).
+Sinh gói: hping3 -S -a <IP thật eth0 kali, WAN 10.10.10.0/24> → 10.10.30.10, mỗi port 1 SYN; fw01 chặn.
+
+CASE a (1 IP ≥10 gói/<120s): .66 gửi 14 → base 100200(.66)=13 → 100202 = 1 alert [08:05:09, bắn ở gói thứ 10].
+  => ĐÚNG KỲ VỌNG (sinh alert; ở đây 1 alert vì chỉ dư 3 gói sau ngưỡng).
+
+CASE b (2 IP khác nhau, mỗi IP ≥10 — PHẢI tách, không global-suppress) — ✅ PASS (case quan trọng nhất):
+  .67 gửi 14 → base=13 → 100202(.67)=1 alert [08:05:53].
+  .69 gửi 14 (ngay sau) → base=13 → 100202(.69)=1 alert [08:06:19].
+  => CẢ HAI nguồn đều có alert riêng. Tương phản trực tiếp với bản C2 (ở C2, .69 bị che). Bỏ ignore
+     đã sửa đúng: same_source_ip đếm per-IP, không còn global ignore che nguồn khác.
+
+CASE c (dưới ngưỡng): .68 gửi 5 → base=5 → 100202 = 0 alert.
+  => ĐÚNG KỲ VỌNG (5 < 10 → không bắn; xác nhận đánh đổi #5 ở N=10).
+
+CASE storm (đo mức giảm ồn, vì đã bỏ ignore): .72 gửi 35 gói trong 72s (08:07:12→08:08:24).
+  base 100200(.72)=32; 100202 = 3 alert [bắn ở gói thứ 10/20/30: 08:07:31, 08:07:52, 08:08:13].
+  => frequency=10 RESET bộ đếm sau mỗi lần bắn → ~1 alert / 10 gói / nguồn. 32 gói → 3 alert
+     (so bản gốc 1:1 ~32 alert → giảm ~91%). Vẫn per-source. N=10 đáng để đánh đổi.
+  Ghi chú: 100201 (S5 scan) KHÔNG bắn cho .72 trong lần này (kiểm thật: 0) — trực giao với test S6.
+
+KẾT LUẬN BẢN 3: cả 4 case (a / b / c / storm) ĐÚNG KỲ VỌNG, đặc biệt case b PASS (không global-suppress).
+VM wazuh01 đang chạy bản 3 (hợp lệ). Sẵn sàng commit — chờ review (KHÔNG tự commit).
