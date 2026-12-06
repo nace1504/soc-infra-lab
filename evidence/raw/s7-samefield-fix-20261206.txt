@@ -1,0 +1,50 @@
+S7 (rule 100301) — kiểm thử hồi quy sau khi thêm <same_field>win.eventdata.ipAddress</same_field>
+Ngày: 2026-12-06 (UTC). Lab profile 'ad'. Nguồn tấn công: kali01 (nxc smb → dc01 10.10.30.10:445).
+Rule đã deploy live: sync-to-wazuh01.ps1 -RunRoot t034-run.sh (bootstrap-opt.sh + configure.sh → copy
+rules/100300-ad.xml vào /var/ossec/etc/rules/ + restart wazuh-manager; manager active). jq không có trên
+wazuh01 nên phân tích bằng python3 đọc /var/ossec/logs/alerts/alerts.json.
+
+== Bước 3: field win.eventdata.ipAddress có populated cho 4625 không ==
+3 alert 4625 đầu (rule 60122, level 5, agent dc01):
+  win.eventdata.ipAddress = 10.10.30.66   (POPULATED — IP nguồn thật của kali01/eth2)
+  win.eventdata.ipPort    = 49392
+  win.eventdata.targetUserName = administrator
+  data.srcip              = <ABSENT>       (KHÔNG populated)
+  full_log                = "" (rỗng — sự kiện eventchannel là JSON có cấu trúc, không có dòng text)
+=> KẾT LUẬN: giả thuyết ĐÚNG. same_field=win.eventdata.ipAddress là field đúng; same_source_ip
+   (dựa trên data.srcip) sẽ KHÔNG hoạt động vì data.srcip trống với 4625.
+   (wazuh-logtest không áp dụng được vì 4625 không có full_log text để dán; bằng chứng field được
+    rule tiêu thụ nằm ở mô tả alert 100301 bên dưới — nội suy đúng $(win.eventdata.ipAddress).)
+
+Ghi chú để tạo 2 IP nguồn thật từ 1 máy kali: thêm alias 10.10.30.67/24 trên eth2 + host-route
+`ip route replace 10.10.30.10/32 dev eth2 src 10.10.30.67` (giữ .66). Xác nhận dc01 ghi đúng .67.
+
+== Bước 4a: CASE ÂM — 2 IP, mỗi IP dưới ngưỡng, KHÔNG được gộp ==
+Burst: 06:24:44Z→06:26:14Z (span sự kiện 06:24:56→06:26:14 = 78s < 120s → nếu rule CŨ (không same_field)
+thì 8 lần đã đủ ngưỡng và SẼ bắn FP).
+  4x login-fail từ 10.10.30.66  (n66a..n66d) → STATUS_LOGON_FAILURE
+  4x login-fail từ 10.10.30.67  (n67a..n67d) → STATUS_LOGON_FAILURE  (+1 stray .67 lúc 06:23 → .67 tổng 5)
+  4625 trong cửa sổ: 10.10.30.66 = 4,  10.10.30.67 = 5  (mỗi IP < 8)
+  rule 100301 sinh ra = 0
+=> ÂM: ĐẠT. same_field tách theo IP; không IP nào đạt 8 → không gộp → không FP.
+
+== Bước 4b: CASE DƯƠNG — 1 IP đủ ngưỡng, PHẢI vẫn bắt ==
+Burst: 06:29:44Z→06:31:13Z (span sự kiện 06:29:56→06:31:14 = 78s < 120s).
+  8x login-fail từ 10.10.30.66 (p1..p8) → STATUS_LOGON_FAILURE
+  4625 trong cửa sổ (since 06:29:40): 10.10.30.66 = 8
+  rule 100301 sinh ra = 1
+    [2026-12-06T06:31:14.131+0000] level=10 ip=10.10.30.66
+    desc: "S7 brute force AD: ≥8 lần đăng nhập thất bại (4625) từ cùng IP 10.10.30.66 trên dc01 trong 120 s"
+=> DƯƠNG: ĐẠT. 8 lần cùng 1 IP trong 120s vẫn bắn 100301; mô tả nội suy đúng IP nguồn thật
+   → chứng minh rule đọc & gom nhóm theo win.eventdata.ipAddress.
+
+== Tổng kết trong ngày (alerts.json) ==
+  4625 (60122): 20 (15x .66, 5x .67), first 06:19:20Z, last 06:31:14Z
+  100301 (S7):  1 duy nhất (case dương). Case âm không sinh alert nào.
+
+VERDICT: CASE ÂM ĐẠT + CASE DƯƠNG ĐẠT → fix same_field=win.eventdata.ipAddress đúng, không làm hỏng
+         detection thật. Sẵn sàng commit (chưa commit — chờ review).
+
+Lưu ý phụ (không ảnh hưởng kết quả S7): wazuh-integratord báo ERROR gửi custom-socwebhook tới
+https://100.91.253.107 (SOAR URL không reachable trong profile ad) — chỉ ảnh hưởng forward alert
+level>=10 sang SOAR, KHÔNG ảnh hưởng việc match rule / ghi alerts.json.

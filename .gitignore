@@ -40,6 +40,8 @@ evidence/T034/20261130-1712/
 # Lần chạy T034 2026-12-01 (W-05 V2): log configure có IP tailnet thật của SOAR — không commit
 evidence/T034/20261201-1319/
 evidence/T034/20261201-1323/
+# Lần chạy T034 2026-12-06 (fix same_field rule 100301): log configure có IP tailnet thật của SOAR — không commit
+evidence/T034/20261206-0616/
 
 # --- Báo cáo công cụ quét bí mật (có thể chứa chuỗi nhạy cảm) — không commit ---
 gitleaks-report.json
