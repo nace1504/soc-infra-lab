@@ -1,0 +1,13 @@
+# wazuh01 — alert 100120/651/652 + giao SOAR (integrations.log), 2026-12-07
+# (URL SOAR luoc bo)
+
+## alerts.json
+DETECTION 100120  id=1796654217.6981921  ts=2026-12-07T14:36:57.195+0000  srcip=10.10.10.66
+651 BLOCK         id=1796654277.7167030  ts=2026-12-07T14:37:57.200+0000  cmd=add     srcip=10.10.10.66  "Host Blocked by firewall-drop Active Response"
+652 UNBLOCK       id=1796655177.7596962  ts=2026-12-07T14:52:57.606+0000  cmd=delete  srcip=10.10.10.66  "Host Unblocked by firewall-drop Active Response"
+# delta block->unblock = 900s (dung <timeout>900</timeout>)
+
+## integrations.log (giao SOAR that)
+2026/12/07 14:36:58 rule=100120 alert=1796654217.6981921 lan 1: HTTP 202 (1052 ms)
+2026/12/07 14:38:26 rule=651    alert=1796654277.7167030 lan 1: HTTP 202 (513 ms)
+2026/12/07 14:53:00 rule=652    alert=1796655177.7596962 lan 1: HTTP 202 (1765 ms)

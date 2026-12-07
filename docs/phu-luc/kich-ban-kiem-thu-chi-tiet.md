@@ -183,10 +183,15 @@ hydra -L /tmp/soc-users.txt -P /tmp/soc-pass.txt -t 4 -I "$WEB" http-post-form \
     **Nhưng 4 alert AR này bị MẤT — không có dòng nào trong `integrations.log`, không tới SOAR**, do hàng đợi
     integratord tồn đọng (~616 alert S2, trễ ~60 phút) + wazuh-manager bị restart nhiều lần lúc chẩn đoán sai
     log_format. Khi hàng đợi trống, 651/652 vẫn gửi được (29/11, 30/11, 02/12: HTTP 202).
-- **Four-Eyes (duyệt người) — TODO: cần bổ sung, không tìm thấy nguồn trong repo.** **Đính chính**: entry
-  `docs/phu-luc/nhat-ky-quyet-dinh.md` ngày **2026-12-04** KHÔNG phải bằng chứng một buổi diễn tập Four-Eyes thành công — nó là
-  bản phân tích rủi ro cho thấy alert AR của diễn tập D (03/12) **bị mất, không tới SOAR**. Không có từ
-  "Four-Eyes"/"duyệt người"/"phê duyệt" ở bất kỳ đâu trong repo.
+- **Four-Eyes (duyệt người) — ✅ ĐÃ DIỄN TẬP END-TO-END THẬT 2026-12-07** (`evidence/S4-fix/20261207-1437-four-eyes-full/`):
+  trigger S4 (14:36:54Z) → detection **100120** (srcip 10.10.10.66) tới SOAR → **Quang L2 duyệt Four-Eyes → SOAR TỰ gọi
+  `PUT /active-response` thật** xuống Wazuh (Claude KHÔNG mô phỏng, chỉ trigger + quan sát) → `firewall-drop` áp **iptables
+  THẬT** trên web01 lúc 14:37:55 (`-A INPUT -s 10.10.10.66/32 -j DROP`, `-A FORWARD …`) → alert **651** (id
+  1796654277.7167030, "Host Blocked by firewall-drop"). Hết **timeout 900 s**, firewall-drop `command=delete` lúc
+  **14:52:56** gỡ sạch iptables → alert **652** (id 1796655177.7596962, "Host Unblocked"). Block→unblock = **đúng 900 s**;
+  100120/651/652 đều giao SOAR HTTP 202. **Chứng minh Four-Eyes có cơ chế thực thi thật xuống agent, không chỉ dừng ở
+  quyết định.** (Đính chính cũ vẫn đúng: entry `nhat-ky-quyet-dinh.md` 2026-12-04 chỉ là phân tích rủi ro diễn tập D
+  03/12 bị mất alert, KHÔNG phải bằng chứng Four-Eyes; bằng chứng thật là lần 07/12 này.)
 
 ## 6. Ghi chú đặc biệt
 

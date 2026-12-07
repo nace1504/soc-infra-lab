@@ -1,0 +1,14 @@
+# web01 (agent 001) — Active Response firewall-drop THẬT, 2026-12-07
+# active-responses.log (/var/ossec/logs/active-responses.log), lọc 10.10.10.66:
+
+2026/12/07 14:37:55 firewall-drop: command=add    {"alert":{"data":{"srcip":"10.10.10.66"}}, program:active-response/bin/firewall-drop}
+2026/12/07 14:37:55 firewall-drop: command=check_keys  keys=["10.10.10.66"]
+2026/12/07 14:37:55 firewall-drop: command=continue
+2026/12/07 14:52:56 firewall-drop: command=delete  {"alert":{"data":{"srcip":"10.10.10.66"}}}   # het timeout 900s
+
+# iptables -S | grep 10.10.10.66
+# LÚC ĐANG CHẶN (14:38:02, IPT66=2):
+-A INPUT -s 10.10.10.66/32 -j DROP
+-A FORWARD -s 10.10.10.66/32 -j DROP
+# SAU UNBLOCK (14:53:06, IPT66=0):
+(khong con rule — da go)

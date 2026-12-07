@@ -143,8 +143,13 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
      sau đó hàng đợi SOAR đã trống. Đây là **vấn đề đang mở BÊN PHÍA SOAR** (repo khác), **KHÔNG** phải "fix soc-infra-lab
      chưa hoàn chỉnh" — hai hệ thống khác nhau: khâu của repo này (giao + không mất khi restart) đã xong. Trạng thái cuối
      3 alert + nguyên nhân treo đang được Quang điều tra.
-   - Vòng đầy đủ "**SOAR tự ra lệnh AR** + **Four-Eyes**" vẫn **chưa** test.
-   - Four-Eyes → **CHƯA TEST** (TODO). Entry 04/12 là phân tích rủi ro, **không** phải diễn tập duyệt người thành công.
+   - **Vòng đầy đủ "SOAR tự ra lệnh AR + Four-Eyes" → ✅ ĐÃ CHỨNG MINH THẬT 2026-12-07** (`evidence/S4-fix/20261207-1437-four-eyes-full/`):
+     trigger S4 (14:36:54) → detection 100120 → **Quang L2 duyệt → SOAR TỰ gọi `PUT /active-response` thật** (Claude KHÔNG mô phỏng)
+     → `firewall-drop` áp **iptables THẬT** trên web01 (14:37:55: `INPUT`+`FORWARD` DROP 10.10.10.66) → **651** (id 1796654277.7167030);
+     hết **timeout 900 s** tự gỡ → **iptables gỡ sạch** (14:52:56) → **652** (id 1796655177.7596962). Block→unblock = **đúng 900 s**.
+     Cả 100120/651/652 giao SOAR HTTP 202. **Đây là lần đầu AR + Four-Eyes được diễn tập end-to-end thật** — chứng minh
+     Four-Eyes KHÔNG chỉ dừng ở quyết định mà có cơ chế thực thi thật xuống agent.
+   - Four-Eyes → **✅ ĐÃ TEST 2026-12-07** (mục trên). *(Đính chính cũ vẫn giữ: entry 04/12 chỉ là phân tích rủi ro, không phải bằng chứng; bằng chứng thật là lần 07/12 này.)*
 6. **Còn thiếu / đề xuất**: (a) ~~drill AR lại sau khi xử lý rủi ro integratord~~ **đã khắc phục rủi ro integratord (T109)**;
    ~~còn lại drill AR end-to-end với SOAR thật khi SOAR online~~ **đã làm 2026-12-07 (3/3 tới SOAR thật, 202 ACCEPTED)**,
    còn lại Quang đối chiếu log SOAR + vòng Four-Eyes; (b) kiểm biên: brute force < 10 lần chỉ sinh 100119
@@ -246,7 +251,7 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 |---|---|---|---|---|---|
 | S1 | V-03 | ✅ PASS (mock 3/3) | ✅ 202 (28/11) | ⚙️ chỉ API | ⬜ chưa |
 | S2 | V-05 | ✅ PASS (mock 3/3) | ✅ 200 (28/11) | ⚙️ chỉ API | ⬜ chưa |
-| S4 | V-05 | ✅ PASS (mock 3/3) | ✅ 07/12 AR 651 3/3 tới SOAR thật (202 ACCEPTED) | ⚙️ API; fix mất-alert (T109); giao 3/3 SOAR thật 07/12 | ⬜ chưa |
+| S4 | V-05 | ✅ PASS (mock 3/3) | ✅ 07/12 AR 651 3/3 tới SOAR thật (202 ACCEPTED) | ✅ **07/12 end-to-end THẬT**: SOAR tự gọi AR → iptables web01 block (651) → gỡ sau 900s (652); fix mất-alert (T109) | ✅ **07/12** (block→unblock, `…-1437-four-eyes-full`) |
 | S5 | V-09 | ✅ PASS (mock 3/3) | ✅ 202, 29 s (28/11) | — N/A | — N/A |
 | S6 | V-10 | ✅ PASS (mock 3/3) | ✅ 202 (30/11) | — N/A | — N/A |
 | S7 | V-22 (đã đổi) | ✅ PASS (07/12 raw) | ✅ 202 durable 07/12 (100301) | ⚙️ chỉ API | ⬜ chưa |
@@ -254,7 +259,7 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 
 ¹ S7/S8: trước 07/12 smoke chỉ ghi trong `docs/`; **nay đã có evidence thô** `evidence/S7/20261207-1131/`,
 `evidence/S8/20261207-1133/` (V-22/V-23, SOAR thật) — ✅ Quang xác nhận **PROCESSED 3/3** (2026-12-07, không retry/DLQ).
-**Chung — chưa kịch bản nào** có bằng chứng diễn tập **luồng duyệt người (Four-Eyes)** với đội SOAR (`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`).
+**Four-Eyes**: **S4 đã diễn tập end-to-end thật 2026-12-07** (SOAR tự ra lệnh AR sau L2 duyệt → iptables web01 block 651 → gỡ 900s → 652; `evidence/S4-fix/20261207-1437-four-eyes-full/`). Các kịch bản còn lại (S1/S2 có AR) **chưa** diễn tập Four-Eyes.
 
 
 ---
@@ -273,7 +278,7 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 |---|---|---|---|---|
 | S1 (SQLi) | ✅ 2026-11-25, 3/3 (48 alert/lần) | ✅ 2026-11-28, HTTP 202, trễ ~4–10s | ⚠️ chỉ mức API, chưa diễn tập qua SOAR | ❌ TODO — không tìm thấy bằng chứng |
 | S2 (XSS) | ✅ 2026-11-25, 3/3 (32 alert/lần) | ✅ 2026-11-28, HTTP 202 | ⚠️ chỉ mức API | ❌ TODO |
-| S4 (brute force) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ⚠️ diễn tập D 03/12: AR kích hoạt thật (651/652) nhưng **4 alert AR bị MẤT**, không tới SOAR (hàng đợi integratord tồn đọng + restart manager). **Rủi ro restart đã FIX 2026-12-07 (T109)**: kiểm chứng bằng mock SOAR chậm (trigger lại AR 3/3 tới đủ, 0 mất). **Giao tới SOAR THẬT xác nhận 2 phía 07/12**: 3/3 alert 651 HTTP 202 ACCEPTED/durable, Quang xác nhận vào hàng đợi bền đúng ingress_id (`evidence/S4-fix/20261207-0856-real-soar/`, `quang-confirmation.md`). SOAR **xử lý** 3 alert: chờ xác nhận thêm (chậm >11′ do 1 alert khác không liên quan S4 treo đầu hàng đợi SOAR — vấn đề mở phía SOAR, không phải fix T109) | ✅ giao tới SOAR thật OK (3/3, 202, xác nhận 2 phía); cơ chế mất-alert khi restart đã chặn (T109) | ❌ TODO (có đính chính: entry 04/12 KHÔNG phải bằng chứng Four-Eyes) |
+| S4 (brute force) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ⚠️ diễn tập D 03/12: AR kích hoạt thật (651/652) nhưng **4 alert AR bị MẤT**, không tới SOAR (hàng đợi integratord tồn đọng + restart manager). **Rủi ro restart đã FIX 2026-12-07 (T109)**: kiểm chứng bằng mock SOAR chậm (trigger lại AR 3/3 tới đủ, 0 mất). **Giao tới SOAR THẬT xác nhận 2 phía 07/12**: 3/3 alert 651 HTTP 202 ACCEPTED/durable, Quang xác nhận vào hàng đợi bền đúng ingress_id (`evidence/S4-fix/20261207-0856-real-soar/`, `quang-confirmation.md`). SOAR **xử lý** 3 alert: chờ xác nhận thêm (chậm >11′ do 1 alert khác không liên quan S4 treo đầu hàng đợi SOAR — vấn đề mở phía SOAR, không phải fix T109) | ✅ giao tới SOAR thật OK (3/3, 202, xác nhận 2 phía); **07/12 end-to-end THẬT**: SOAR tự gọi AR → **iptables web01 block (651) → gỡ sau 900s (652)**; cơ chế mất-alert đã chặn (T109) | ✅ **07/12 ĐÃ TEST** — block→unblock thật (`…20261207-1437-four-eyes-full`) |
 | S5 (port scan) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ✅ 2026-11-28, HTTP 202, trễ 29s | N/A (không có AR) | N/A |
 | S6 (zoning violation) | ✅ 2026-11-25, 3/3 (24 alert/lần) | ✅ 2026-11-30, 24 alert → HTTP 202 (profile `web`) | N/A | N/A |
 | S7 (SMB brute force) | ✅ **07/12 có raw** `evidence/S7/20261207-1131/` — 100301 lv10, 24× 4625 cùng IP | ✅ 2026-12-07, HTTP 202 `durable:true`, **Quang VERIFIED PROCESSED 18:31:37** (`ing-503287fdee064291`, không retry/DLQ; dự phòng không-AI do Gemini 503) | ⚠️ chỉ mức API (IP test, chưa IP tấn công thật qua SOAR) | ❌ TODO (đề xuất BLOCK, chưa thực thi) |
@@ -298,10 +303,11 @@ chứng (TODO thật, không suy diễn).
 - **Active Response diễn tập thật thành công end-to-end qua SOAR** (đủ vòng: SOAR nhận detection → SOAR ra lệnh AR →
   AR thực thi → người duyệt): vẫn 0/3 kịch bản (S1, S4, S7). **Cập nhật 07/12**: với S4, **khâu giao alert kết quả AR
   (651) tới SOAR thật đã thông** — trigger lại AR 3 lần, 3/3 HTTP 202 ACCEPTED/durable (khâu từng mất ngày 03/12 nay
-  đã vá + xác nhận với SOAR thật, `evidence/S4-fix/20261207-0856-real-soar/`); phần còn thiếu của vòng là "SOAR tự ra
-  lệnh AR" + Four-Eyes.
-- **Four-Eyes (duyệt người trước khi AR hành động)**: 0/4 kịch bản liên quan có bằng chứng — đây là khoảng
-  trống nhất quán, không phải lỗi riêng lẻ của 1 kịch bản (xem rủi ro R-AR1–R-AR5, `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`).
+  đã vá + xác nhận với SOAR thật, `evidence/S4-fix/20261207-0856-real-soar/`); **vòng đầy đủ "SOAR tự ra lệnh AR" đã
+  đóng với S4 ngày 07/12** (xem Four-Eyes dưới).
+- **Four-Eyes (duyệt người trước khi AR hành động)**: **S4 đã có bằng chứng end-to-end thật 2026-12-07**
+  (`evidence/S4-fix/20261207-1437-four-eyes-full/`): SOAR của Quang tự gọi AR sau L2 duyệt → iptables web01 block (651)
+  → gỡ sau đúng 900 s (652). Các kịch bản AR còn lại (S1/S2) **chưa** diễn tập — thu hẹp so với "0/4" trước đây, còn lại là khoảng trống đã biết (R-AR1–R-AR5).
 
 ## 3. Lỗi phát hiện qua test → đã vá (tham chiếu `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`)
 
@@ -313,10 +319,12 @@ chứng (TODO thật, không suy diễn).
 
 ## 4. Kết luận
 
-Hệ thống đạt mục tiêu lõi (phát hiện 7/7 kịch bản, webhook tới SOAR phần lớn thành công). Khoảng trống rõ ràng
-nhất là tầng **Active Response end-to-end + Four-Eyes** — chưa kịch bản nào có AR được diễn tập trọn vẹn từ
-tấn công thật → SOAR nhận → SOAR ra lệnh → AR thực thi, có người duyệt. Đây là giới hạn đã biết, ghi nhận công
-khai trong `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`, không che giấu trong báo cáo.
+Hệ thống đạt mục tiêu lõi (phát hiện 7/7 kịch bản, webhook tới SOAR phần lớn thành công). Tầng **Active Response
+end-to-end + Four-Eyes** — trước đây là khoảng trống lớn nhất — nay **đã được diễn tập trọn vẹn thật với S4 ngày
+2026-12-07**: tấn công thật → SOAR nhận → **L2 duyệt (Four-Eyes)** → **SOAR tự ra lệnh AR** → **AR thực thi thật
+trên web01 (iptables block 651 → gỡ sau 900 s 652)** (`evidence/S4-fix/20261207-1437-four-eyes-full/`). Các kịch bản
+AR còn lại (S1/S2) chưa diễn tập Four-Eyes — giới hạn còn lại, ghi nhận công khai trong
+`docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`, không che giấu trong báo cáo.
 
 
 ---
