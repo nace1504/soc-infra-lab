@@ -267,6 +267,11 @@ chứng (TODO thật, không suy diễn).
 
 - **Phát hiện cơ bản (rule bắn đúng)**: 7/7 kịch bản ✅ — đây là tiêu chí lõi của đồ án phần hạ tầng.
 - **Webhook tới SOAR thật thành công**: 6/7 (S8 thiếu bằng chứng).
+- **Push S1 → SOAR + độ trễ (V-31, SC-011)**: ✅ **ĐẠT 2026-12-07** (T088, `evidence/C1/20261207-0930/push-compare.md`)
+  — S1 SQLi (rule 100101) → webhook SOAR thật **38 s (≤ 60 s)**, HTTP 202 (SOAR xử lý 1 request 561 ms; phần dư là chờ
+  hàng đợi giao tuần tự). **Đối chiếu trường (V-32)**: phía mình lấy đủ 5 trường từ Indexer; SOAR xác nhận `id`
+  (echo `event_id`==id, `ingress_id=ing-8da9fb94139c4bbc`), 4 trường còn lại **chờ Quang đối chiếu**. 100401 thuộc
+  T086 (DEFERRED). (Phép lặp SC-011 ≥95% = T089 DEFERRED.)
 - **Pull đối soát qua Indexer (C1, V-30)**: ✅ **ĐẠT 2026-12-07** (T087, `evidence/C1/20261207-0920/pull.txt`) — tài khoản
   `soar` (role soar_read) đọc `wazuh-alerts-*` với `--cacert root-ca.pem` → HTTP 200, `ssl_verify_result=0`; đối chứng
   âm không `--cacert`/không `-k` → thất bại (exit 60) ⇒ xác thực chứng chỉ thật, không `-k`. ⛔ `verify-logsource L7/L8/L9`
