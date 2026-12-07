@@ -18,7 +18,7 @@ Thực thi theo **"chế độ nhanh tối giản"** (quyết định 2026-11-26
 
 4 vùng mạng VMware host-only (L2 cô lập, DHCP tắt) → mọi lưu lượng giữa các vùng **bắt buộc qua `fw01`**.
 `wazuh01` có thêm một NIC NAT **chỉ** cho Tailscale ra ngoài. Sơ đồ đầy đủ (mermaid) + bảng phiên bản phần mềm:
-**[`docs/architecture.md`](docs/architecture.md) §2**.
+**[`docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md`](docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md)**.
 
 ```mermaid
 graph LR
@@ -45,48 +45,46 @@ graph LR
 
 ## 2. Đọc tài liệu theo thứ tự này
 
+Bộ tài liệu đầy đủ (7 phần thân bài + phụ lục) nằm ở [`docs/`](docs/) — chỉ mục chi tiết: [`docs/README.md`](docs/README.md).
+Tóm tắt nhanh các file chính:
+
 | # | Tài liệu | Nội dung |
 |---|---|---|
-| 1 | [`docs/architecture.md`](docs/architecture.md) | Kiến trúc tổng thể: mạng, zoning, Wazuh, tích hợp SOAR, Tailscale, phiên bản — **đọc đầu tiên** |
-| 2 | [`docs/implementation.md`](docs/implementation.md) | Chi tiết các bước đã cấu hình thật từng VM (fw01/wazuh01/web01/dc01/kali01) — dùng cho phụ lục báo cáo |
-| 3 | [`docs/scenarios/S1.md`](docs/scenarios/S1.md) | S1 — SQL injection vào DVWA |
-| 4 | [`docs/scenarios/S2.md`](docs/scenarios/S2.md) | S2 — XSS (phản xạ + lưu trữ) |
-| 5 | [`docs/scenarios/S4.md`](docs/scenarios/S4.md) | S4 — Brute force đăng nhập DVWA |
-| 6 | [`docs/scenarios/S5.md`](docs/scenarios/S5.md) | S5 — Quét cổng từ WAN-sim |
-| 7 | [`docs/scenarios/S6.md`](docs/scenarios/S6.md) | S6 — Truy cập vùng bị cấm |
-| 8 | [`docs/scenarios/S7.md`](docs/scenarios/S7.md) | S7 — Brute force SMB vào AD |
-| 9 | [`docs/scenarios/S8.md`](docs/scenarios/S8.md) | S8 — Leo thang đặc quyền AD (Domain Admins) |
-| 10 | [`docs/test-plan.md`](docs/test-plan.md) | Kế hoạch & trạng thái kiểm thử từng kịch bản (ĐÃ PASS / chỉ API / chưa test) |
-| 11 | [`docs/threat-model.md`](docs/threat-model.md) | Mô hình mối đe doạ (STRIDE, trust model Active Response/Four-Eyes) |
-| 12 | [`docs/risks-limitations.md`](docs/risks-limitations.md) | Rủi ro & giới hạn ở mức đồ án (phạm vi cắt, môi trường lab) |
-| 13 | [`docs/compliance-matrix.md`](docs/compliance-matrix.md) | Đối chiếu FR-xx/V-xx + MITRE ATT&CK |
-| 14 | [`docs/weekly-report.md`](docs/weekly-report.md) | Báo cáo tiến độ tuần 1–6 (theo git log thật) |
-| 15 | [`docs/decisions.md`](docs/decisions.md) | Nhật ký quyết định (tra cứu khi cần "vì sao làm thế") |
+| 1 | [`docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md`](docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md) | Kiến trúc tổng thể: mạng, zoning, Wazuh, tích hợp SOAR, Tailscale, phiên bản — **đọc đầu tiên** |
+| 2 | [`docs/04-trien-khai/trien-khai-cau-hinh.md`](docs/04-trien-khai/trien-khai-cau-hinh.md) | Chi tiết các bước đã cấu hình thật từng VM (fw01/wazuh01/web01/dc01/kali01) |
+| 3 | [`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`](docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md) | Chi tiết từng kịch bản tấn công S1, S2, S4–S8 |
+| 4 | [`docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`](docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md) | Kết quả & trạng thái kiểm thử từng kịch bản (ĐÃ PASS / chỉ API / chưa test) |
+| 5 | [`docs/phu-luc/mo-hinh-moi-de-doa.md`](docs/phu-luc/mo-hinh-moi-de-doa.md) | Mô hình mối đe doạ (STRIDE, trust model Active Response/Four-Eyes) |
+| 6 | [`docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`](docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md) | Rủi ro & giới hạn ở mức đồ án (phạm vi cắt, môi trường lab) |
+| 7 | [`docs/phu-luc/ma-tran-tuan-thu.md`](docs/phu-luc/ma-tran-tuan-thu.md) | Đối chiếu FR-xx/V-xx + MITRE ATT&CK |
+| 8 | [`docs/phu-luc/phien-ban-va-tien-do.md`](docs/phu-luc/phien-ban-va-tien-do.md) | Phiên bản phần mềm đã pin, log thay đổi vs thiết kế, báo cáo tuần |
+| 9 | [`docs/phu-luc/nhat-ky-quyet-dinh.md`](docs/phu-luc/nhat-ky-quyet-dinh.md) | Nhật ký quyết định — ADR (tra cứu khi cần "vì sao làm thế") |
 
-> Tài liệu phụ: [`docs/interface/`](docs/interface/) (contract cho nhóm SOAR), [`docs/runbooks/`](docs/runbooks/)
-> (các bước dựng/vận hành), [`docs/network/`](docs/network/), [`docs/snapshots/`](docs/snapshots/),
-> [`docs/CHANGES-vs-design.md`](docs/CHANGES-vs-design.md) (thiết kế gốc vs thực tế),
-> [`docs/versions.md`](docs/versions.md) (pin phiên bản phần mềm), [`docs/vm-build-notes.md`](docs/vm-build-notes.md)
-> (ghi chú dựng VM), [`docs/spikes/`](docs/spikes/) (SP1–SP5, nghiên cứu kỹ thuật).
+> Tài liệu phụ: [`docs/phu-luc/interface-tich-hop-soar.md`](docs/phu-luc/interface-tich-hop-soar.md) (contract cho
+> nhóm SOAR) + [`docs/01-ky-thuat/interface/`](docs/01-ky-thuat/interface/) (cert/khoá thật, không commit),
+> [`docs/phu-luc/runbook-chi-tiet.md`](docs/phu-luc/runbook-chi-tiet.md) (runbook theo từng task),
+> [`docs/03-phan-tich-thiet-ke/thiet-ke-mang-zoning.md`](docs/03-phan-tich-thiet-ke/thiet-ke-mang-zoning.md) (bảng IP/zoning),
+> [`docs/phu-luc/snapshot-he-thong.md`](docs/phu-luc/snapshot-he-thong.md) (trạng thái chốt từng VM),
+> [`docs/phu-luc/nghien-cuu-kha-thi.md`](docs/phu-luc/nghien-cuu-kha-thi.md) (SP1–SP6, nghiên cứu khả thi kỹ thuật).
 >
-> Tra cứu mã/thuật ngữ (ADR, T0xx, FR/V, P-xx, R-xx, "chế độ nhanh"…): [`docs/glossary.md`](docs/glossary.md).
+> Tra cứu mã/thuật ngữ (ADR, T0xx, FR/V, P-xx, R-xx, "chế độ nhanh"…): [`docs/phu-luc/thuat-ngu.md`](docs/phu-luc/thuat-ngu.md).
 
 ## 3. Cấu trúc thư mục
 
 | Thư mục | Nội dung |
 |---|---|
-| [`docs/`](docs/) | Toàn bộ tài liệu (xem §2) |
+| [`docs/`](docs/) | Toàn bộ tài liệu (xem §2 và [`docs/README.md`](docs/README.md)) |
 | [`specs/001-soc-infra-lab/`](specs/001-soc-infra-lab/) | Đặc tả gốc: `spec.md`, `plan.md`, `tasks.md`, `quickstart.md`, `data-model.md`, `research.md`, `contracts/` |
 | [`configs/`](configs/) | Cấu hình: `opnsense/` (firewall), `tailscale/` (ACL `policy.hujson`), `vmware/`, `wazuh/` (rule + cert + integration), `wazuh01-os/` (ufw/netplan/ssh/sudoers) |
 | [`scripts/`](scripts/) | Script: `host/` (PowerShell — `lab-up.ps1`…), `wazuh01/`, `web01/` |
 | [`tests/`](tests/) | Kiểm thử: `kali01/scenarios.sh` (kịch bản tấn công), `host/`, `wazuh01/`, `web01/` |
-| [`evidence/`](evidence/) | Bằng chứng chạy thật: `raw/` (log smoke test), `P3-fw01/`, `T0xx/`, `SPIKE-*/`… |
+| [`evidence/`](evidence/) | Bằng chứng chạy thật: `raw/` (log smoke test), `P3-fw01/`, `T0xx/`, `S4-fix/`, `S7/`, `S8/`, `V-xx/`, `SPIKE-*/`… |
 | `.specify/` | Khung spec-driven (constitution, template) |
 | `.env.example` | Mẫu biến môi trường (bí mật thật nằm ở `.env`, **không** commit) |
 
 ## 4. Chạy lab nhanh
 
-Chi tiết đầy đủ: [`docs/runbooks/morning.md`](docs/runbooks/morning.md). Tóm tắt (host Windows, PowerShell +
+Chi tiết đầy đủ: [`docs/phu-luc/runbook-chi-tiet.md`](docs/phu-luc/runbook-chi-tiet.md). Tóm tắt (host Windows, PowerShell +
 Git Bash):
 
 ```powershell
@@ -104,10 +102,12 @@ ssh -i ~/.ssh/soc-lab_ed25519 nguyen@10.10.40.10 "tail -3 /var/log/soc-webhook-m
 
 Luồng **phê duyệt Four-Eyes**, **dashboard duyệt**, triage và việc **gọi Active Response API** là trách nhiệm
 của **thành viên phụ trách SOAR/AI**, nằm ở **repo riêng không có trong dự án này**. Repo hạ tầng **chỉ** cung
-cấp API chặn/gỡ IP (`soar_response`) và webhook — xem [`docs/architecture.md`](docs/architecture.md) §5.3–5.4
-và [`docs/threat-model.md`](docs/threat-model.md) §4. **Ai cần xem phần SOAR/AI phải xin trực tiếp từ thành
+cấp API chặn/gỡ IP (`soar_response`) và webhook — xem
+[`docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md`](docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md) và
+[`docs/phu-luc/mo-hinh-moi-de-doa.md`](docs/phu-luc/mo-hinh-moi-de-doa.md). **Ai cần xem phần SOAR/AI phải xin trực tiếp từ thành
 viên phụ trách phần đó** — không suy ra từ repo này.
 
 ---
 
-*Dữ liệu tailnet thật (IP/tên) đã được redact khỏi repo và lịch sử git (xem `docs/architecture.md` §6.4).*
+*Dữ liệu tailnet thật (IP/tên) đã được redact khỏi repo và lịch sử git (xem
+[`docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md`](docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md)).*
