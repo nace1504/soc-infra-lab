@@ -31,14 +31,14 @@ Không theo khung PM/SDLC chung — dựa trên MITRE 11 Strategies + SOC-CMM (x
 tài liệu **lấp khoảng trống thật** mà khung PM/SDLC không có: use case/detection catalog, triage matrix,
 playbook phản ứng theo loại alert, detection engineering lifecycle, SOC maturity assessment.
 
-| File | Trạng thái |
+| File | Nội dung |
 |---|---|
-| `00-FRAMEWORK.md` | Đề xuất khung — đã viết |
-| `detection-use-case-catalog.md` | Chưa viết |
-| `alert-triage-escalation-matrix.md` | Chưa viết |
-| `detection-engineering-lifecycle.md` | Chưa viết |
-| `incident-response-playbook-per-alert.md` | Chưa viết |
-| `soc-maturity-assessment.md` | Chưa viết |
+| `00-FRAMEWORK.md` | Đề xuất khung (MITRE 11 Strategies + SOC-CMM) |
+| `detection-use-case-catalog.md` | 15 rule → ATT&CK, logic, trạng thái tune FP |
+| `alert-triage-escalation-matrix.md` | Mỗi rule ID → việc cần làm, khi nào escalate |
+| `detection-engineering-lifecycle.md` | Quy trình 7 bước tune rule (khái quát từ 100103/100304) |
+| `incident-response-playbook-per-alert.md` | 6 playbook phản ứng theo loại alert (khác playbook sự cố vận hành) |
+| `soc-maturity-assessment.md` | Tự chấm điểm SOC-CMM 5 domain (trung bình 2.4/5) |
 
 ## 3. [`03-phu-luc-pm-sdlc/`](03-phu-luc-pm-sdlc/) — Phụ lục PM/SDLC 8-phase
 
