@@ -269,3 +269,25 @@ Cuối cùng đưa `gitleaks-report.json` vào `.gitignore`.
 - `c50f1b1` docs: thêm -i soc-lab_ed25519 vào lệnh ssh fw01 trong morning.md (sửa publickey rejection)
 - `5abeb43` feat(lab-up): tự chỉnh giờ fw01 sau khi VM lên (NTP WAN-sim chỉ .LOCL., không tự sửa drift)
 - `9eafa1f` chore: ignore gitleaks-report.json
+
+## Tuần 7 — 06–07/12/2026 (53 commit, tính tới hết phiên tài liệu hoá)
+
+Hai mảng việc: (1) hoàn tất hồi quy/vá nốt các rule còn FP phát hiện trong kiểm thử trước đó (100103, 100304),
+gộp bản vá vào `data-model.md`, chạy hồi quy đầy đủ 7/7 kịch bản + kiểm riêng dedup 100204–206; (2) xây dựng lại
+toàn bộ bộ tài liệu dự án theo khung chuẩn 8-phase CNTT/ATTT (Project Charter → Closure), phản ánh đúng thực tế
+đã triển khai, theo yêu cầu tổng hợp tài liệu cho mục đích bảo vệ đồ án.
+
+**Mốc kỹ thuật chính:**
+- `354f608`/`a2f2f39` — vá 100301 (S7, gom theo IP) và 100202–100206 (S6, dedup per-source) — thực hiện trước
+  đó trong cùng đợt dọn FP.
+- `4a00ca9` — vá 100103 (S2 XSS FP), `592e0de` — vá 100304 (S8 privilege-group FP, anchor tên nhóm).
+- `14c7420` — cập nhật `data-model.md` §6 khớp 4 bản vá; `acc72a8`/`59a76dc` — hồi quy cuối cùng 7/7 kịch bản
+  + kiểm riêng dedup 100204-206.
+- `3db4102` — redact IP tailnet SOAR thật bị lộ trong case study LLD.md (phát hiện qua rà soát tài liệu, không
+  phải qua gitleaks lần đầu — bài học bổ sung cho `docs/operations/periodic-audit-vuln-mgmt.md`).
+- `4f40f26` — bộ tài liệu thiết kế chuẩn (HLD/LLD/SDD/Runbook) ban đầu.
+
+**Mốc tài liệu hoá (phiên làm việc này):** toàn bộ Phase 1–8 + tài liệu xuyên suốt theo khung chuẩn (~61 mục
+catalog), xem chi tiết từng commit `docs(pm)`, `docs(requirements)`, `docs(design)`, `docs(network)`,
+`docs(adr)`, `docs(testing)`, `docs(golive)`, `docs(ops)`, `docs(closure)` trong lịch sử git — không liệt kê
+lại từng dòng ở đây vì số lượng lớn, xem `git log --oneline` để đối chiếu đầy đủ.
