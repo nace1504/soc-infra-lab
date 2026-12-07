@@ -11,6 +11,7 @@ này tổng hợp các lần "audit" không chính thức đã thực sự xảy
 | 2026-11-28 | Rà soát bí mật trước khi public repo (gitleaks, T103) | IP/tên tailnet thật sót trong commit cũ | Thay placeholder ở bản hiện tại; lịch sử git cũ vẫn còn (chấp nhận, vì chỉ là tailnet nội bộ, không phải thông tin production thật) |
 | 2026-12-05–07 | Kiểm thử bảo mật S2/S8 (phát hiện FP) | Rule 100103/100304 có false positive do lỗi logic match | Vá, hồi quy xác nhận |
 | 2026-12-04 | Tự rà soát lại chẩn đoán trước đó (BUG-04) | Chẩn đoán "log_format sai" không khớp bằng chứng thật | Đính chính, revert |
+| 2026-12-06 | Rà soát thủ công tài liệu LLD.md khi viết case study | IP tailnet thật của SOAR (`100.91.253.107`) sót trong trích dẫn verbatim evidence, chưa thay placeholder | Thay bằng `<SOAR_TAILNET_IP>` (commit `3db4102`) — phát hiện qua đọc lại tài liệu, không phải qua gitleaks (bổ sung bài học: gitleaks quét bí mật dạng pattern đã biết, không bắt được IP lộ trong văn xuôi tự do) |
 
 ## 2. Quản lý lỗ hổng (vulnerability management) — phạm vi áp dụng
 
