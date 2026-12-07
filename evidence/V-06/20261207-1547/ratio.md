@@ -27,16 +27,17 @@ lớp CRS (script `scratchpad/run-v06.sh`, chạy trên kali01), gửi mỗi pay
   CRS ở paranoia_level = 1**: các mẫu command-injection ngắn chỉ được 932xxx bắt chắc ở **PL ≥ 2**.
 
 ## Quyết định (tăng PL hay chấp nhận)
-**Khuyến nghị: CHẤP NHẬN ở phạm vi lab với PL1 (chưa đổi config trong phiên này)** — lý do & đánh đổi ghi rõ để
-giảng viên/đội quyết định cuối:
-- **Chấp nhận (giữ PL1)**: 3/4 lớp ≥ 95%, tổng thể 76/80 = 95.00% payload bị chặn. Các RCE lọt là token rất ngắn,
-  trong lab DVWA không có đường thực thi lệnh hệ điều hành thật từ các tham số đó; S1/S2 (SQLi/XSS) — hai lớp trọng
-  tâm của đồ án — đạt cao. Giữ PL1 tránh tăng false-positive cho luồng hợp lệ (ảnh hưởng demo).
-- **Nâng PL2 (nếu cần ≥90% mọi lớp)**: `setvar:tx.paranoia_level=2` trong `crs-setup.conf` → bắt thêm RCE ngắn,
-  **nhưng** PL2 tăng false-positive đáng kể (liên quan R-WAF-2 từng xảy ra ở 100103) → **bắt buộc chạy lại hồi quy
-  S1/S2/luồng hợp lệ** trước khi chốt. Chưa làm trong phiên này vì ngoài phạm vi T058 (chỉ đo) và lab đang phục vụ demo.
+**✅ CHỐT 2026-12-07 — CHỦ ĐỒ ÁN QUYẾT ĐỊNH GIỮ `tx.paranoia_level = 1`, CHẤP NHẬN RCE 85%.** Không đổi cấu hình WAF.
+Lý do & đánh đổi (ghi lại đầy đủ):
+- **Chấp nhận (giữ PL1) — đã chọn**: 3/4 lớp ≥ 95%, tổng thể 76/80 = 95.00% payload bị chặn. Các RCE lọt là token
+  rất ngắn, trong lab DVWA không có đường thực thi lệnh hệ điều hành thật từ các tham số đó; S1/S2 (SQLi/XSS) — hai
+  lớp trọng tâm của đồ án — đạt cao. Giữ PL1 tránh tăng false-positive cho luồng hợp lệ (ảnh hưởng demo).
+- **Nâng PL2 (phương án KHÔNG chọn)**: `setvar:tx.paranoia_level=2` trong `crs-setup.conf` → bắt thêm RCE ngắn,
+  **nhưng** PL2 tăng false-positive đáng kể (liên quan R-WAF-2 từng xảy ra ở 100103) → bắt buộc chạy lại hồi quy
+  S1/S2/luồng hợp lệ. Loại vì rủi ro FP không xứng với lợi ích trong phạm vi lab.
 
-**→ Việc đổi PL là quyết định của chủ đồ án; file này ghi nhận đầy đủ để quyết. Chưa thay đổi cấu hình WAF.**
+**→ Quyết định cuối: giữ PL1. Cấu hình WAF KHÔNG thay đổi. SC-004 ghi nhận đạt một phần (RCE 85%) như một giới hạn
+đã biết, chấp nhận có chủ ý.**
 
 ## Liên quan
 - SC-004: **một phần** (3/4 lớp đạt). Ghi vào `ket-qua-kiem-thu.md §2`.

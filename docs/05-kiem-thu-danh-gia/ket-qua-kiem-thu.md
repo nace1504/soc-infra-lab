@@ -307,8 +307,8 @@ chứng (TODO thật, không suy diễn).
 - **Tỉ lệ chặn WAF theo lớp (V-06, SC-004)**: ⚠️ **MỘT PHẦN 2026-12-07** (T058, `evidence/V-06/20261207-1547/ratio.md`) —
   CRS 3.3.2, PL1, chế độ block, 20 payload/lớp: **SQLi 20/20 (100%)**, **XSS 19/20 (95%)**, **LFI 20/20 (100%)** đạt ≥90%;
   **RCE/command-injection 17/20 (85%) KHÔNG đạt** (lọt 3 token lệnh rất ngắn `` `id` ``, `| id`, `& dir` — hạn chế CRS ở
-  PL1, cần PL≥2 để bắt chắc). Tổng 76/80 = 95% payload bị chặn. Quyết định: ghi nhận, **khuyến nghị chấp nhận ở PL1 cho
-  phạm vi lab** (nâng PL2 phải chạy lại hồi quy FP — chưa đổi config); chi tiết + đánh đổi trong `ratio.md`.
+  PL1, cần PL≥2 để bắt chắc). Tổng 76/80 = 95% payload bị chặn. **Quyết định (chốt 2026-12-07): chủ đồ án giữ `paranoia_level=1`,
+  chấp nhận RCE 85% như giới hạn đã biết** (nâng PL2 phải chạy lại hồi quy FP — loại; **cấu hình WAF không đổi**); chi tiết + đánh đổi trong `ratio.md`.
 - **Active Response diễn tập thật thành công end-to-end qua SOAR** (đủ vòng: SOAR nhận detection → SOAR ra lệnh AR →
   AR thực thi → người duyệt): vẫn 0/3 kịch bản (S1, S4, S7). **Cập nhật 07/12**: với S4, **khâu giao alert kết quả AR
   (651) tới SOAR thật đã thông** — trigger lại AR 3 lần, 3/3 HTTP 202 ACCEPTED/durable (khâu từng mất ngày 03/12 nay
