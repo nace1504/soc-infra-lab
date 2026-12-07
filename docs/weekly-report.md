@@ -284,7 +284,7 @@ toàn bộ bộ tài liệu dự án theo khung chuẩn 8-phase CNTT/ATTT (Proje
 - `14c7420` — cập nhật `data-model.md` §6 khớp 4 bản vá; `acc72a8`/`59a76dc` — hồi quy cuối cùng 7/7 kịch bản
   + kiểm riêng dedup 100204-206.
 - `3db4102` — redact IP tailnet SOAR thật bị lộ trong case study LLD.md (phát hiện qua rà soát tài liệu, không
-  phải qua gitleaks lần đầu — bài học bổ sung cho `docs/operations/periodic-audit-vuln-mgmt.md`).
+  phải qua gitleaks lần đầu — bài học bổ sung cho `docs/phase7-van-hanh-bao-tri/periodic-audit-vuln-mgmt.md`).
 - `4f40f26` — bộ tài liệu thiết kế chuẩn (HLD/LLD/SDD/Runbook) ban đầu.
 
 **Mốc tài liệu hoá (phiên làm việc này):** toàn bộ Phase 1–8 + tài liệu xuyên suốt theo khung chuẩn (~61 mục
