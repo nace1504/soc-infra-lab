@@ -1,0 +1,25 @@
+######## S4 AR end-to-end to REAL SOAR  2026-12-07T08:53:42Z ########
+S4 detection 100120 alert_id=1796633618.399738
+-- AR block 10.10.10.231 --
+  API resp: {"data": {"affected_items": ["001"], "total_affected_items": 1, "total_failed_items": 0, "failed_items": []}, "message": "AR command was sent to all agents", "error": 0}
+  tracked 651 alert_id=1796633622.540165 (srcip 10.10.10.231)
+-- AR block 10.10.10.232 --
+  API resp: {"data": {"affected_items": ["001"], "total_affected_items": 1, "total_failed_items": 0, "failed_items": []}, "message": "AR command was sent to all agents", "error": 0}
+  tracked 651 alert_id=1796633626.541862 (srcip 10.10.10.232)
+-- AR block 10.10.10.233 --
+  API resp: {"data": {"affected_items": ["001"], "total_affected_items": 1, "total_failed_items": 0, "failed_items": []}, "message": "AR command was sent to all agents", "error": 0}
+  tracked 651 alert_id=1796633630.542626 (srcip 10.10.10.233)
+-- wait 25s for integratord delivery to real SOAR --
+====================================================================
+DELIVERY EVIDENCE (integrations.log) — endpoint = REAL SOAR (Quang), URL redacted
+====================================================================
+### S4 detection rule=100120 alert_id=1796633618.399738
+2026/12/07 08:53:47 custom-socwebhook: rule=100120 alert=1796633618.399738 lần 1: HTTP 202 (488 ms) resp={"status":"ACCEPTED","mode":"ASYNC_WORKER","delivery":"queued","ingress_id":"ing-01ccc6099b494750","event_id":"1796633618.399738","durable":true,"queue_backend":"postgresql"}
+### S4 Active-Response rule=651 alert_id=1796633622.540165
+### S4 Active-Response rule=651 alert_id=1796633626.541862
+### S4 Active-Response rule=651 alert_id=1796633630.542626
+
+## Tracked 651 alert ids for Quang to confirm on the SOAR side (X-SOC-Alert-Id):
+  - 1796633622.540165
+  - 1796633626.541862
+  - 1796633630.542626

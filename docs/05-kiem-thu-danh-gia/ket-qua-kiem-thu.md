@@ -130,11 +130,17 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
      có trong `alerts.json` nhưng **0 dòng** trong `integrations.log`), viết `scripts/wazuh01/safe-restart-manager.sh`
      (chỉ restart khi hàng đợi integratord rỗng) + `configure.sh` gọi guard này. **Kiểm chứng bằng mock SOAR chậm**
      (SOAR thật không có trong phiên): trước fix AR 651 **MẤT**; sau fix **trigger lại AR 3/3 tới đủ, 0 mất**; guard từ
-     chối restart khi còn tồn đọng. Bằng chứng: `evidence/S4-fix/20261207-0814/`. ⚠️ **Vẫn CHƯA** có bằng chứng
-     end-to-end với **SOAR thật** (chờ SOAR online) — cơ chế mất alert đã được chặn, nhưng khâu giao tới SOAR thật chưa đo lại.
+     chối restart khi còn tồn đọng. Bằng chứng: `evidence/S4-fix/20261207-0814/`.
+   - **End-to-end tới SOAR THẬT (endpoint Quang) — ĐÃ XÁC NHẬN 2026-12-07** (`evidence/S4-fix/20261207-0856-real-soar/`):
+     kiểm config trỏ đúng SOAR thật (MOCK=0, mock không chạy), probe SOAR online (401, 0,5 s). Trigger lại AR **3 lần**
+     → cả **3/3 alert 651 tới SOAR thật: HTTP 202 `ACCEPTED`, `durable:true`**, SOAR echo `event_id` + cấp `ingress_id`
+     (`ing-953a592a…`, `ing-b62ee761…`, `ing-610f1d08…`); detection 100120 cũng 202 ACCEPTED. Đây là khâu giao từng
+     **MẤT** ngày 03/12, nay chứng minh đi được tới SOAR thật. ⚠️ **Còn lại**: Quang tự đối chiếu 3 ingress_id/event_id
+     trong log/DB SOAR (chưa lấy được trong phiên — không có kênh tới Quang); và vòng đầy đủ "SOAR tự ra lệnh AR + Four-Eyes" vẫn chưa.
    - Four-Eyes → **CHƯA TEST** (TODO). Entry 04/12 là phân tích rủi ro, **không** phải diễn tập duyệt người thành công.
 6. **Còn thiếu / đề xuất**: (a) ~~drill AR lại sau khi xử lý rủi ro integratord~~ **đã khắc phục rủi ro integratord (T109)**;
-   còn lại drill AR end-to-end với **SOAR thật** khi SOAR online; (b) kiểm biên: brute force < 10 lần chỉ sinh 100119
+   ~~còn lại drill AR end-to-end với SOAR thật khi SOAR online~~ **đã làm 2026-12-07 (3/3 tới SOAR thật, 202 ACCEPTED)**,
+   còn lại Quang đối chiếu log SOAR + vòng Four-Eyes; (b) kiểm biên: brute force < 10 lần chỉ sinh 100119
    (lv3, không đẩy webhook).
 
 ---
@@ -215,7 +221,7 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 |---|---|---|---|---|---|
 | S1 | V-03 | ✅ PASS (mock 3/3) | ✅ 202 (28/11) | ⚙️ chỉ API | ⬜ chưa |
 | S2 | V-05 | ✅ PASS (mock 3/3) | ✅ 200 (28/11) | ⚙️ chỉ API | ⬜ chưa |
-| S4 | V-05 | ✅ PASS (mock 3/3) | ⚠️ drill D mất; rủi ro restart đã fix (T109) | ⚙️ API; fix mất-alert (T109, mock 3/3) | ⬜ chưa |
+| S4 | V-05 | ✅ PASS (mock 3/3) | ✅ 07/12 AR 651 3/3 tới SOAR thật (202 ACCEPTED) | ⚙️ API; fix mất-alert (T109); giao 3/3 SOAR thật 07/12 | ⬜ chưa |
 | S5 | V-09 | ✅ PASS (mock 3/3) | ✅ 202, 29 s (28/11) | — N/A | — N/A |
 | S6 | V-10 | ✅ PASS (mock 3/3) | ✅ 202 (30/11) | — N/A | — N/A |
 | S7 | V-22 (đã đổi) | ✅ PASS¹ | ✅ 202 (01/12) | ⚙️ chỉ API | ⬜ chưa |
@@ -241,7 +247,7 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 |---|---|---|---|---|
 | S1 (SQLi) | ✅ 2026-11-25, 3/3 (48 alert/lần) | ✅ 2026-11-28, HTTP 202, trễ ~4–10s | ⚠️ chỉ mức API, chưa diễn tập qua SOAR | ❌ TODO — không tìm thấy bằng chứng |
 | S2 (XSS) | ✅ 2026-11-25, 3/3 (32 alert/lần) | ✅ 2026-11-28, HTTP 202 | ⚠️ chỉ mức API | ❌ TODO |
-| S4 (brute force) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ⚠️ diễn tập D 03/12: AR kích hoạt thật (651/652) nhưng **4 alert AR bị MẤT**, không tới SOAR (hàng đợi integratord tồn đọng + restart manager). **Rủi ro restart đã FIX 2026-12-07 (T109)**: kiểm chứng bằng mock SOAR chậm (trigger lại AR 3/3 tới đủ, 0 mất); end-to-end với SOAR thật vẫn chờ SOAR online | ⚠️ mức API OK; khâu giao hàng: cơ chế mất-alert khi restart đã chặn (T109), còn lại đo lại với SOAR thật | ❌ TODO (có đính chính: entry 04/12 KHÔNG phải bằng chứng Four-Eyes) |
+| S4 (brute force) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ⚠️ diễn tập D 03/12: AR kích hoạt thật (651/652) nhưng **4 alert AR bị MẤT**, không tới SOAR (hàng đợi integratord tồn đọng + restart manager). **Rủi ro restart đã FIX 2026-12-07 (T109)**: kiểm chứng bằng mock SOAR chậm (trigger lại AR 3/3 tới đủ, 0 mất). **End-to-end tới SOAR THẬT xác nhận 07/12**: trigger lại AR 3 lần → 3/3 alert 651 HTTP 202 ACCEPTED, durable (`evidence/S4-fix/20261207-0856-real-soar/`); chờ Quang đối chiếu log SOAR | ✅ giao tới SOAR thật OK (3/3, 202); cơ chế mất-alert khi restart đã chặn (T109) | ❌ TODO (có đính chính: entry 04/12 KHÔNG phải bằng chứng Four-Eyes) |
 | S5 (port scan) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ✅ 2026-11-28, HTTP 202, trễ 29s | N/A (không có AR) | N/A |
 | S6 (zoning violation) | ✅ 2026-11-25, 3/3 (24 alert/lần) | ✅ 2026-11-30, 24 alert → HTTP 202 (profile `web`) | N/A | N/A |
 | S7 (SMB brute force) | ✅ ghi nhận 3/3 (không có file raw đối chiếu) | ✅ 2026-12-01, HTTP 202 (1 lần bị 401 HMAC sai định dạng, đã sửa, giao bù) | ⚠️ chỉ mức API (IP test, không phải IP tấn công thật qua SOAR) | ❌ TODO |
@@ -254,8 +260,11 @@ chứng (TODO thật, không suy diễn).
 
 - **Phát hiện cơ bản (rule bắn đúng)**: 7/7 kịch bản ✅ — đây là tiêu chí lõi của đồ án phần hạ tầng.
 - **Webhook tới SOAR thật thành công**: 6/7 (S8 thiếu bằng chứng).
-- **Active Response diễn tập thật thành công end-to-end qua SOAR**: 0/3 kịch bản có AR (S1, S4, S7) — toàn bộ
-  mới dừng ở mức API hoặc gặp sự cố giao hàng (S4 diễn tập D mất alert).
+- **Active Response diễn tập thật thành công end-to-end qua SOAR** (đủ vòng: SOAR nhận detection → SOAR ra lệnh AR →
+  AR thực thi → người duyệt): vẫn 0/3 kịch bản (S1, S4, S7). **Cập nhật 07/12**: với S4, **khâu giao alert kết quả AR
+  (651) tới SOAR thật đã thông** — trigger lại AR 3 lần, 3/3 HTTP 202 ACCEPTED/durable (khâu từng mất ngày 03/12 nay
+  đã vá + xác nhận với SOAR thật, `evidence/S4-fix/20261207-0856-real-soar/`); phần còn thiếu của vòng là "SOAR tự ra
+  lệnh AR" + Four-Eyes.
 - **Four-Eyes (duyệt người trước khi AR hành động)**: 0/4 kịch bản liên quan có bằng chứng — đây là khoảng
   trống nhất quán, không phải lỗi riêng lẻ của 1 kịch bản (xem rủi ro R-AR1–R-AR5, `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`).
 

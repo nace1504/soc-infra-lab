@@ -1,0 +1,18 @@
+# S4 Active-Response end-to-end to the REAL SOAR (endpoint = Quang) — 2026-12-07
+# SOAR = THẬT (không phải mock). hook_url = https://<SOAR_URL>/api/webhook/wazuh (xác nhận trước khi chạy: MOCK=0,
+#   mock 127.0.0.1:18443 KHÔNG chạy). Reachability probe trước test: body rỗng -> HTTP 401 trong 0,507 s (online).
+# Nguồn: /var/ossec/logs/integrations.log trên wazuh01 (URL đã lược bỏ). resp=... là THÂN PHẢN HỒI do SOAR trả về
+#   (bằng chứng phía SOAR: SOAR nhận, trả "ACCEPTED", "durable":true, echo event_id = alert id, cấp ingress_id riêng).
+# Lưu ý: real SOAR lần này nhanh (~0,4-0,6 s, HTTP 202 ngay lần 1) — KHÁC 2026-11-27/12-06 (lần 1 luôn 500/timeout 10 s).
+
+## S4 detection (brute force -> rule 100120)
+2026/12/07 08:53:47 custom-socwebhook: rule=100120 alert=1796633618.399738 lần 1: HTTP 202 (488 ms) resp={"status":"ACCEPTED","mode":"ASYNC_WORKER","delivery":"queued","ingress_id":"ing-01ccc6099b494750","event_id":"1796633618.399738","durable":true,"queue_backend":"postgresql"}
+
+## S4 Active Response (firewall-drop -> rule 651 "Host Blocked") x3 — "trigger lại AR 3 lần"
+2026/12/07 08:54:53 custom-socwebhook: rule=651 alert=1796633622.540165 lần 1: HTTP 202 (384 ms) resp={"status":"ACCEPTED","mode":"ASYNC_WORKER","delivery":"queued","ingress_id":"ing-953a592a743f41df","event_id":"1796633622.540165","durable":true,"queue_backend":"postgresql"}
+2026/12/07 08:54:54 custom-socwebhook: rule=651 alert=1796633626.541862 lần 1: HTTP 202 (394 ms) resp={"status":"ACCEPTED","mode":"ASYNC_WORKER","delivery":"queued","ingress_id":"ing-b62ee761907b4c38","event_id":"1796633626.541862","durable":true,"queue_backend":"postgresql"}
+2026/12/07 08:54:54 custom-socwebhook: rule=651 alert=1796633630.542626 lần 1: HTTP 202 (535 ms) resp={"status":"ACCEPTED","mode":"ASYNC_WORKER","delivery":"queued","ingress_id":"ing-610f1d08e04e418c","event_id":"1796633630.542626","durable":true,"queue_backend":"postgresql"}
+
+## Kết quả: 3/3 alert AR 651 tới SOAR thật, HTTP 202 ACCEPTED, durable=true. (652 "unblock" tự sinh khi hết 900 s,
+## đi qua cùng đường giao này — không chờ trong test; AR dùng srcip test .231/.232/.233 đại diện nguồn brute force,
+## để không chặn kali giữa các lần; 651 — alert từng BỊ MẤT ngày 03/12 — là đối tượng xác nhận.)

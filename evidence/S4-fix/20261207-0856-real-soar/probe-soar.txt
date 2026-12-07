@@ -1,0 +1,4 @@
+# Reachability probe REAL SOAR trước khi test (wazuh01, 2026-12-07T08:5x)
+endpoint host (redacted): <SOAR_HOST>  scheme=https  CA=present
+probe result: curl_exit=0 http=[401 time=0.507111s]
+=> SOAR REACHABLE (answered at HTTP layer) — khác hẳn phiên trước (TimeoutError 10 s).
