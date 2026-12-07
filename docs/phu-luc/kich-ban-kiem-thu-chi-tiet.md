@@ -419,11 +419,19 @@ Không có ngưỡng frequency/timeframe (bắn theo từng sự kiện).
 
 ## 5. Trạng thái kiểm thử thực tế
 
-- **Phát hiện — smoke 3/3 (ghi trong tài liệu, KHÔNG có file log thô)**: `docs/06-van-hanh/huong-dan-van-hanh.md`,
-  `docs/phu-luc/snapshot-he-thong.md` ghi S8 (`net rpc` thêm Domain Admins → 100304/100305) đạt 3/3 (profile `ad`,
-  2026-11-26). **Khác S1/S2/S4/S5/S6**: không có file `evidence/raw/s8-*.txt` để đối chiếu số liệu thô.
-- **Phát hiện — tới SOAR thật**: **TODO: cần bổ sung — không tìm thấy nguồn trong repo.** Không có log/evidence
-  nào ghi 100304/100305 được gửi tới SOAR thật (HTTP 202) như S1/S2/S5/S6/S7.
+- **Chạy lại đầy đủ có evidence thô — 2026-12-07 (V-23, SOAR thật endpoint Quang)**: `evidence/S8/20261207-1133/`
+  (gồm raw `s8-alerts-indexer.json` + `s8-detection.md`). `net rpc` bằng `it_admin` lúc 11:33:01Z tạo user
+  `soc_bd063301` rồi thêm vào Domain Admins. Phía Wazuh (pull Indexer, tài khoản `soar`, `--cacert`): **100305
+  (lv10, 4720)** 11:33:02.877Z và **100304 (lv12, 4728)** 11:33:02.986Z, `targetUserName=Domain Admins` khớp neo
+  `^Domain Admins$` → **không FP** (60109/60110 lv8 chỉ là rule nền, không đẩy SOAR).
+- **Phát hiện — tới SOAR thật (HTTP 202)**: 2026-12-07 cả hai alert giao **SOAR thật HTTP 202 `durable:true`**
+  (`"queue_backend":"postgresql"`), SOAR echo `event_id == id`:
+  - 100305 (tạo user) `event_id=1796643182.2154600` → `ingress_id=ing-9a8aa85291f04878`
+  - 100304 (Domain Admins) `event_id=1796643182.2176663` → `ingress_id=ing-7b49cadaf63e4bb3`
+  - ⏳ **Chờ Quang đối chiếu PROCESSED/ingress_id** phía SOAR (không tự suy ra trạng thái xử lý). *(Trước 07/12:
+    chưa tìm thấy bằng chứng gửi SOAR thật — nay đã có.)*
+- **Phát hiện — smoke 3/3 (ghi trong tài liệu, lần trước, KHÔNG có file log thô)**: `docs/06-van-hanh/huong-dan-van-hanh.md`,
+  `docs/phu-luc/snapshot-he-thong.md` ghi S8 đạt 3/3 (profile `ad`, 2026-11-26). *(Nay đã có evidence thô: mục trên.)*
 - **Active Response — N/A** (S8 không có AR).
 - **Four-Eyes — N/A** (không có AR).
 
@@ -431,4 +439,7 @@ Không có ngưỡng frequency/timeframe (bắn theo từng sự kiện).
 
 - 4 user test `soc_bd*` từ các lần chạy S8 đã được **dọn 2026-12-01 13:16Z** (gỡ khỏi Domain Admins + disable,
   giữ object để demo lại) — `docs/phu-luc/snapshot-he-thong.md`, `docs/phu-luc/nhat-ky-quyet-dinh.md` 2026-11-30/12-01.
+- **ARTEFACT TEST ĐANG MỞ (2026-12-07)**: lần chạy V-23 để lại user **`soc_bd063301`** đang **enabled** và **trong
+  Domain Admins** — **CHƯA dọn**, giữ lại để Quang đối chiếu/xác nhận S8 phía SOAR xong rồi mới gỡ. Dọn khi xong
+  (dc01, PowerShell admin): `Remove-ADGroupMember "Domain Admins" -Members soc_bd063301 -Confirm:$false; Disable-ADAccount soc_bd063301`.
 - `100304` level 12 (cao nhất trong bộ rule lab) vì thêm Domain Admins là hành vi leo thang đặc quyền nghiêm trọng.

@@ -52,6 +52,22 @@ dc01 **không đổi** so với `20-demo-ready` (còn user test `soc_bd*` trong 
 thật tới SOAR, CA nhóm SOAR đã cài trên wazuh01, NIC NAT wazuh01 tự nối; **chưa sửa lỗi 500 phía SOAR**. Alert S7/S8
 **chưa** được thử với webhook thật. Giấy phép Evaluation: rearm trước ~2027-05-24 (T107).
 
+## 20-baseline — 2026-12-07 UTC — sau retest S7/S8 với SOAR thật (T076/T077)
+
+> **LIVE snapshot (KÈM RAM `.vmem`)** — **khác** quy ước các snapshot dc01 khác (đều chụp lúc VM **tắt**, không RAM).
+> Lý do: profile `ad` **đang chạy** và Quang (SOAR) đang theo dõi log S7/S8; **không dừng dc01** để tránh ngắt agent 002
+> giữa lúc đối chiếu. Nếu cần snapshot "sạch" theo quy ước, chụp lại lúc VM tắt sau khi Quang xác nhận + dọn artefact.
+
+| Mục | Trạng thái |
+|---|---|
+| AD | DC `corp.internal`; auditpol 4625/4720/4728/4732 bật (như `20-demo-ready`) |
+| Agent | Wazuh id 002 **Active** (xác nhận connected lại 2026-12-07, agent_control -l) |
+| Kịch bản retest 2026-12-07 | **V-22/S7** → 100301 (lv10, SMB brute force) và **V-23/S8** → 100305 (tạo user) + 100304 (lv12, Domain Admins) — **cả ba đã giao SOAR THẬT HTTP 202 `durable:true`** (`evidence/S7/20261207-1131/`, `evidence/S8/20261207-1133/`); ⏳ chờ Quang đối chiếu PROCESSED/ingress_id |
+| **ARTEFACT TEST (CHƯA dọn)** | user **`soc_bd063301`** đang **enabled** + trong **Domain Admins** (từ V-23 lúc 11:33Z). **Giữ nguyên để chờ Quang xác nhận S8 phía SOAR xong**; dọn sau: `Remove-ADGroupMember "Domain Admins" -Members soc_bd063301 -Confirm:$false; Disable-ADAccount soc_bd063301` |
+| Giấy phép | Evaluation, rearm trước ~2027-05-24 (T107) |
+
+Khôi phục: `vmrun revertToSnapshot <dc01.vmx> 20-baseline` (khôi phục cả RAM — VM trở lại trạng thái đang chạy lúc chụp).
+
 
 ---
 
