@@ -1,64 +1,45 @@
 # Chỉ mục tài liệu — soc-infra-lab
 
-Thư mục `docs/` chia làm 3 nhóm rõ ràng, không còn để lẫn tài liệu kỹ thuật gốc với tài liệu PM/SDLC:
+Bộ tài liệu được thiết kế theo cấu trúc 7 phần, bám sát bố cục một báo cáo đồ án tốt nghiệp, cộng với phụ lục
+chứa chi tiết kỹ thuật tham chiếu. Không còn tách riêng "PM/SDLC" và "SOC operations" — mỗi file gộp tất cả
+nội dung liên quan vào một chỗ duy nhất.
 
-## 1. [`01-ky-thuat/`](01-ky-thuat/) — Nguồn sự thật kỹ thuật
+## Thân bài (theo thứ tự đọc)
 
-Tài liệu kỹ thuật gốc, viết xuyên suốt quá trình xây dựng, **cập nhật liên tục** khi hệ thống thay đổi:
+| # | File | Nội dung |
+|---|---|---|
+| 1 | [`01-tong-quan/gioi-thieu-muc-tieu-pham-vi.md`](01-tong-quan/gioi-thieu-muc-tieu-pham-vi.md) | Bối cảnh, mục tiêu, phạm vi, kế hoạch thực hiện (WBS/tiến độ) |
+| 2 | [`02-co-so-ly-thuyet/nen-tang-cong-nghe.md`](02-co-so-ly-thuyet/nen-tang-cong-nghe.md) | Nền tảng lý thuyết: SOC, WAF/ModSecurity, SIEM/Wazuh, AD, SOAR, MITRE ATT&CK, STRIDE |
+| 3 | [`03-phan-tich-thiet-ke/`](03-phan-tich-thiet-ke/) | Yêu cầu hệ thống, kiến trúc, thiết kế mạng/zoning, thiết kế chi tiết (HLD/LLD/SDD), thiết kế phát hiện (detection use-case + ATT&CK mapping) |
+| 4 | [`04-trien-khai/`](04-trien-khai/) | Triển khai & cấu hình từng VM, quy trình kỹ thuật (coding standard, hardening, detection engineering lifecycle) |
+| 5 | [`05-kiem-thu-danh-gia/`](05-kiem-thu-danh-gia/) | Kết quả kiểm thử (7 kịch bản, defect, security/perf test), đánh giá rủi ro & giới hạn |
+| 6 | [`06-van-hanh/`](06-van-hanh/) | Hướng dẫn vận hành SOC: runbook hàng ngày, triage/escalation, playbook xử lý theo từng loại alert, backup/DR, chính sách bảo mật |
+| 7 | [`07-ket-luan/`](07-ket-luan/) | Bài học rút ra, kết quả đạt được, hướng phát triển |
 
-| File/thư mục | Nội dung |
-|---|---|
-| `architecture.md` | Kiến trúc tổng thể, bảng rule Wazuh |
-| `decisions.md` | ADR — log quyết định kỹ thuật theo ngày |
-| `threat-model.md` | STRIDE + bảng tổng hợp rủi ro (R-xxx) |
-| `risks-limitations.md` | Rủi ro/giới hạn đã biết, lý do cắt phạm vi |
-| `compliance-matrix.md` | Ma trận FR/Risk ↔ MITRE ATT&CK |
-| `versions.md` | Phiên bản phần mềm đã pin |
-| `implementation.md` | Chi tiết triển khai từng VM (how-to) |
-| `test-plan.md` | Kế hoạch kiểm thử 7 kịch bản |
-| `glossary.md`, `vm-build-notes.md`, `CHANGES-vs-design.md`, `weekly-report.md` | Phụ trợ |
-| `design/` | HLD, LLD, SDD, RUNBOOK (vận hành) |
-| `network/` | Policy matrix (ACL↔rule), cấu hình VMnet |
-| `interface/` | Hợp đồng API/webhook với nhóm SOAR |
-| `scenarios/` | S1–S8 — chi tiết từng kịch bản tấn công |
-| `runbooks/` | Runbook theo task T0xx |
-| `snapshots/` | Trạng thái chốt từng VM |
-| `spikes/` | 5 spike khả thi kỹ thuật (SP1–SP5) |
-
-## 2. [`02-soc-operations/`](02-soc-operations/) — Tài liệu vận hành SOC chuyên biệt
-
-Không theo khung PM/SDLC chung — dựa trên MITRE 11 Strategies + SOC-CMM (xem `00-FRAMEWORK.md`). Đây là lớp
-tài liệu **lấp khoảng trống thật** mà khung PM/SDLC không có: use case/detection catalog, triage matrix,
-playbook phản ứng theo loại alert, detection engineering lifecycle, SOC maturity assessment.
+## Phụ lục (chi tiết tham chiếu, không cần đọc tuần tự)
 
 | File | Nội dung |
 |---|---|
-| `00-FRAMEWORK.md` | Đề xuất khung (MITRE 11 Strategies + SOC-CMM) |
-| `detection-use-case-catalog.md` | 15 rule → ATT&CK, logic, trạng thái tune FP |
-| `alert-triage-escalation-matrix.md` | Mỗi rule ID → việc cần làm, khi nào escalate |
-| `detection-engineering-lifecycle.md` | Quy trình 7 bước tune rule (khái quát từ 100103/100304) |
-| `incident-response-playbook-per-alert.md` | 6 playbook phản ứng theo loại alert (khác playbook sự cố vận hành) |
-| `soc-maturity-assessment.md` | Tự chấm điểm SOC-CMM 5 domain (trung bình 2.4/5) |
+| [`phu-luc/nhat-ky-quyet-dinh.md`](phu-luc/nhat-ky-quyet-dinh.md) | ADR — log quyết định kỹ thuật theo ngày (bao gồm BUG-04) |
+| [`phu-luc/mo-hinh-moi-de-doa.md`](phu-luc/mo-hinh-moi-de-doa.md) | Threat model STRIDE + bảng rủi ro R-xxx |
+| [`phu-luc/thuat-ngu.md`](phu-luc/thuat-ngu.md) | Bảng thuật ngữ |
+| [`phu-luc/ma-tran-tuan-thu.md`](phu-luc/ma-tran-tuan-thu.md) | Ma trận FR/Risk ↔ MITRE ATT&CK, yêu cầu bảo mật |
+| [`phu-luc/phien-ban-va-tien-do.md`](phu-luc/phien-ban-va-tien-do.md) | Phiên bản phần mềm đã pin, ghi chú build VM, log thay đổi vs thiết kế, báo cáo tuần |
+| [`phu-luc/interface-tich-hop-soar.md`](phu-luc/interface-tich-hop-soar.md) | Hợp đồng API/webhook với nhóm SOAR |
+| [`phu-luc/kich-ban-kiem-thu-chi-tiet.md`](phu-luc/kich-ban-kiem-thu-chi-tiet.md) | Chi tiết từng kịch bản tấn công S1–S8 |
+| [`phu-luc/runbook-chi-tiet.md`](phu-luc/runbook-chi-tiet.md) | Runbook theo từng task T0xx |
+| [`phu-luc/snapshot-he-thong.md`](phu-luc/snapshot-he-thong.md) | Trạng thái chốt từng VM |
+| [`phu-luc/nghien-cuu-kha-thi.md`](phu-luc/nghien-cuu-kha-thi.md) | 5 spike nghiên cứu khả thi kỹ thuật (SP1–SP5) |
 
-## 3. [`03-phu-luc-pm-sdlc/`](03-phu-luc-pm-sdlc/) — Phụ lục PM/SDLC 8-phase
+## Nguyên tắc tổ chức
 
-Bộ tài liệu hồi cứu theo khung PM/SDLC chuẩn CNTT/ATTT (~61 mục catalog), viết dựa trên thực tế đã triển khai.
-Giữ làm **phụ lục báo cáo đồ án**, không phải nguồn sự thật kỹ thuật (nguồn sự thật luôn là nhóm 1).
-
-| Thư mục | Phase |
-|---|---|
-| `phase1-khoi-tao-lap-ke-hoach/` | 1 — Khởi tạo/Lập kế hoạch |
-| `phase2-phan-tich-yeu-cau/` | 2 — Phân tích yêu cầu |
-| `phase3-thiet-ke/` | 3 — Thiết kế (bổ sung, HLD/LLD/SDD gốc nằm ở nhóm 1) |
-| `phase4-trien-khai/` | 4 — Triển khai/Xây dựng |
-| `phase5-kiem-thu/` | 5 — Kiểm thử |
-| `phase6-nghiem-thu-golive/` | 6 — Nghiệm thu/Go-live |
-| `phase7-van-hanh-bao-tri/` | 7 — Vận hành/Bảo trì |
-| `phase8-ket-thuc/` | 8 — Kết thúc |
-| `xuyen-suot/` | Tài liệu xuyên suốt (chính sách, SoA, version control log) |
-
-## Nguồn yêu cầu/thiết kế gốc (Spec-Kit, ngoài `docs/`)
-
-`specs/001-soc-infra-lab/{spec.md,plan.md,data-model.md,research.md,quickstart.md,tasks.md}` — nguồn sự thật
-cho yêu cầu (User Stories, FR, Success Criteria), tất cả tài liệu trong 3 nhóm trên tham chiếu tới đây thay vì
-lặp lại nội dung.
+- Mỗi file trong thân bài là **một điểm dừng duy nhất** cho chủ đề đó — không còn tách theo khung PM/SDLC
+  8 pha hay khung SOC-CMM song song như trước, tránh trùng lặp.
+- Phụ lục chỉ chứa nội dung tham chiếu/chi tiết (log, snapshot, runbook cụ thể) — không phải nội dung cần
+  đọc để hiểu hệ thống.
+- Các tài liệu PM thuần thủ tục không phục vụ mục tiêu đồ án (Stakeholder Register, RACI, UAT thương mại,
+  SLA/OLA, Statement of Applicability ISO 27001, Change Request Form, Data Disposal Certificate, SOC
+  Maturity self-score, Business Case/Feasibility Study độc lập, Database/UI-UX design N/A, Go-live Checklist,
+  Handover Document, Rollback Plan, Training Admin Guide, Asset Inventory, Risk Treatment Plan, Version
+  Control Document Log...) đã được loại bỏ hoàn toàn, không gộp vào đâu cả — toàn bộ lịch sử các file này vẫn
+  còn trong Git.

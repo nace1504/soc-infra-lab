@@ -1,7 +1,7 @@
 # Data Model: Hạ tầng SOC mô phỏng doanh nghiệp
 
 > **Thay đổi (2026-11-26/27) — phạm vi "chế độ nhanh tối giản"**: bảng gốc giữ nguyên làm thiết kế; chỗ khác thực tế
-> đánh dấu ngay dưới bảng/mục. Tổng hợp: `docs/01-ky-thuat/CHANGES-vs-design.md`.
+> đánh dấu ngay dưới bảng/mục. Tổng hợp: `docs/phu-luc/phien-ban-va-tien-do.md`.
 
 "Dữ liệu" của lab là cấu hình: vùng, máy, luật, nguồn log, kịch bản, alert, bằng chứng. Các bảng dưới đây
 là nguồn sự thật (source of truth) cho `docs/01-ky-thuat/network/`, `configs/` và `docs/01-ky-thuat/interface/`. Thay đổi bảng nào
@@ -244,7 +244,7 @@ Trường cốt lõi, giống nhau ở pull và push (FR-022a): `id`, `timestamp
 `rule.description`, `rule.groups`, `rule.mitre.id`, `agent.id`, `agent.name`, `manager.name`, `location`,
 `data.srcip`, `data.dstip`, `data.dstport`, `data.url`, `full_log`, cùng các trường riêng của nguồn
 
-> **Thay đổi (2026-11-26)**: webhook gửi **nguyên alert JSON** của Wazuh; khoá duy nhất `id` (= header `X-SOC-Alert-Id`). Mẫu thật: `docs/01-ky-thuat/interface/README.md` §4.
+> **Thay đổi (2026-11-26)**: webhook gửi **nguyên alert JSON** của Wazuh; khoá duy nhất `id` (= header `X-SOC-Alert-Id`). Mẫu thật: `docs/phu-luc/interface-tich-hop-soar.md` §4.
 (`data.win.*`). Schema: [contracts/alert.schema.json](./contracts/alert.schema.json).
 
 ## 9. Evidence

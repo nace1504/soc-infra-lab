@@ -6,7 +6,7 @@
 
 > **Thay đổi (2026-11-26/27) — phạm vi "chế độ nhanh tối giản"**: chỉ 7 kịch bản S1, S2, S4–S8 (bỏ S3) chạy được và
 > alert tới nhóm SOAR (push webhook chính + pull Indexer). Mỗi task chỉ smoke test, log gốc `evidence/raw/`. Nội dung
-> plan gốc giữ nguyên; chỗ khác thực tế đánh dấu tại chỗ. Tổng hợp: `docs/01-ky-thuat/CHANGES-vs-design.md`, `docs/01-ky-thuat/decisions.md`.
+> plan gốc giữ nguyên; chỗ khác thực tế đánh dấu tại chỗ. Tổng hợp: `docs/phu-luc/phien-ban-va-tien-do.md`, `docs/phu-luc/nhat-ky-quyet-dinh.md`.
 
 ## Summary
 
@@ -42,7 +42,7 @@ Chi tiết quyết định: [research.md](./research.md). Thực thể, bảng I
 Python 3 đi kèm Wazuh (script custom integration), Wazuh rule/decoder XML, cấu hình OPNsense (`config.xml`),
 Tailscale policy file (HuJSON).
 
-**Primary Dependencies** (phiên bản chính xác ghi ở `docs/01-ky-thuat/versions.md` lúc dựng — xem research R-01):
+**Primary Dependencies** (phiên bản chính xác ghi ở `docs/phu-luc/phien-ban-va-tien-do.md` lúc dựng — xem research R-01):
 
 | Thành phần | Phiên bản | Ghi chú |
 |---|---|---|
@@ -58,7 +58,7 @@ Tailscale policy file (HuJSON).
 | Windows Server 2022 Evaluation (Desktop Experience) | 180 ngày | `dc01` |
 | Sysmon + cấu hình sysmon-config | pin phiên bản + commit cấu hình | `dc01` |
 | Kali Linux | bản installer pin | `kali01` |
-> **Thay đổi (2026-11-26)**: hàng WAF thực tế: Nginx (proxy :80) + Apache 2.4 + `libapache2-mod-security2` + `modsecurity-crs` **3.3.2** (gói Ubuntu 22.04) + DVWA; hàng Sysmon **bỏ**; Wazuh **4.14.11** (pin `apt-mark hold`), Tailscale 1.104.7, OPNsense 26.7 — xem `docs/01-ky-thuat/versions.md`.
+> **Thay đổi (2026-11-26)**: hàng WAF thực tế: Nginx (proxy :80) + Apache 2.4 + `libapache2-mod-security2` + `modsecurity-crs` **3.3.2** (gói Ubuntu 22.04) + DVWA; hàng Sysmon **bỏ**; Wazuh **4.14.11** (pin `apt-mark hold`), Tailscale 1.104.7, OPNsense 26.7 — xem `docs/phu-luc/phien-ban-va-tien-do.md`.
 
 **Storage**: Wazuh Indexer (alert + archive), giữ 30 ngày bằng ISM policy. Repo git cho cấu hình/bằng chứng.
 
@@ -102,13 +102,13 @@ không làm router/relay; không bí mật trong repo.
 | `ad` (S7–S8) | fw01 + wazuh01 + dc01 + kali01@Internal | **kết nối** | 2+4+3+2 = **11 GB** | 7 | ✅ dư 1 GB |
 | `integration` (C1–C4; giống `web`, chỉ thêm thiết bị SOAR tham gia) | fw01 + wazuh01 + web01 + kali01@WAN | **kết nối** | 2+4+2+2 = **10 GB** | 6 | ✅ dư 2 GB |
 | *(tham khảo)* tất cả cùng lúc | 5 VM | — | 2+4+2+3+2 = **13 GB** | 8 | ❌ vượt 1 GB → bắt buộc dùng profile |
-> **Thay đổi (2026-11-26)**: profile `integration` = profile `web` + thiết bị SOAR trên máy riêng; C1–C4 DEFERRED trừ smoke push/pull. Bật/tắt bằng `vmrun` tay (`docs/01-ky-thuat/runbooks/morning.md`).
+> **Thay đổi (2026-11-26)**: profile `integration` = profile `web` + thiết bị SOAR trên máy riêng; C1–C4 DEFERRED trừ smoke push/pull. Bật/tắt bằng `vmrun` tay (`docs/06-van-hanh/huong-dan-van-hanh.md`).
 
 **Ảnh hưởng của thay đổi kênh lên RAM**: không đổi tổng. `tailscaled` chạy trong `wazuh01` (~30–60 MB RSS),
 nằm trong 4 GB của VM (heap Indexer 1 GB + manager + dashboard + OS ≈ 3–3,3 GB khi tải lab). Máy host được
 giải phóng phần Tailscale + relay + agent của phương án trước. Nếu đo thấy `wazuh01` swap thường xuyên ở
 profile `integration`, tăng lên 4,5 GB vẫn trong ngân sách (10,5 GB) — không tăng được ở profile `ad`
-(sẽ thành 11,5 GB, vẫn ≤ 12 GB nhưng chỉ dư 0,5 GB; ghi lại trong `docs/01-ky-thuat/versions.md` nếu áp dụng).
+(sẽ thành 11,5 GB, vẫn ≤ 12 GB nhưng chỉ dư 0,5 GB; ghi lại trong `docs/phu-luc/phien-ban-va-tien-do.md` nếu áp dụng).
 
 `scripts/host/lab-up.ps1` đọc `memsize` trong các `.vmx` và từ chối khởi động nếu tổng > 12288 MB (đã viết,
 xem bên dưới). Trạng thái NIC không ảnh hưởng RAM: ngân sách giữ nguyên.

@@ -1,7 +1,7 @@
 # Contract: Active Response qua Wazuh API (SOAR → wazuh01)
 
 **Phiên bản contract**: 1.1.0 (2026-12-01, đang chạy; 1.0.0 = 2026-11-30 chỉ web01) · Kênh: [integration-channel.md](./integration-channel.md) (T01, `tag:soar → tag:wazuh:55000`)
-· Kết quả chặn/gỡ báo về qua webhook: [webhook.md](./webhook.md) + `docs/01-ky-thuat/interface/CHANGELOG.md` (2026-11-29, 2026-12-01)
+· Kết quả chặn/gỡ báo về qua webhook: [webhook.md](./webhook.md) + `docs/phu-luc/interface-tich-hop-soar.md` (2026-11-29, 2026-12-01)
 
 SOAR gọi Wazuh API trên `wazuh01` để chặn một IP trên agent. Endpoint giống nhau cho cả 2 agent, chỉ khác `agents_list`
 và `command`:

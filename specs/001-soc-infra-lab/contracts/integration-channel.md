@@ -2,7 +2,7 @@
 
 **Phiên bản contract**: 0.4.0 (draft) · **Bên cung cấp**: nhóm hạ tầng · **Bên dùng**: nhóm SOAR/AI
 
-> **Thay đổi (2026-11-26/27)** (bản xuất bản: `docs/01-ky-thuat/interface/README.md` §1):
+> **Thay đổi (2026-11-26/27)** (bản xuất bản: `docs/phu-luc/interface-tich-hop-soar.md` §1):
 > - ACL tailnet quản lý **tay** trong admin console; `tailscale-policy-apply.ps1` (T078) và drift check (T079)
 >   **DEFERRED**. `configs/tailscale/policy.hujson` là bản tham chiếu. T006 (kiểm ACL thực tế) **chưa chạy**.
 > - Thiết bị nhóm SOAR (`soar-virtual-machine`) vào tailnet bằng auth key gắn `tag:soar`. Không ghi IP thật / auth key
@@ -11,7 +11,7 @@
 >   độ ổn định); bù bằng ufw chặn chiều ra (chỉ `tailscaled`), `ip_forward=0`, cgroup `tailscaled`. `lab-up.ps1` không dùng
 >   (T044 DEFERRED); kiểm bằng `egress-check.sh`.
 > - T01 (55000) mở ở ACL nhưng nhóm SOAR không có tài khoản API; luồng dùng thật: T02 (pull Indexer) và T03 (push).
-> - `docs/01-ky-thuat/interface/CHANGELOG.md` chưa có (thay đổi ghi `docs/01-ky-thuat/decisions.md`) *(đã có từ 2026-11-28)*; log/alert 100401–100412 DEFERRED.
+> - `docs/phu-luc/interface-tich-hop-soar.md` chưa có (thay đổi ghi `docs/phu-luc/nhat-ky-quyet-dinh.md`) *(đã có từ 2026-11-28)*; log/alert 100401–100412 DEFERRED.
 > - **Thay đổi (2026-11-28)**: `SOAR_WEBHOOK_PORT=443` (HTTPS, path `/api/webhook/wazuh`; cổng cũ 8443). T03 = TCP 443.
 >   ufw [T2] trên `wazuh01`: ra `tailscale0` chỉ tcp 443 tới dải tailnet `100.64.0.0/10` (v4) / `fd7a:115c:a1e0::/48` (v6).
 >   `policy.hujson` sửa cho khớp bản đang lưu trên admin console (đối chiếu qua API, chỉ đọc, 2026-11-28): acls dst
@@ -97,7 +97,7 @@ không chứa bí mật. Không có `autoApprovers` vì không có route nào.
 
 - `wazuh01` không định tuyến (`ip_forward=0`), không subnet router, không exit node, không nhận route,
   không Tailscale SSH. Thiết bị SOAR chỉ thấy đúng 2 cổng của `wazuh01`, không thấy gì khác trong lab.
-- Thông báo trước khi đổi bất kỳ tham số/ACL nào; ghi `docs/01-ky-thuat/interface/CHANGELOG.md`.
+- Thông báo trước khi đổi bất kỳ tham số/ACL nào; ghi `docs/phu-luc/interface-tich-hop-soar.md`.
 - Mỗi lần bật lab (`lab-up.ps1`), kiểm tra tự động: egress của `wazuh01` chỉ cho `tailscaled`, `ip_forward=0`,
   `wazuh01` là VM duy nhất trên mạng NAT; FAIL thì kênh bị ngắt ngay. Drift check ACL chạy trước khi áp
   dụng thay đổi và định kỳ.
