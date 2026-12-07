@@ -63,7 +63,7 @@ thật tới SOAR, CA nhóm SOAR đã cài trên wazuh01, NIC NAT wazuh01 tự n
 | AD | DC `corp.internal`; auditpol 4625/4720/4728/4732 bật (như `20-demo-ready`) |
 | Agent | Wazuh id 002 **Active** (xác nhận connected lại 2026-12-07, agent_control -l) |
 | Kịch bản retest 2026-12-07 | **V-22/S7** → 100301 (lv10, SMB brute force) và **V-23/S8** → 100305 (tạo user) + 100304 (lv12, Domain Admins) — **cả ba đã giao SOAR THẬT HTTP 202 `durable:true`** (`evidence/S7/20261207-1131/`, `evidence/S8/20261207-1133/`); ⏳ chờ Quang đối chiếu PROCESSED/ingress_id |
-| **ARTEFACT TEST (CHƯA dọn)** | user **`soc_bd063301`** đang **enabled** + trong **Domain Admins** (từ V-23 lúc 11:33Z). **Giữ nguyên để chờ Quang xác nhận S8 phía SOAR xong**; dọn sau: `Remove-ADGroupMember "Domain Admins" -Members soc_bd063301 -Confirm:$false; Disable-ADAccount soc_bd063301` |
+| **ARTEFACT TEST** | user `soc_bd063301` (từ V-23 lúc 11:33Z). ~~đang enabled + trong Domain Admins, giữ chờ Quang~~ **ĐÃ DỌN trên VM đang chạy 2026-12-07 12:55Z** (sau khi Quang xác nhận PROCESSED 3/3): `Remove-ADGroupMember "Domain Admins" -Members soc_bd063301` + `Disable-ADAccount` → kiểm: Domain Admins còn `Administrator, it_admin` (không còn soc_bd063301), `soc_bd063301 Enabled=False`. **Lưu ý**: *snapshot `20-baseline` là point-in-time nên VẪN chứa artefact* (lúc chụp 11:4xZ chưa dọn) — chỉ **VM đang chạy** đã sạch; revert về 20-baseline sẽ thấy lại soc_bd063301 trong Domain Admins. |
 | Giấy phép | Evaluation, rearm trước ~2027-05-24 (T107) |
 
 Khôi phục: `vmrun revertToSnapshot <dc01.vmx> 20-baseline` (khôi phục cả RAM — VM trở lại trạng thái đang chạy lúc chụp).
