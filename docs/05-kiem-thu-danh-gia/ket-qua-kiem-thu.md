@@ -131,12 +131,19 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
      (chỉ restart khi hàng đợi integratord rỗng) + `configure.sh` gọi guard này. **Kiểm chứng bằng mock SOAR chậm**
      (SOAR thật không có trong phiên): trước fix AR 651 **MẤT**; sau fix **trigger lại AR 3/3 tới đủ, 0 mất**; guard từ
      chối restart khi còn tồn đọng. Bằng chứng: `evidence/S4-fix/20261207-0814/`.
-   - **End-to-end tới SOAR THẬT (endpoint Quang) — ĐÃ XÁC NHẬN 2026-12-07** (`evidence/S4-fix/20261207-0856-real-soar/`):
-     kiểm config trỏ đúng SOAR thật (MOCK=0, mock không chạy), probe SOAR online (401, 0,5 s). Trigger lại AR **3 lần**
-     → cả **3/3 alert 651 tới SOAR thật: HTTP 202 `ACCEPTED`, `durable:true`**, SOAR echo `event_id` + cấp `ingress_id`
-     (`ing-953a592a…`, `ing-b62ee761…`, `ing-610f1d08…`); detection 100120 cũng 202 ACCEPTED. Đây là khâu giao từng
-     **MẤT** ngày 03/12, nay chứng minh đi được tới SOAR thật. ⚠️ **Còn lại**: Quang tự đối chiếu 3 ingress_id/event_id
-     trong log/DB SOAR (chưa lấy được trong phiên — không có kênh tới Quang); và vòng đầy đủ "SOAR tự ra lệnh AR + Four-Eyes" vẫn chưa.
+   - **Giao Wazuh → SOAR THẬT (endpoint Quang), lưu đúng ingress_id — VERIFIED 2026-12-07 (xác nhận 2 phía)**
+     (`evidence/S4-fix/20261207-0856-real-soar/`, gồm `quang-confirmation.md`): kiểm config trỏ đúng SOAR thật
+     (MOCK=0, mock không chạy), probe SOAR online (401, 0,5 s). Trigger lại AR **3 lần** → **3/3 alert 651 tới SOAR
+     thật: HTTP 202 `ACCEPTED`, `durable:true`**, SOAR echo `event_id` + cấp `ingress_id` (`ing-953a592a…`,
+     `ing-b62ee761…`, `ing-610f1d08…`); detection 100120 cũng 202 ACCEPTED. **Quang xác nhận**: khớp 3/3, cả 3 vào hàng
+     đợi bền của SOAR đúng ingress_id, đúng thứ tự, `source_mode=live`, giờ vào 15:54:54–55 (+07) khớp giờ giao
+     integrations.log. Đây là khâu giao từng **MẤT** ngày 03/12 (phạm vi fix T109) — nay **đã thông + xác nhận 2 phía**.
+   - **SOAR XỬ LÝ 3 alert đó → CHỜ XÁC NHẬN THÊM (phía SOAR, hệ thống khác)**: Quang báo xử lý **bị chậm >11 phút** vì
+     **một alert KHÁC** (vào 15:54:51, **không liên quan S4**, không liên quan fix T109) treo ở **đầu hàng đợi của SOAR**;
+     sau đó hàng đợi SOAR đã trống. Đây là **vấn đề đang mở BÊN PHÍA SOAR** (repo khác), **KHÔNG** phải "fix soc-infra-lab
+     chưa hoàn chỉnh" — hai hệ thống khác nhau: khâu của repo này (giao + không mất khi restart) đã xong. Trạng thái cuối
+     3 alert + nguyên nhân treo đang được Quang điều tra.
+   - Vòng đầy đủ "**SOAR tự ra lệnh AR** + **Four-Eyes**" vẫn **chưa** test.
    - Four-Eyes → **CHƯA TEST** (TODO). Entry 04/12 là phân tích rủi ro, **không** phải diễn tập duyệt người thành công.
 6. **Còn thiếu / đề xuất**: (a) ~~drill AR lại sau khi xử lý rủi ro integratord~~ **đã khắc phục rủi ro integratord (T109)**;
    ~~còn lại drill AR end-to-end với SOAR thật khi SOAR online~~ **đã làm 2026-12-07 (3/3 tới SOAR thật, 202 ACCEPTED)**,
@@ -247,7 +254,7 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 |---|---|---|---|---|
 | S1 (SQLi) | ✅ 2026-11-25, 3/3 (48 alert/lần) | ✅ 2026-11-28, HTTP 202, trễ ~4–10s | ⚠️ chỉ mức API, chưa diễn tập qua SOAR | ❌ TODO — không tìm thấy bằng chứng |
 | S2 (XSS) | ✅ 2026-11-25, 3/3 (32 alert/lần) | ✅ 2026-11-28, HTTP 202 | ⚠️ chỉ mức API | ❌ TODO |
-| S4 (brute force) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ⚠️ diễn tập D 03/12: AR kích hoạt thật (651/652) nhưng **4 alert AR bị MẤT**, không tới SOAR (hàng đợi integratord tồn đọng + restart manager). **Rủi ro restart đã FIX 2026-12-07 (T109)**: kiểm chứng bằng mock SOAR chậm (trigger lại AR 3/3 tới đủ, 0 mất). **End-to-end tới SOAR THẬT xác nhận 07/12**: trigger lại AR 3 lần → 3/3 alert 651 HTTP 202 ACCEPTED, durable (`evidence/S4-fix/20261207-0856-real-soar/`); chờ Quang đối chiếu log SOAR | ✅ giao tới SOAR thật OK (3/3, 202); cơ chế mất-alert khi restart đã chặn (T109) | ❌ TODO (có đính chính: entry 04/12 KHÔNG phải bằng chứng Four-Eyes) |
+| S4 (brute force) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ⚠️ diễn tập D 03/12: AR kích hoạt thật (651/652) nhưng **4 alert AR bị MẤT**, không tới SOAR (hàng đợi integratord tồn đọng + restart manager). **Rủi ro restart đã FIX 2026-12-07 (T109)**: kiểm chứng bằng mock SOAR chậm (trigger lại AR 3/3 tới đủ, 0 mất). **Giao tới SOAR THẬT xác nhận 2 phía 07/12**: 3/3 alert 651 HTTP 202 ACCEPTED/durable, Quang xác nhận vào hàng đợi bền đúng ingress_id (`evidence/S4-fix/20261207-0856-real-soar/`, `quang-confirmation.md`). SOAR **xử lý** 3 alert: chờ xác nhận thêm (chậm >11′ do 1 alert khác không liên quan S4 treo đầu hàng đợi SOAR — vấn đề mở phía SOAR, không phải fix T109) | ✅ giao tới SOAR thật OK (3/3, 202, xác nhận 2 phía); cơ chế mất-alert khi restart đã chặn (T109) | ❌ TODO (có đính chính: entry 04/12 KHÔNG phải bằng chứng Four-Eyes) |
 | S5 (port scan) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ✅ 2026-11-28, HTTP 202, trễ 29s | N/A (không có AR) | N/A |
 | S6 (zoning violation) | ✅ 2026-11-25, 3/3 (24 alert/lần) | ✅ 2026-11-30, 24 alert → HTTP 202 (profile `web`) | N/A | N/A |
 | S7 (SMB brute force) | ✅ ghi nhận 3/3 (không có file raw đối chiếu) | ✅ 2026-12-01, HTTP 202 (1 lần bị 401 HMAC sai định dạng, đã sửa, giao bù) | ⚠️ chỉ mức API (IP test, không phải IP tấn công thật qua SOAR) | ❌ TODO |
