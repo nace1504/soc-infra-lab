@@ -1,0 +1,2 @@
+is-active=inactive
+LISTEN 0      511          0.0.0.0:80        0.0.0.0:*    users:(("nginx",pid=15612,fd=6),("nginx",pid=15610,fd=6))                                                                                                                                    

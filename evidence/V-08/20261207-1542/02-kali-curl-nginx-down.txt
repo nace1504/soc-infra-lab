@@ -1,0 +1,6 @@
+[:80 /login.php]
+curl: (7) Failed to connect to 10.10.20.10 port 80 after 1 ms: Could not connect to server
+code=000 time=0.002341
+[:8080 /]
+curl: (28) Connection timed out after 8003 milliseconds
+code=000 time=8.003622
