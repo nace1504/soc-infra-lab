@@ -79,7 +79,7 @@ không phải phát hiện muộn khi đóng dự án.
 
 ## 3. Bàn giao
 
-Xem `docs/03-phu-luc-pm-sdlc/phase6-nghiem-thu-golive/handover-document.md` — không lặp lại ở đây.
+
 
 ## 4. Đánh giá tổng thể
 
@@ -90,7 +90,7 @@ giấu hoặc chỉ giữ kết luận cuối).
 
 ## 5. Việc chưa hoàn thành, chuyển sang giai đoạn tiếp theo (nếu có)
 
-Xem `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md` và `docs/07-ket-luan/ket-luan-huong-phat-trien.md` mục khuyến nghị.
+Xem `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md` và mục khuyến nghị bên dưới.
 
 
 ---
@@ -119,7 +119,7 @@ là kế hoạch chuẩn bị trước, không phải đã thực hiện.
    - Rút khỏi mạng Tailscale (gỡ thiết bị `wazuh01` khỏi tailnet qua admin console) — tránh để lại thiết bị
      "ma" trong ACL của nhóm SOAR.
    - Xác nhận không còn traffic egress nào từ các VM trước khi xoá (chạy `egress-check.sh` lần cuối).
-3. **Xoá dữ liệu nhạy cảm trước khi xoá VM** (xem `docs/03-phu-luc-pm-sdlc/phase8-ket-thuc/data-disposal-certificate.md` cho chi tiết và
+3. **Xoá dữ liệu nhạy cảm trước khi xoá VM** (wipe/reset VMware snapshot, không còn log/config nhạy cảm; xem
    xác nhận):
    - Mật khẩu AD, API key SOAR (`SOAR_API_PASSWORD`), CA key riêng (nếu lưu trên VM).
 4. **Xoá VM**: xoá file `.vmx`/đĩa ảo trên host sau khi đã xác nhận bước 1–3 hoàn tất.

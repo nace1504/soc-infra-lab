@@ -1,7 +1,7 @@
 # Mô hình mối đe doạ — SOC infra lab
 
 > Phân tích ở mức **thiết kế/đồ án**. Chi tiết kỹ thuật: [`docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md`](architecture.md),
-> [`docs/01-ky-thuat/scenarios/S*.md`](scenarios/), [`docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`](test-plan.md),
+> [`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`](scenarios/), [`docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`](test-plan.md),
 > [`docs/phu-luc/nhat-ky-quyet-dinh.md`](decisions.md),
 > [`specs/001-soc-infra-lab/contracts/active-response-api.md`](../specs/001-soc-infra-lab/contracts/active-response-api.md)
 > (v1.1.0). Rủi ro nêu ở đây **chỉ** lấy từ bằng chứng trong repo; mục nào thiếu nguồn ghi **TODO**, không suy đoán.

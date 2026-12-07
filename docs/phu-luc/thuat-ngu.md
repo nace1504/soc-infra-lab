@@ -16,7 +16,7 @@
 | **SC-0xx** | *Success Criteria* — chỉ tiêu đo lường (vd ≥ 95 %, < 60 s). Nhiều SC-0xx DEFERRED (chỉ smoke test). | `specs/001-soc-infra-lab/spec.md` |
 | **R-xx** (R-AR1…R-WAF-1, R-OPS1/2, R-DC-1, R-NET-1) | Mã rủi ro trong mô hình mối đe doạ. | `docs/phu-luc/mo-hinh-moi-de-doa.md` §4–§6; tóm tắt `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md` §5 |
 | **P01–P15, P10k** | Mã rule firewall (ma trận chính sách phân vùng trên fw01). | `docs/03-phan-tich-thiet-ke/thiet-ke-mang-zoning.md`; `docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md` §3 |
-| **SP1–SP5** | Mã *spike* (nghiên cứu kỹ thuật ngắn): SP1 cgroup-egress, SP2 DNS, SP3 VMware-NAT, SP4 tailnet, SP5 vmrun-NIC. | `docs/01-ky-thuat/spikes/` |
+| **SP1–SP5** | Mã *spike* (nghiên cứu kỹ thuật ngắn): SP1 cgroup-egress, SP2 DNS, SP3 VMware-NAT, SP4 tailnet, SP5 vmrun-NIC. | `docs/phu-luc/nghien-cuu-kha-thi.md` |
 
 ## Thuật ngữ hạ tầng
 

@@ -99,7 +99,7 @@ Spec gốc không tách riêng mục NFR; các yêu cầu phi chức năng đư�
 
 - Giao diện cho nhóm SOAR/AI: `docs/phu-luc/interface-tich-hop-soar.md`, `specs/001-soc-infra-lab/contracts/`.
 - Giao diện quản trị: Wazuh dashboard (mặc định, chưa tuỳ biến — FR-015).
-- Giao diện vận hành: `docs/06-van-hanh/huong-dan-van-hanh.md`, `docs/01-ky-thuat/runbooks/`.
+- Giao diện vận hành: `docs/06-van-hanh/huong-dan-van-hanh.md`, `docs/06-van-hanh/huong-dan-van-hanh.md`.
 
 ## 6. Ràng buộc thiết kế
 
@@ -141,7 +141,7 @@ trên `wazuh01` ra Internet. Chi tiết: `.specify/memory/constitution.md`.
 ## Ghi chú
 
 - Phần lớn NFR về đo lường định lượng (hiệu năng, thời gian khôi phục) bị **DEFERRED** có chủ đích do
-  ràng buộc thời gian đồ án — xem `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md` và `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md` §1.
+  ràng buộc thời gian đồ án — xem `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md` và `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md` §1.
 - NFR bảo mật là nhóm được ưu tiên và đạt tốt nhất trong các nhóm NFR, phù hợp với trọng tâm đồ án
   An Toàn Thông Tin.
 
@@ -214,17 +214,17 @@ sequenceDiagram
 | US2 — Phân vùng & firewall | FR-001–FR-005 | `docs/03-phan-tich-thiet-ke/thiet-ke-chi-tiet-he-thong.md` §Firewall, `docs/03-phan-tich-thiet-ke/thiet-ke-mang-zoning.md` | 100200, 100201, 100202–100206 | S5, S6 | `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md` S5/S6; `evidence/raw/s6-zonepairs-20261207.txt` | ✅ |
 | US3 — AD | FR-012–FR-013 | `docs/03-phan-tich-thiet-ke/thiet-ke-chi-tiet-he-thong.md` §Internal/AD | 100301, 100304, 100305 | S7, S8 | `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md` S7/S8; `evidence/raw/s8-privgroup-audit-20261207.txt` | ✅ |
 | US4 — Interface SOAR/AI | FR-022–FR-025g | `docs/phu-luc/interface-tich-hop-soar.md`, `specs/001-soc-infra-lab/contracts/` | — (webhook/pull, không phải rule phát hiện) | Smoke 3/3 mọi kịch bản tới SOAR thật | `docs/phu-luc/nhat-ky-quyet-dinh.md` (28/11–01/12), `evidence/raw/final-regression-20261207.txt` | 🟡 (lõi đạt; đo định lượng DEFERRED; S8→SOAR webhook chưa kiểm chứng — R-INT-1) |
-| US5 — Tái lập/khôi phục | FR-026, FR-029–FR-029b | `docs/06-van-hanh/huong-dan-van-hanh.md`, `docs/01-ky-thuat/runbooks/` | — | — | Snapshot `20-demo-ready` | 🟡 (chưa đo thời gian khôi phục) |
+| US5 — Tái lập/khôi phục | FR-026, FR-029–FR-029b | `docs/06-van-hanh/huong-dan-van-hanh.md`, `docs/06-van-hanh/huong-dan-van-hanh.md` | — | — | Snapshot `20-demo-ready` | 🟡 (chưa đo thời gian khôi phục) |
 
 ## Liên kết ngược (test → requirement)
 
-Mỗi kịch bản S1–S8 trong `docs/01-ky-thuat/scenarios/` đã ghi rõ FR/rule liên quan ở đầu file — RTM này chỉ tổng
+Mỗi kịch bản S1–S8 trong `docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md` đã ghi rõ FR/rule liên quan ở đầu file — RTM này chỉ tổng
 hợp lại, không phải nguồn dữ liệu gốc.
 
 ## Khoảng trống truy vết còn lại
 
 - US4, US5: chưa có bằng chứng định lượng đầy đủ (chỉ smoke test định tính) — xem
-  `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md` (R-INT-1 và các mục DEFERRED).
+  `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md` (R-INT-1 và các mục DEFERRED).
 
 ---
 *Phase 2/8 — tiếp theo: `docs/phu-luc/ma-tran-tuan-thu.md`.*

@@ -46,7 +46,7 @@ buộc), `docs/03-phan-tich-thiet-ke/thiet-ke-mang-zoning.md`. Đây là checkli
   biện pháp hardening thủ công đã làm, không phải điểm số CIS compliance chính thức.
 - **Windows Update / apt upgrade định kỳ**: tắt có chủ đích (lab không có Internet ở các vùng cô lập) —
   đánh đổi chấp nhận được cho mục tiêu đồ án, không phù hợp cho môi trường production thật.
-- Danh sách rủi ro hardening còn mở: xem `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md` (R-WAF-1, R-NET-1, R-AR1–5).
+- Danh sách rủi ro hardening còn mở: xem `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md` (R-WAF-1, R-NET-1, R-AR1–5).
 
 
 ---
@@ -89,7 +89,7 @@ Code (`Co-Authored-By`, `Claude-Session`).
 - **Rule ID Wazuh**: dải số theo kịch bản — 1001xx (S1/S2/S4 web), 1002xx (S5/S6 firewall), 1003xx (S7/S8 AD),
   100150–100152 (Active Response phụ trợ). Không tái sử dụng ID đã gán cho kịch bản khác.
 - **Task ID**: `Txxx` theo `specs/001-soc-infra-lab/tasks.md`, tham chiếu xuyên suốt trong `docs/04-trien-khai/trien-khai-cau-hinh.md`,
-  `docs/01-ky-thuat/runbooks/`, `docs/phu-luc/nhat-ky-quyet-dinh.md` — mọi thay đổi hạ tầng truy ngược được về task gốc.
+  `docs/06-van-hanh/huong-dan-van-hanh.md`, `docs/phu-luc/nhat-ky-quyet-dinh.md` — mọi thay đổi hạ tầng truy ngược được về task gốc.
 - **Risk ID**: `R-<nhóm>-<số>` (R-AR, R-OPS, R-WAF, R-NET, R-DC, R-TEST, R-INT) — canonical tại `docs/phu-luc/mo-hinh-moi-de-doa.md`.
 - **ADR**: ghi trong `docs/phu-luc/nhat-ky-quyet-dinh.md`, mỗi dòng gắn ngày + mô tả quyết định/nguyên nhân/bằng chứng — **không
   xoá dòng cũ dù bị bác bỏ sau này** (xem mục 2026-12-03 "ĐÃ BÁC BỎ" — giữ nguyên văn kèm đính chính, để lưu quá
@@ -103,7 +103,7 @@ Code (`Co-Authored-By`, `Claude-Session`).
 - Script host: PowerShell, module dùng chung `LabCommon.psm1` (tránh lặp code đọc `.env`/SSH helper).
 - Script VM (wazuh01): Bash, cài vào `/opt/soc-lab` qua `bootstrap-opt.sh`, quyền `root:root`.
 - Mọi thay đổi cấu hình nhạy cảm (sudoers, firewall, rule) đều có **runbook kèm bước kiểm chứng** (không chỉ
-  bước thực hiện) — xem mẫu tại `docs/01-ky-thuat/runbooks/`.
+  bước thực hiện) — xem mẫu tại `docs/06-van-hanh/huong-dan-van-hanh.md`.
 - Test tự động cho script/webhook nằm ở `tests/host/` (ví dụ `test_socwebhook_tls.py`).
 
 

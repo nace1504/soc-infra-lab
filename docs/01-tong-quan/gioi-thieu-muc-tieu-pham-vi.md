@@ -69,7 +69,7 @@ công bố cho nhóm SOAR/AI đọc alert.
 - Hệ thống Wazuh thu log, rule tuỳ biến, dashboard.
 - 7 kịch bản tấn công kiểm thử (S1, S2, S4–S8), mỗi kịch bản có log/alert xác nhận qua traffic thật.
 - Kênh tích hợp Tailscale cho nhóm SOAR/AI (push webhook + pull Indexer read-only).
-- Tài liệu interface công bố cho nhóm SOAR/AI (`docs/01-ky-thuat/interface/`).
+- Tài liệu interface công bố cho nhóm SOAR/AI (`docs/phu-luc/interface-tich-hop-soar.md`).
 
 **Ngoài phạm vi** (giữ nguyên từ spec gốc):
 
@@ -103,8 +103,6 @@ công bố cho nhóm SOAR/AI đọc alert.
 | Phụ trách SOAR/AI | Quang | Repo `SOC-AIsoar-HybridRAG`: tiếp nhận alert, RAG, Active Response, Four-Eyes/Break-Glass |
 | Giảng viên hướng dẫn | [CẦN BỔ SUNG] | Phê duyệt định hướng, đánh giá tiến độ |
 
-Chi tiết phân vai theo từng nhóm công việc: xem `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/raci-matrix.md`.
-
 ## 7. Mốc thời gian chính (thực tế)
 
 | Ngày | Sự kiện |
@@ -125,7 +123,7 @@ do) và `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`.
 
 ## 9. Rủi ro & hạn chế đã biết
 
-Xem `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md` và `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md` (mục riêng, lập sau điều lệ này).
+Xem `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`.
 
 ## 10. Phê duyệt
 
@@ -135,8 +133,7 @@ Xem `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md` và `docs/03-phu-luc-
 | Giảng viên hướng dẫn | [CẦN BỔ SUNG] | |
 
 ---
-*Tài liệu này thuộc Phase 1 (Khởi tạo/Lập kế hoạch) của bộ tài liệu chuẩn dự án CNTT/ATTT, áp dụng hồi
-cứu cho repo `soc-infra-lab`. Xem `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/` cho các tài liệu Phase 1 còn lại.*
+*Tài liệu này là phần 1 (Tổng quan) của bộ tài liệu đồ án tốt nghiệp cho repo `soc-infra-lab`.*
 
 
 ---
@@ -157,8 +154,7 @@ cứu cho repo `soc-infra-lab`. Xem `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap
 4. Hệ thống Wazuh all-in-one (thu log, rule tuỳ biến, dashboard) trong SOC/Mgmt.
 5. 7 kịch bản tấn công kiểm thử (S1, S2, S4–S8) với bằng chứng log thật trong `evidence/raw/`.
 6. Kênh tích hợp Tailscale (push webhook + pull Indexer read-only) cho nhóm SOAR/AI.
-7. Tài liệu interface công bố (`docs/01-ky-thuat/interface/`).
-8. Bộ tài liệu dự án đầy đủ 8 phase (tài liệu này thuộc bộ đó).
+7. Tài liệu interface công bố (`docs/phu-luc/interface-tich-hop-soar.md`).
 
 ### Ngoài phạm vi (xem chi tiết `docs/01-tong-quan/gioi-thieu-muc-tieu-pham-vi.md` §4)
 
@@ -188,7 +184,7 @@ ký hợp lệ. Chi tiết: `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`.
 ### Ràng buộc ngân sách thời gian
 
 Ràng buộc thực sự của dự án là **thời gian**, không phải tiền: thời hạn đồ án là lý do trực tiếp của mọi
-quyết định cắt giảm phạm vi (xem `docs/phu-luc/nhat-ky-quyet-dinh.md` 2026-11-26, `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md`).
+quyết định cắt giảm phạm vi (xem `docs/phu-luc/nhat-ky-quyet-dinh.md` 2026-11-26, `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`).
 
 ---
-*Phase 1/8 hoàn tất. Tiếp theo: Phase 2 — `docs/03-phu-luc-pm-sdlc/phase2-phan-tich-yeu-cau/`.*
+*Phần Tổng quan hoàn tất. Tiếp theo: Phân tích & Thiết kế — `docs/03-phan-tich-thiet-ke/`.*

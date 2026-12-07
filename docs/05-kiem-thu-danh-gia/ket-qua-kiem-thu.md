@@ -11,11 +11,11 @@
 
 > Tài liệu **mức kế hoạch**: mỗi kịch bản là một test case (mục tiêu, tiền đề, bước, kết quả mong đợi,
 > trạng thái, việc còn thiếu). Chi tiết kỹ thuật từng kịch bản (payload, rule, AR) ở
-> [`docs/01-ky-thuat/scenarios/S*.md`](scenarios/); kiến trúc & danh mục rule ở [`docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md`](architecture.md);
+> [`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`](scenarios/); kiến trúc & danh mục rule ở [`docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md`](architecture.md);
 > tiêu chí nghiệm thu gốc ở [`specs/001-soc-infra-lab/quickstart.md`](../specs/001-soc-infra-lab/quickstart.md)
 > (mã `V-xx`). S3 đã cắt — không kiểm.
 >
-> **Nguyên tắc trạng thái**: lấy đúng mức đã phân loại trong `docs/01-ky-thuat/scenarios/S*.md`, **không nâng cấp**.
+> **Nguyên tắc trạng thái**: lấy đúng mức đã phân loại trong `docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`, **không nâng cấp**.
 > - **ĐÃ PASS** = có bằng chứng chạy thật (log/timestamp trong `evidence/` hoặc `docs/`).
 > - **CHỈ TEST API** = cơ chế chạy được ở mức gọi API/dry-run, **chưa** qua luồng thật đầy đủ.
 > - **CHƯA TEST** = chỉ có rule/thiết kế, hoặc không tìm thấy bằng chứng (ghi TODO).
@@ -215,7 +215,7 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 | S8 | V-23 | ✅ PASS¹ | ⬜ chưa (TODO) | — N/A | — N/A |
 
 ¹ S7/S8: smoke 3/3 chỉ ghi trong `docs/`, **không có file `evidence/raw/` thô** như S1–S6.
-**Chung — chưa kịch bản nào** có bằng chứng diễn tập **luồng duyệt người (Four-Eyes)** với đội SOAR (`docs/01-ky-thuat/scenarios/S*.md`).
+**Chung — chưa kịch bản nào** có bằng chứng diễn tập **luồng duyệt người (Four-Eyes)** với đội SOAR (`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`).
 
 
 ---
@@ -224,7 +224,7 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 
 # Test Report (tổng hợp kết quả kiểm thử 7 kịch bản)
 
-**Vai trò tài liệu**: Test Lead. **Nguồn**: `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`, `docs/01-ky-thuat/scenarios/S{1,2,4,5,6,7,8}.md` §5
+**Vai trò tài liệu**: Test Lead. **Nguồn**: `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`, `docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md` §5
 ("Trạng thái kiểm thử thực tế"), `docs/phu-luc/interface-tich-hop-soar.md`. Đây là tài liệu **kết quả**, bổ sung cho
 `test-plan.md` (kế hoạch) — không lặp lại bước test, chỉ tổng hợp pass/fail và bằng chứng.
 
@@ -250,7 +250,7 @@ chứng (TODO thật, không suy diễn).
 - **Active Response diễn tập thật thành công end-to-end qua SOAR**: 0/3 kịch bản có AR (S1, S4, S7) — toàn bộ
   mới dừng ở mức API hoặc gặp sự cố giao hàng (S4 diễn tập D mất alert).
 - **Four-Eyes (duyệt người trước khi AR hành động)**: 0/4 kịch bản liên quan có bằng chứng — đây là khoảng
-  trống nhất quán, không phải lỗi riêng lẻ của 1 kịch bản (xem rủi ro R-AR1–R-AR5, `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md`).
+  trống nhất quán, không phải lỗi riêng lẻ của 1 kịch bản (xem rủi ro R-AR1–R-AR5, `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`).
 
 ## 3. Lỗi phát hiện qua test → đã vá (tham chiếu `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`)
 
@@ -303,7 +303,7 @@ thái) để tiện tra cứu; chi tiết kỹ thuật đầy đủ nằm ở c�
 
 **Vai trò tài liệu**: Security Tester. Lưu ý quan trọng: bản chất đồ án này **chính là** một bài tập mô phỏng
 tấn công có kiểm soát (7 kịch bản S1/S2/S4–S8 từ kali01 nhắm vào web01/dc01), nên phần lớn nội dung "security
-test" nằm ở `docs/01-ky-thuat/scenarios/S*.md` + `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`/`docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md` chứ không phải một hoạt
+test" nằm ở `docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md` + `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`/`docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md` chứ không phải một hoạt
 động tách biệt. Tài liệu này tổng hợp góc nhìn chuyên biệt "kiểm thử bảo mật" cho đầy đủ danh mục Phase 5.
 
 ## 1. Pentest thủ công (đã thực hiện, = 7 kịch bản chính)
@@ -323,7 +323,7 @@ test" nằm ở `docs/01-ky-thuat/scenarios/S*.md` + `docs/05-kiem-thu-danh-gia/
 Repo `soc-infra-lab` không có mã nguồn ứng dụng tự viết lớn để chạy SAST (phần lớn là script cấu hình hạ tầng
 PowerShell/Bash, không phải codebase ứng dụng web/service). DVWA (mục tiêu tấn công) **vốn cố ý có lỗ hổng** —
 chạy SAST trên đó không có ý nghĩa (không phải mã của nhóm, lỗ hổng là chủ đích). Script PowerShell/Bash tự
-viết không qua SAST tool tự động; kiểm tra chủ yếu bằng runbook xác minh thủ công (`docs/01-ky-thuat/runbooks/`) và test
+viết không qua SAST tool tự động; kiểm tra chủ yếu bằng runbook xác minh thủ công (`docs/06-van-hanh/huong-dan-van-hanh.md`) và test
 `tests/host/` (ví dụ `test_socwebhook_tls.py` — có thể coi là test bảo mật TLS tự động, xem mục 3).
 
 ## 3. Kiểm thử bảo mật tự động đã có

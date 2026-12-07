@@ -12,7 +12,7 @@
 
 > Tài liệu vận hành thực tế, trích trực tiếp từ script và runbook trong repo. Mỗi lệnh/tham số
 > dưới đây lấy nguyên văn tên tham số từ `scripts/host/*.ps1`, `scripts/wazuh01/configure.sh`,
-> `tests/wazuh01/t034-run.sh`, `docs/01-ky-thuat/runbooks/*.md`, `docs/phu-luc/nhat-ky-quyet-dinh.md`, `.gitignore`.
+> `tests/wazuh01/t034-run.sh`, `docs/06-van-hanh/huong-dan-van-hanh.md`, `docs/phu-luc/nhat-ky-quyet-dinh.md`, `.gitignore`.
 > Chỗ nào không có trong script/runbook repo đều được đánh dấu rõ nguồn hoặc `TODO`.
 
 ---
@@ -340,7 +340,7 @@ Theo đề bài + `morning.md` + `T004-tailnet.md` (cách kiểm `.env`):
 
 *Hết. Mọi lệnh/tham số trong tài liệu này trích từ: `scripts/host/lab-up.ps1`,
 `scripts/host/sync-to-wazuh01.ps1`, `scripts/wazuh01/configure.sh`, `tests/wazuh01/t034-run.sh`,
-`docs/06-van-hanh/huong-dan-van-hanh.md`, `docs/01-ky-thuat/runbooks/T004/T022/T023/T024/T027`, `docs/phu-luc/nhat-ky-quyet-dinh.md`, `.gitignore`.*
+`docs/06-van-hanh/huong-dan-van-hanh.md`, `docs/06-van-hanh/huong-dan-van-hanh.md`, `docs/phu-luc/nhat-ky-quyet-dinh.md`, `.gitignore`.*
 
 
 ---
@@ -442,8 +442,8 @@ nghiêm trọng thật (không chỉ `rule.level`), việc cần làm ngay, và 
 
 ## Quy tắc escalate chung (áp dụng mọi rule)
 
-1. **Alert level ≥ 10 không tới SOAR trong vòng 60s** (theo OLA đã định ở `docs/03-phu-luc-pm-sdlc/phase7-van-hanh-bao-tri/sla-ola-service-report.md`)
-   → kiểm `integrations.log` theo quy tắc ở `docs/03-phu-luc-pm-sdlc/phase6-nghiem-thu-golive/rollback-plan.md` §3 trước khi escalate.
+1. **Alert level ≥ 10 không tới SOAR trong vòng 60s** (ngưỡng SLA nội bộ)
+   → kiểm `integrations.log`, cô lập bằng snapshot VM nếu cần, trước khi escalate.
 2. **Four-Eyes chưa triển khai**: hiện tại không có bước duyệt người trước khi AR hành động — mọi AR coi như
    "đã hành động, xác nhận sau" chứ không phải "chờ duyệt rồi hành động". Đây là giới hạn đã biết (R-AR1–5).
 3. **Không có kênh escalate chính thức ngoài giờ** (dự án 2 người, không trực ca) — ghi nhận là giới hạn thực
@@ -493,7 +493,7 @@ hành** như host sleep, lộ mật khẩu debug). Mỗi playbook theo cấu tr�
 |---|---|
 | Dấu hiệu | Alert 100202–100206, kết nối bị chặn giữa 2 vùng không được phép |
 | Xác minh | **Quan trọng**: xác nhận nguồn có phải tài sản được giám sát (web01/dc01) hay là attacker mô phỏng (kali01). Nếu là kali01 ở đúng profile demo → bình thường (test zoning). **Nếu là web01/dc01** → nghi ngờ tài sản bị compromise đang cố lan sang vùng khác |
-| Hành động | Nếu nguồn là tài sản nội bộ: escalate ngay, cô lập tài sản đó (xem `docs/03-phu-luc-pm-sdlc/phase6-nghiem-thu-golive/rollback-plan.md` cho cơ chế snapshot nếu cần cô lập bằng rollback) |
+| Hành động | Nếu nguồn là tài sản nội bộ: escalate ngay, cô lập tài sản đó (cô lập bằng rollback snapshot VM nếu cần) |
 | Đóng case | Ghi nhận cặp vùng vi phạm, đối chiếu lại `policy-matrix.md` xem có đúng thiết kế không |
 
 ## Playbook 5 — Brute Force SMB vào AD (rule 100301)
@@ -510,7 +510,7 @@ hành** như host sleep, lộ mật khẩu debug). Mỗi playbook theo cấu tr�
 | Bước | Nội dung |
 |---|---|
 | Dấu hiệu | Alert 100304 (level 12 — cao nhất catalog) và/hoặc 100305 ngay trước đó |
-| Xác minh | **Ngay lập tức** xác minh đây có phải thao tác hợp lệ của quản trị viên đã biết trước (có change request tương ứng không — xem `docs/03-phu-luc-pm-sdlc/phase4-trien-khai/change-request-form.md`) |
+| Xác minh | **Ngay lập tức** xác minh đây có phải thao tác hợp lệ của quản trị viên đã biết trước (có đổi tương ứng ghi trong commit/ADR không) |
 | Hành động | **Không có AR tự động** — nếu không xác minh được là hợp lệ: vô hiệu hoá tài khoản vừa được thêm vào nhóm đặc quyền ngay lập tức (thủ công qua ADUC/`net rpc`), không chờ |
 | Đóng case | Nếu hợp lệ: ghi chú CR tương ứng. Nếu không: coi là sự cố bảo mật thật, áp dụng thêm playbook điều tra mở rộng (ngoài phạm vi lab — ghi nhận là giới hạn) |
 
@@ -532,7 +532,7 @@ hành** như host sleep, lộ mật khẩu debug). Mỗi playbook theo cấu tr�
 **Vai trò tài liệu**: Incident Response Lead. **Phạm vi**: 2 loại sự cố — (A) sự cố **mô phỏng** mà hệ thống
 được thiết kế để phát hiện (S1–S8, không phải incident thật cần ứng phó) và (B) sự cố **vận hành ngoài kịch
 bản** đã thực sự xảy ra trong quá trình xây dựng lab. Tài liệu này tập trung vào (B) vì (A) đã có đầy đủ ở
-`docs/01-ky-thuat/scenarios/` (đó là test case, không phải incident response thật).
+`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md` (đó là test case, không phải incident response thật).
 
 ## 1. Phân loại sự cố (observed, thực tế đã xảy ra)
 
@@ -564,7 +564,7 @@ bản** đã thực sự xảy ra trong quá trình xây dựng lab. Tài liệu
 2. Nếu chênh lệch lớn (hàng đợi tồn đọng): **không restart `wazuh-manager`** cho tới khi hàng đợi xử lý xong.
 3. Nếu bắt buộc phải restart: chấp nhận rủi ro mất alert đã biết (BUG-05), ghi nhận alert nào có khả năng mất
    dựa trên khoảng thời gian restart.
-4. Xem `docs/03-phu-luc-pm-sdlc/phase6-nghiem-thu-golive/rollback-plan.md` §3 cho quy tắc an toàn chi tiết.
+4. Khôi phục bằng snapshot VM gần nhất khi cần — không có quy trình rollback ứng dụng riêng.
 
 ### 2.4 Nghi ngờ chẩn đoán sai (bài học từ BUG-04)
 1. Trước khi sửa cấu hình dựa trên một giả thuyết, **kiểm chứng bằng bằng chứng thật trên hệ thống** (ví dụ:
@@ -575,7 +575,7 @@ bản** đã thực sự xảy ra trong quá trình xây dựng lab. Tài liệu
 
 ## 3. Liên hệ khi có sự cố liên quan tới tích hợp SOAR
 
-Xem `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/stakeholder-register.md` — đầu mối Quang (SOAR), kênh liên hệ nội bộ nhóm (không qua kênh chính
+Đầu mối Quang (SOAR), kênh liên hệ nội bộ nhóm (không qua kênh chính
 thức do dự án 2 người).
 
 
@@ -587,7 +587,7 @@ thức do dự án 2 người).
 
 **Vai trò tài liệu**: Infra Operations. **Nguồn**: `docs/06-van-hanh/huong-dan-van-hanh.md` §1/§4, `docs/06-van-hanh/huong-dan-van-hanh.md`,
 `docs/phu-luc/nhat-ky-quyet-dinh.md` (lịch sử snapshot thật). Cơ chế backup/recovery của lab **chỉ dựa vào VMware Snapshot**,
-không có backup dữ liệu ứng dụng riêng (không có dữ liệu ứng dụng cần backup — xem `docs/03-phu-luc-pm-sdlc/phase3-thiet-ke/database-design.md`).
+không có backup dữ liệu ứng dụng riêng (không có dữ liệu ứng dụng cần backup — xem không có dữ liệu ứng dụng cần backup).
 
 ## 1. Chiến lược backup hiện tại
 
@@ -685,7 +685,7 @@ Mọi alert `level ≥ 10` được đẩy real-time qua webhook HTTPS tới SOA
 # Patch / Change / Config Management Procedure
 
 **Vai trò tài liệu**: Configuration Manager. Tổng hợp quy trình quản lý thay đổi **đã áp dụng thực tế** — hợp
-nhất góc nhìn patch management với Change Request (`docs/03-phu-luc-pm-sdlc/phase4-trien-khai/change-request-form.md`) và version pinning
+nhất góc nhìn patch management (ghi qua commit/ADR, không có mẫu CR hình thức) và version pinning
 (`docs/phu-luc/phien-ban-va-tien-do.md`) đã có, tránh trùng lặp.
 
 ## 1. Patch management
@@ -697,7 +697,7 @@ nhất góc nhìn patch management với Change Request (`docs/03-phu-luc-pm-sdl
 | Rule Wazuh tùy chỉnh | Thay đổi qua git commit, test bằng `wazuh-logtest` trước khi áp dụng | Đảm bảo không phá vỡ rule đang hoạt động |
 
 **Nguyên tắc**: mọi "patch" trong lab này là **thay đổi có chủ đích qua Change Request**, không phải patch tự
-động theo lịch — xem `docs/03-phu-luc-pm-sdlc/phase4-trien-khai/change-request-form.md` cho mẫu và ví dụ thật.
+động theo lịch — mọi thay đổi ghi lại qua commit/ADR, không có mẫu CR hình thức.
 
 ## 2. Config management
 
@@ -712,7 +712,7 @@ nhất góc nhìn patch management với Change Request (`docs/03-phu-luc-pm-sdl
 
 ## 3. Quy trình thay đổi 3 bước (tổng hợp từ thực tế dự án)
 
-1. **Đề xuất/ghi nhận** — qua Change Request (`docs/03-phu-luc-pm-sdlc/phase4-trien-khai/change-request-form.md`) hoặc trực tiếp vào
+1. **Đề xuất/ghi nhận** — trực tiếp qua commit/ADR (không có mẫu CR hình thức), hoặc vào
    `docs/phu-luc/nhat-ky-quyet-dinh.md` nếu là quyết định tại chỗ trong lúc vận hành (dự án nhỏ, không chờ phê duyệt hình thức).
 2. **Áp dụng + backup trước đó** — theo mục 2 ở trên.
 3. **Xác minh + ghi lại kết quả** — bằng chứng cụ thể (log, evidence file), không chỉ "đã làm xong". Nếu sau
@@ -775,7 +775,7 @@ tốt**, chưa được triển khai tự động hoá tại thời điểm vi�
 
 # Periodic Audit & Vulnerability Management Report
 
-**Vai trò tài liệu**: Security Auditor. **Nguồn**: `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`, `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md`,
+**Vai trò tài liệu**: Security Auditor. **Nguồn**: `docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`, `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`,
 `docs/phu-luc/mo-hinh-moi-de-doa.md`. Lab không có chu kỳ audit chính thức định sẵn (không phải yêu cầu đồ án) — tài liệu
 này tổng hợp các lần "audit" không chính thức đã thực sự xảy ra trong dự án và đề xuất chu kỳ cho tương lai.
 
@@ -797,7 +797,7 @@ này tổng hợp các lần "audit" không chính thức đã thực sự xảy
 
 ## 3. Rủi ro bảo mật còn mở (tại thời điểm audit — tham chiếu, không lặp lại chi tiết)
 
-Theo `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md`: R-WAF-1 (CRS mặc định, chưa kiểm fail-closed đầy đủ), R-AR1–R-AR5 (Active
+Theo `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`: R-WAF-1 (CRS mặc định, chưa kiểm fail-closed đầy đủ), R-AR1–R-AR5 (Active
 Response/Four-Eyes), R-NET-1 (ACL drift — chưa có test tự động hoá), R-INT-1 (webhook SOAR→AR chưa xác minh
 end-to-end).
 

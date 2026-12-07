@@ -146,7 +146,7 @@ Bám đúng các TODO/DEFERRED đã ghi ở `test-plan.md` và `architecture.md`
 
 ---
 
-<!-- Nguồn gốc: docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md -->
+<!-- Nguồn gốc: docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md -->
 
 # Risk Register (Sổ rủi ro)
 
@@ -177,9 +177,9 @@ Bám đúng các TODO/DEFERRED đã ghi ở `test-plan.md` và `architecture.md`
 - Toàn bộ rủi ro thuộc tầng kỹ thuật chi tiết (nguyên nhân, bằng chứng đầy đủ) được mô tả tại
   `docs/phu-luc/mo-hinh-moi-de-doa.md` (cùng ID) và `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md` §5.
 - Rủi ro ở mức dự án (tiến độ, tài nguyên, phạm vi) được mô tả tại `docs/01-tong-quan/gioi-thieu-muc-tieu-pham-vi.md` §5 và
-  `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/feasibility-study.md`.
+  phân tích khả thi (đã gộp vào phần Tổng quan).
 - 4 rủi ro đã đóng trong phiên 06–07/12/2026 (R-WAF-2, R-WAF-3, R-TEST-1, R-TEST-2) đều có bằng chứng
   hồi quy bằng traffic thật trong `evidence/raw/`.
 
 ---
-*Phase 1/8 — tiếp theo: `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/raci-matrix.md`.*
+*Phase 1/8 — tiếp theo: bảng phân vai ở phần Tổng quan.*

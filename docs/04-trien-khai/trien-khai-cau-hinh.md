@@ -2,7 +2,7 @@
 
 > Phụ lục báo cáo: **đã cấu hình cái gì, bằng lệnh/bước gì**. Không phải thiết kế (xem
 > [`docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md`](architecture.md)), không phải kết quả test (xem [`docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`](test-plan.md),
-> [`docs/01-ky-thuat/scenarios/`](scenarios/)). Mỗi bước trích đúng tên script/file + dòng lệnh chính trong repo (không chép
+> [`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`](scenarios/)). Mỗi bước trích đúng tên script/file + dòng lệnh chính trong repo (không chép
 > nguyên file dài). Thứ tự theo task gốc `specs/001-soc-infra-lab/tasks.md` (mã T0xx).
 
 ## 0. Mô hình triển khai chung
@@ -170,7 +170,7 @@ constitution III).
 3. **SSH chỉ khoá**, mật khẩu user `kali` đã đổi. SSH từ host qua rule fw01 **P10k** (`HOST_MGMT → KALI01:22`).
 4. **Công cụ tấn công** dùng trong [`tests/kali01/scenarios.sh`](../tests/kali01/scenarios.sh): `curl`+`sqlmap`
    (S1), `curl` (S2), `hydra` (S4), `nmap` (S5), `/dev/tcp` (S6), `netexec/nxc` (S7), `net rpc` (S8). Chi tiết lệnh
-   từng kịch bản: [`docs/01-ky-thuat/scenarios/S*.md`](scenarios/).
+   từng kịch bản: [`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`](scenarios/).
 
 ---
 

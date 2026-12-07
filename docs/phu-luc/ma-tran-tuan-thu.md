@@ -11,7 +11,7 @@
 
 > Hai bảng: **(1)** đối chiếu yêu cầu/nghiệm thu nội bộ (FR-xx, V-xx) với trạng thái thật; **(2)** đối chiếu
 > kịch bản với khung MITRE ATT&CK for Enterprise. Trạng thái lấy từ
-> [`docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`](test-plan.md), [`docs/01-ky-thuat/scenarios/S*.md`](scenarios/),
+> [`docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`](test-plan.md), [`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`](scenarios/),
 > [`docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`](risks-limitations.md) (tham chiếu, không chép lại). FR/V **chỉ** lấy từ
 > `specs/001-soc-infra-lab/spec.md` và `quickstart.md` — không tự thêm, không đổi tiêu chí.
 
@@ -45,7 +45,7 @@
 | FR-017 | Mọi máy đồng bộ thời gian từ cùng một nguồn lab | 🟡 Đạt một phần | fw01 ntpd (LOCAL) phục vụ DMZ/INT/SOC; chrony/NTP đầy đủ cắt (T037/T102/T108); drift sau host sleep → R-OPS1 |
 | FR-018 | Log khi Wazuh tạm ngừng ≤ 10 phút không mất | ❌ Chưa đạt | V-07 chưa kiểm (T011/T102 cắt); liên quan rủi ro toàn vẹn R-AR3 |
 | FR-019 | Máy attacker ở WAN (S1–6) chuyển sang Internal (S7–8), đủ công cụ | ✅ Đạt | kali01 dual-homed (profile `web`/`ad`) |
-| FR-020 | Mỗi kịch bản có tài liệu (mục tiêu, bước, kết quả, rule) | ✅ Đạt | `docs/01-ky-thuat/scenarios/S*.md` |
+| FR-020 | Mỗi kịch bản có tài liệu (mục tiêu, bước, kết quả, rule) | ✅ Đạt | `docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md` |
 | FR-021 | Kịch bản AD (7,8) chạy được mà không mở WAN→Internal | ✅ Đạt | profile `ad`, kali `eth2` Internal |
 | FR-022 | Cung cấp cả webhook push lẫn pull | ✅ Đạt | webhook push (SOAR thật) + pull Indexer |
 | FR-022a | Webhook và pull cùng nội dung cốt lõi | 🟡 Đạt một phần | Cùng alert theo thiết kế; V-32 (push=pull, SOAR thật) cắt (T088) |
@@ -61,7 +61,7 @@
 | FR-025f | Alert phân biệt SOAR hợp lệ / sai nguồn / sửa cấu hình | 🟡 Đạt một phần | FIM 100411 có; V-39/V-50 (100407) cắt |
 | FR-025g | Biện pháp bù hiệu lực + kiểm trước khi NAT kết nối | ✅ Đạt | `egress-check` PASS trước, lab-netcheck |
 | FR-026 | Mỗi VM có snapshot baseline + tài liệu khôi phục | 🟡 Đạt một phần | Snapshot `20-demo-ready`/`30-soar-connected` + runbooks; kiểm khôi phục V-40 cắt (T098) |
-| FR-027 | Mọi cấu hình/script/ma trận/IP-port lưu trong repo | ✅ Đạt | `configs/`, `scripts/`, `docs/01-ky-thuat/network/` |
+| FR-027 | Mọi cấu hình/script/ma trận/IP-port lưu trong repo | ✅ Đạt | `configs/`, `scripts/`, `docs/03-phan-tich-thiet-ke/thiet-ke-mang-zoning.md` |
 | FR-028 | Đổi mật khẩu mặc định mọi sản phẩm | ✅ Đạt | kali user (T025), Wazuh/.env, console fw01 |
 | FR-029 | Tổng RAM VM đồng thời ≤ giới hạn host | ✅ Đạt | lab-up kiểm ngân sách RAM theo profile |
 | FR-029a | Định nghĩa run profile | ✅ Đạt | `web`/`ad`/`integration` (lab-up `ValidateSet`) |
@@ -127,7 +127,7 @@
 
 > Khung tham chiếu: **MITRE ATT&CK for Enterprise** (không ghi số phiên bản vì không chắc chắn). Technique ID
 > dùng mã chuẩn; mapping nào chưa chắc đánh dấu **"cần kiểm lại"**. Rule Wazuh lấy từ `docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md`
-> §4.2; cột AR theo `docs/01-ky-thuat/scenarios/` + ADR-63.
+> §4.2; cột AR theo `docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md` + ADR-63.
 
 | Kịch bản | Mô tả kỹ thuật | Technique ID + tên | Tactic | Rule Wazuh | Active Response |
 |---|---|---|---|---|---|
@@ -185,8 +185,8 @@ Rút từ `.specify/memory/constitution.md` và `specs/001-soc-infra-lab/spec.md
 | Tài khoản SOAR quyền tối thiểu, chỉ đọc | A.8.2 Privileged access rights, A.5.15 Access control | ✅ Đạt |
 | Đổi mật khẩu mặc định mọi sản phẩm | A.8.5 Secure authentication | ✅ Đạt |
 | Không bí mật trong lịch sử repo | A.8.12 Data leakage prevention (tinh thần) | ✅ Đạt (gitleaks) |
-| Ghi nhận rủi ro, giới hạn, quyết định (ADR, risk register) | A.5.7 Threat intelligence (tinh thần), A.5.1 Policies for information security | ✅ Đạt (`docs/phu-luc/nhat-ky-quyet-dinh.md`, `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md`) |
-| Quản lý thay đổi cấu hình (rule, firewall) có ghi lại | A.8.32 Change management | 🟡 Đạt một phần (ghi trong commit/ADR, chưa có quy trình CR hình thức — xem `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/change-request-template.md`, Phase 4) |
+| Ghi nhận rủi ro, giới hạn, quyết định (ADR, risk register) | A.5.7 Threat intelligence (tinh thần), A.5.1 Policies for information security | ✅ Đạt (`docs/phu-luc/nhat-ky-quyet-dinh.md`, `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`) |
+| Quản lý thay đổi cấu hình (rule, firewall) có ghi lại | A.8.32 Change management | 🟡 Đạt một phần (ghi trong commit/ADR, chưa có quy trình CR hình thức — xem quy trình thay đổi qua commit/ADR, Phase 4) |
 
 ## 3. Mapping — NIST Cybersecurity Framework (CSF) 2.0
 
@@ -207,7 +207,7 @@ Rút từ `.specify/memory/constitution.md` và `specs/001-soc-infra-lab/spec.md
 | Nhóm yêu cầu TCVN 11930 | Minh hoạ trong lab | Trạng thái |
 |---|---|---|
 | Bảo đảm an toàn mạng | Phân vùng 4 vùng, firewall default-deny | ✅ Đạt |
-| Bảo đảm an toàn máy chủ/máy trạm | Hardening cơ bản (SSH key-only, đổi mật khẩu mặc định) | 🟡 Đạt một phần — chưa có checklist CIS Benchmark đầy đủ (xem `docs/03-phu-luc-pm-sdlc/phase7-van-hanh-bao-tri/hardening-checklist.md`, Phase 4) |
+| Bảo đảm an toàn máy chủ/máy trạm | Hardening cơ bản (SSH key-only, đổi mật khẩu mặc định) | 🟡 Đạt một phần — chưa có checklist CIS Benchmark đầy đủ (xem `docs/04-trien-khai/quy-trinh-ky-thuat.md`, Phase 4) |
 | Bảo đảm an toàn ứng dụng | WAF trước DVWA (CRS mặc định, chưa tinh chỉnh) | 🟡 Đạt một phần |
 | Bảo đảm an toàn dữ liệu | Không dữ liệu thật trong lab (dữ liệu test) | ✅ Không áp dụng rủi ro thật |
 | Quản lý người dùng, xác thực, phân quyền | AD domain, tài khoản SOAR quyền tối thiểu | ✅ Đạt |
@@ -221,13 +221,13 @@ Rút từ `.specify/memory/constitution.md` và `specs/001-soc-infra-lab/spec.md
 
 - Không có nghĩa vụ thông báo xử lý dữ liệu cá nhân, không cần đánh giá tác động (DPIA).
 - Điểm liên quan duy nhất: tài liệu/ảnh chụp bằng chứng (`evidence/`) phải che các giá trị nhạy cảm
-  thật (IP tailnet thật, token, khoá) trước khi công khai — đã thực hiện (xem `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/business-case.md`
+  thật (IP tailnet thật, token, khoá) trước khi công khai — đã thực hiện (xem mục chi phí ở phần Tổng quan
   và lịch sử rewrite dọn tailnet 05/12/2026, `docs/phu-luc/ma-tran-tuan-thu.md` V-42).
 
 ## 6. Threat Model & Risk Assessment
 
 Đã có đầy đủ và cập nhật tại `docs/phu-luc/mo-hinh-moi-de-doa.md` (không viết lại ở đây để tránh hai nguồn sự thật) —
-bao gồm toàn bộ ID R-xxx, cập nhật trạng thái tới 07/12/2026 trong `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md`.
+bao gồm toàn bộ ID R-xxx, cập nhật trạng thái tới 07/12/2026 trong `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`.
 
 ---
-*Phase 2/8 hoàn tất (7/7 tài liệu). Tiếp theo: Phase 3 — `docs/01-ky-thuat/design/`.*
+*Phase 2/8 hoàn tất (7/7 tài liệu). Tiếp theo: Phase 3 — `docs/03-phan-tich-thiet-ke/thiet-ke-chi-tiet-he-thong.md`.*

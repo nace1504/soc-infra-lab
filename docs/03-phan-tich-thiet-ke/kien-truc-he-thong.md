@@ -5,7 +5,7 @@
 > khác** phụ trách và **ngoài phạm vi** repo này.
 >
 > **Nguồn dữ liệu**: tổng hợp từ `specs/001-soc-infra-lab/` (spec + contracts), `docs/phu-luc/nhat-ky-quyet-dinh.md`,
-> `docs/01-ky-thuat/snapshots/`, `docs/01-ky-thuat/network/`, `configs/` và `docs/phu-luc/phien-ban-va-tien-do.md`. Mọi IP/tên/rule/phiên bản dưới đây
+> `docs/phu-luc/snapshot-he-thong.md`, `docs/03-phan-tich-thiet-ke/thiet-ke-mang-zoning.md`, `configs/` và `docs/phu-luc/phien-ban-va-tien-do.md`. Mọi IP/tên/rule/phiên bản dưới đây
 > lấy trực tiếp từ repo. **Địa chỉ/tên tailnet thật đã thay bằng placeholder** (`<WAZUH_TAILNET_IP>`,
 > `<SOAR_TAILNET_IP>`, `<WAZUH_TAILNET_FQDN>`, `<TS_TAILNET>`) vì repo sẽ công khai.
 

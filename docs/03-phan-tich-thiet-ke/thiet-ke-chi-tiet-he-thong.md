@@ -200,7 +200,7 @@ giảm một số hạng mục. Tóm tắt các ranh giới chính (chi tiết v
 > chuẩn SDD (§1), bảng map rule → MITRE ATT&CK (§8) và mục kiểm soát bù (§9).
 >
 > Phân tích ở mức **thiết kế/đồ án**. Chi tiết kỹ thuật: [`docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md`](../architecture.md),
-> [`docs/01-ky-thuat/scenarios/S*.md`](../scenarios/), [`docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`](../test-plan.md),
+> [`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`](../scenarios/), [`docs/05-kiem-thu-danh-gia/ket-qua-kiem-thu.md`](../test-plan.md),
 > [`docs/phu-luc/nhat-ky-quyet-dinh.md`](../decisions.md),
 > [`specs/001-soc-infra-lab/contracts/active-response-api.md`](../../specs/001-soc-infra-lab/contracts/active-response-api.md)
 > (v1.1.0). Rủi ro nêu ở đây **chỉ** lấy từ bằng chứng trong repo; mục nào thiếu nguồn ghi **TODO**, không suy đoán.
@@ -619,7 +619,7 @@ Tóm tắt các kiểm soát bù đã nêu rải rác ở §2–§7, gom lại �
 
 ## 3. Rủi ro bảo mật còn mở (tham chiếu, không lặp lại chi tiết)
 
-Xem bảng tổng hợp đầy đủ tại `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md` và `docs/phu-luc/mo-hinh-moi-de-doa.md` §6. Rủi ro chưa đóng tại
+Xem bảng tổng hợp đầy đủ tại `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md` và `docs/phu-luc/mo-hinh-moi-de-doa.md` §6. Rủi ro chưa đóng tại
 thời điểm viết tài liệu này: R-AR1–R-AR5 (Active Response/Four-Eyes), R-OPS1–R-OPS2, R-DC-1, R-NET-1, R-INT-1
 (webhook SOAR end-to-end chưa xác minh thật).
 
@@ -679,7 +679,7 @@ flowchart TD
 ```
 
 **Điểm rủi ro đã ghi nhận trên luồng này** (không lặp lại chi tiết, xem `docs/phu-luc/nhat-ky-quyet-dinh.md` 2026-12-04 và
-`docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md`):
+`docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`):
 - Hàng đợi `integratord` tuần tự → alert có thể mất nếu `wazuh-manager` restart giữa chừng (rủi ro vận hành
   chưa sửa code).
 - R-INT-1: chưa xác minh SOAR có gọi lại Active Response thật qua webhook end-to-end (chỉ xác nhận HTTP 200
@@ -698,7 +698,7 @@ mục Nghị định 13/2023) nên không có DFD cho luồng dữ liệu nghi�
 # Bill of Materials (BOM)
 
 **Vai trò tài liệu**: System/Infra Architect. **Nguồn**: `docs/03-phan-tich-thiet-ke/kien-truc-he-thong.md` §2–3, `docs/01-tong-quan/gioi-thieu-muc-tieu-pham-vi.md`,
-`docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/business-case.md` (cost $0), `docs/03-phan-tich-thiet-ke/thiet-ke-mang-zoning.md`.
+mục chi phí ở phần Tổng quan (cost $0), `docs/03-phan-tich-thiet-ke/thiet-ke-mang-zoning.md`.
 
 ## 1. Phần cứng (host vật lý)
 
@@ -729,7 +729,7 @@ mục Nghị định 13/2023) nên không có DFD cho luồng dữ liệu nghi�
 | DVWA | (theo cấu hình repo) | web01 | Mã nguồn mở (GPL) |
 | Windows Server | 2022 Standard **Evaluation** | dc01 | Microsoft Evaluation (hạn 180 ngày — xem R-DC-1, cần gia hạn trước 2027-05-24, `decisions.md` 2026-11-27) |
 | Kali Linux | 2024.4 | kali01 | Mã nguồn mở |
-| Tailscale | (free-tier) | wazuh01 ↔ SOAR | Free tier — SP4 trong `docs/01-ky-thuat/spikes/` |
+| Tailscale | (free-tier) | wazuh01 ↔ SOAR | Free tier — SP4 trong `docs/phu-luc/nghien-cuu-kha-thi.md` |
 | VMware Workstation | (bản cá nhân host) | host | Không thuộc chi phí dự án |
 
 ## 4. Mạng ảo / overlay (không phải vật lý, liệt kê để đầy đủ BOM hạ tầng)
@@ -739,12 +739,12 @@ VMnet5 (SOC/Mgmt), VMnet8 (NAT egress) + overlay Tailscale (100.64.0.0/10).
 
 ## 5. Chi phí
 
-Theo `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/business-case.md`: toàn bộ hạng mục trên có chi phí **$0** — mọi phần mềm dùng bản mã nguồn mở,
+Theo mục chi phí ở phần Tổng quan: toàn bộ hạng mục trên có chi phí **$0** — mọi phần mềm dùng bản mã nguồn mở,
 evaluation hoặc free-tier; không mua license thương mại. Chi phí thực tế của dự án là thời gian (xem
 `docs/01-tong-quan/gioi-thieu-muc-tieu-pham-vi.md`).
 
 ## 6. Rủi ro liên quan vòng đời license (tham chiếu)
 
-- R-DC-1 (Windows Server Evaluation hết hạn 180 ngày) — xem `docs/03-phu-luc-pm-sdlc/phase1-khoi-tao-lap-ke-hoach/risk-register.md`.
-- Tailscale free-tier giới hạn số thiết bị/tính năng — SP4 (`docs/01-ky-thuat/spikes/SP4-*.md`) ghi nhận "partial" do giới
+- R-DC-1 (Windows Server Evaluation hết hạn 180 ngày) — xem `docs/05-kiem-thu-danh-gia/danh-gia-rui-ro-han-che.md`.
+- Tailscale free-tier giới hạn số thiết bị/tính năng — SP4 (`docs/phu-luc/nghien-cuu-kha-thi.md`) ghi nhận "partial" do giới
   hạn này, không phải lỗi kỹ thuật.
