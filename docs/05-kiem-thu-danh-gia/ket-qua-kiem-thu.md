@@ -197,7 +197,10 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
      `s7-alerts-indexer.json`): brute force SMB → **rule 100301 lv10** bắn lúc 11:31:13.237Z (24× 4625 cùng IP
      `win.eventdata.ipAddress=10.10.30.66` → **giải toả nghi vấn** trong 100300-ad.xml là 4625 SMB có populate
      ipAddress); chỉ **1** alert ≥ 10 (không FP). Giao **SOAR thật HTTP 202 `durable:true`** (~1 s),
-     `ingress_id=ing-503287fdee064291`, `event_id==id`. ⏳ **chờ Quang đối chiếu PROCESSED**.
+     `ingress_id=ing-503287fdee064291`, `event_id==id`. ✅ **VERIFIED — Quang xác nhận PROCESSED 2026-12-07 18:31:37**
+     (ing-503287fdee064291; webhook 202, xử lý **ngay lần đầu, không retry/DLQ**). Alert này chạy **chế độ dự phòng
+     KHÔNG AI** do Gemini (Google) trả **503 (quá tải)** lúc đó — *giới hạn phụ thuộc dịch vụ ngoài, KHÔNG phải lỗi
+     hệ thống SOC*. Mới ở mức **đề xuất** (BLOCK/điều tra), **chưa thực thi** xuống dc01 vì chờ **Four-Eyes** → **dc01 KHÔNG bị chặn**.
    - Phát hiện → **ĐÃ PASS, nhưng lưu ý bằng chứng (lần trước)**: smoke 3/3 **chỉ ghi trong `docs/`** (morning.md, snapshots;
      2026-11-26 ~22:24–22:33Z), **không có file `evidence/raw/s7-*.txt`** thô như S1–S6; đã tới **SOAR thật HTTP 202**
      (2026-12-01, 100301). *(Nay đã có evidence thô: mục trên.)*
@@ -222,7 +225,11 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
      `s8-alerts-indexer.json`): `net rpc` bằng `it_admin` → **100305 lv10** (tạo user `soc_bd063301`, 4720) +
      **100304 lv12** (thêm **Domain Admins**, 4728) bắn lúc 11:33:02Z, `targetUserName=Domain Admins` khớp neo
      `^Domain Admins$` → **không FP**. **Cả 2 giao SOAR thật HTTP 202 `durable:true`**:
-     `ing-9a8aa85291f04878` (100305), `ing-7b49cadaf63e4bb3` (100304), `event_id==id`. ⏳ **chờ Quang đối chiếu PROCESSED**.
+     `ing-9a8aa85291f04878` (100305), `ing-7b49cadaf63e4bb3` (100304), `event_id==id`. ✅ **VERIFIED — Quang xác nhận
+     PROCESSED 2026-12-07**: 100305 (tạo user) **18:33:14** (ing-9a8aa85291f04878), 100304 (Domain Admins) **18:33:21**
+     (ing-7b49cadaf63e4bb3); webhook 202, xử lý **ngay lần đầu, không retry/DLQ**. **100305 chạy chế độ dự phòng KHÔNG AI**
+     (Gemini 503 quá tải — *giới hạn dịch vụ ngoài, không phải lỗi hệ thống*); **100304 (Domain Admins) được phân tích AI
+     đầy đủ**. Cả hai mới ở mức **đề xuất**, **chưa thực thi** xuống dc01 vì chờ **Four-Eyes** → **dc01 KHÔNG bị chặn**.
      (Để lại user `soc_bd063301` trong Domain Admins — cần dọn sau demo, xem evidence.)
    - Phát hiện → **ĐÃ PASS (bằng chứng hạn chế, lần trước)**: smoke 3/3 **chỉ ghi trong `docs/`** (morning.md, snapshots dc01;
      2026-11-26), **không có file `evidence/raw/s8-*.txt`** thô. *(Nay đã có evidence thô: mục trên.)*
@@ -246,7 +253,7 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 | S8 | V-23 | ✅ PASS (07/12 raw) | ✅ 202 durable 07/12 (100305+100304) | — N/A | — N/A |
 
 ¹ S7/S8: trước 07/12 smoke chỉ ghi trong `docs/`; **nay đã có evidence thô** `evidence/S7/20261207-1131/`,
-`evidence/S8/20261207-1133/` (V-22/V-23, SOAR thật) — ⏳ chờ Quang đối chiếu PROCESSED/ingress_id.
+`evidence/S8/20261207-1133/` (V-22/V-23, SOAR thật) — ✅ Quang xác nhận **PROCESSED 3/3** (2026-12-07, không retry/DLQ).
 **Chung — chưa kịch bản nào** có bằng chứng diễn tập **luồng duyệt người (Four-Eyes)** với đội SOAR (`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`).
 
 
@@ -269,8 +276,8 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 | S4 (brute force) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ⚠️ diễn tập D 03/12: AR kích hoạt thật (651/652) nhưng **4 alert AR bị MẤT**, không tới SOAR (hàng đợi integratord tồn đọng + restart manager). **Rủi ro restart đã FIX 2026-12-07 (T109)**: kiểm chứng bằng mock SOAR chậm (trigger lại AR 3/3 tới đủ, 0 mất). **Giao tới SOAR THẬT xác nhận 2 phía 07/12**: 3/3 alert 651 HTTP 202 ACCEPTED/durable, Quang xác nhận vào hàng đợi bền đúng ingress_id (`evidence/S4-fix/20261207-0856-real-soar/`, `quang-confirmation.md`). SOAR **xử lý** 3 alert: chờ xác nhận thêm (chậm >11′ do 1 alert khác không liên quan S4 treo đầu hàng đợi SOAR — vấn đề mở phía SOAR, không phải fix T109) | ✅ giao tới SOAR thật OK (3/3, 202, xác nhận 2 phía); cơ chế mất-alert khi restart đã chặn (T109) | ❌ TODO (có đính chính: entry 04/12 KHÔNG phải bằng chứng Four-Eyes) |
 | S5 (port scan) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ✅ 2026-11-28, HTTP 202, trễ 29s | N/A (không có AR) | N/A |
 | S6 (zoning violation) | ✅ 2026-11-25, 3/3 (24 alert/lần) | ✅ 2026-11-30, 24 alert → HTTP 202 (profile `web`) | N/A | N/A |
-| S7 (SMB brute force) | ✅ **07/12 có raw** `evidence/S7/20261207-1131/` — 100301 lv10, 24× 4625 cùng IP | ✅ 2026-12-07, HTTP 202 `durable:true` (100301, ~1 s), `ing-503287fdee064291` — ⏳ chờ Quang PROCESSED | ⚠️ chỉ mức API (IP test, chưa IP tấn công thật qua SOAR) | ❌ TODO |
-| S8 (privilege escalation AD) | ✅ **07/12 có raw** `evidence/S8/20261207-1133/` — 100305+100304(lv12), không FP | ✅ 2026-12-07, HTTP 202 `durable:true` (100305 `ing-9a8aa85291f04878` + 100304 `ing-7b49cadaf63e4bb3`) — ⏳ chờ Quang PROCESSED | N/A (không có AR) | N/A |
+| S7 (SMB brute force) | ✅ **07/12 có raw** `evidence/S7/20261207-1131/` — 100301 lv10, 24× 4625 cùng IP | ✅ 2026-12-07, HTTP 202 `durable:true`, **Quang VERIFIED PROCESSED 18:31:37** (`ing-503287fdee064291`, không retry/DLQ; dự phòng không-AI do Gemini 503) | ⚠️ chỉ mức API (IP test, chưa IP tấn công thật qua SOAR) | ❌ TODO (đề xuất BLOCK, chưa thực thi) |
+| S8 (privilege escalation AD) | ✅ **07/12 có raw** `evidence/S8/20261207-1133/` — 100305+100304(lv12), không FP | ✅ 2026-12-07, HTTP 202 `durable:true`, **Quang VERIFIED PROCESSED**: 100305 18:33:14 (`ing-9a8aa85291f04878`, dự phòng không-AI), 100304 18:33:21 (`ing-7b49cadaf63e4bb3`, **AI đầy đủ**) | N/A (không có AR) | N/A |
 
 **Chú giải**: ✅ = có bằng chứng đầy đủ; ⚠️ = có bằng chứng một phần hoặc phát hiện vấn đề; ❌ = không có bằng
 chứng (TODO thật, không suy diễn).
