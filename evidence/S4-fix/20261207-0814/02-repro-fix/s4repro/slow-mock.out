@@ -1,0 +1,1 @@
+slow-mock on 127.0.0.1:18443 delay=3.0s out=/tmp/s4repro/slow-mock-recv.jsonl

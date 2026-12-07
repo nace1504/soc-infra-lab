@@ -1,0 +1,16 @@
+# S4 brute-force detection (context for the Active Response) — wazuh01, 2026-12-07
+# kali01 10.10.10.66 -> web01 /login.php (hydra, scenarios.sh s4). Confirms rule 100120 still fires,
+# which is the detection SOAR acts on before triggering the firewall-drop AR.
+
+### s4 bắt đầu 2026-12-07T08:27:13Z từ kali 10.10.10.66/24
+[DATA] attacking http-post-form://10.10.20.10:80/login.php:username=^USER^&password=^PASS^&Login=Login:Login failed
+1 of 1 target completed, 0 valid password found
+### s4 kết thúc 2026-12-07T08:27:17Z
+
+# alerts.json:
+100120-in-archive: 1
+"description":"S4 brute force đăng nhập DVWA: ≥10 POST /login.php từ 10.10.10.66 trong 60 s"
+"id":"100120"   (rule)   agent "id":"001" (web01)   alert "id":"1796632036.62908"   "srcip":"10.10.10.66"
+
+# integrations.log (delivered to the slow simulated-SOAR mock, ~3s delay):
+2026/12/07 08:27:19 custom-socwebhook: rule=100120 alert=1796632036.62908 lần 1: HTTP 200 (3011 ms)

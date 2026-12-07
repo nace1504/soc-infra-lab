@@ -156,7 +156,16 @@ for s in wazuh-manager wazuh-indexer wazuh-dashboard filebeat; do
 done
 systemctl daemon-reload
 /var/ossec/bin/wazuh-analysisd -t >/dev/null 2>&1 || { log "LỖI cú pháp rule/decoder (wazuh-analysisd -t) — xem /var/ossec/logs/ossec.log"; /var/ossec/bin/wazuh-analysisd -t 2>&1 | tail -5; exit 1; }
-systemctl restart wazuh-manager
+# Restart AN TOÀN: không restart khi hàng đợi integratord còn tồn đọng (mất alert chưa đẩy webhook —
+# sự cố mất 4 alert AR S4 ngày 2026-12-03, nhat-ky-quyet-dinh.md 2026-12-04). safe-restart-manager.sh đợi
+# hàng đợi rỗng (lag_bytes->0, inflight->0) rồi mới restart. Thiếu script (chưa sync) → quay về cách cũ.
+SAFE_RESTART="$(dirname "$(readlink -f "$0")")/safe-restart-manager.sh"
+if [[ -x "$SAFE_RESTART" ]]; then
+  "$SAFE_RESTART" --wait-timeout 900 --poll 3 | tee -a /var/log/soc-lab/wazuh-configure.log
+else
+  log "CẢNH BÁO: thiếu safe-restart-manager.sh — restart KHÔNG kiểm hàng đợi (rủi ro mất alert nếu đang tồn đọng)"
+  systemctl restart wazuh-manager
+fi
 sleep 10
 log "wazuh-manager $(systemctl is-active wazuh-manager); remoted 514: $(ss -ltnH 'sport = :514' | awk '{print $4}' | xargs)"
 grep -iE 'error|critical' /var/ossec/logs/ossec.log | tail -5 | sed 's/^/  ossec.log: /' || true

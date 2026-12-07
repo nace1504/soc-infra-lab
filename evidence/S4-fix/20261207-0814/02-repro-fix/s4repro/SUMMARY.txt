@@ -1,0 +1,31 @@
+# S4 Active-Response lost-alert — REPRODUCTION & FIX evidence
+# Host: wazuh01 (10.10.40.10)   captured: 2026-12-07T08:37:35Z
+# Simulated-SOAR note: the real SOAR endpoint is in a separate repo and was NOT available this session.
+#   A LOCAL slow mock (127.0.0.1:18443, slow-mock.py) stood in for it, delaying each delivery to recreate
+#   the sequential integratord backlog that caused the 2026-12-03 loss. The loss/fix MECHANISM is identical;
+#   only the per-alert latency source differs (real SOAR ~12.5s via timeout+retry vs mock fixed delay).
+#   The integration hook_url was temporarily repointed to this mock; restored afterwards.
+
+## Slow mock
+slow-mock on 127.0.0.1:18443 delay=3.0s out=/tmp/s4repro/slow-mock-recv.jsonl
+
+## Results (tracked S4 AR alert = rule 651 'Host Blocked by firewall-drop')
+CYCLE            MODE       TRACK_IP       ALERT_ID               GENERATED  VERDICT
+B0-before-fix    unguarded  10.10.10.221   1796632242.267937      YES        LOST
+A1-after-fix     guarded    10.10.10.222   1796632296.284343      YES        DELIVERED
+A2-after-fix     guarded    10.10.10.223   1796632388.300751      YES        DELIVERED
+A3-after-fix     guarded    10.10.10.224   1796632480.317159      YES        DELIVERED
+
+## Cross-check: each tracked alert_id in the slow-mock DELIVERED record (slow-mock-recv.jsonl)
+  B0-before-fix  alert_id=1796632242.267937  delivered_lines=0  (LOST)
+  A1-after-fix  alert_id=1796632296.284343  delivered_lines=1  (DELIVERED)
+  A2-after-fix  alert_id=1796632388.300751  delivered_lines=1  (DELIVERED)
+  A3-after-fix  alert_id=1796632480.317159  delivered_lines=1  (DELIVERED)
+
+## Guard safety-refusal test (backlog present, --wait-timeout 1, no --force): exit 3, manager NOT restarted (see refuse-test above).
+
+## Interpretation
+  BEFORE FIX: unguarded 'systemctl restart wazuh-manager' with a non-empty integratord backlog ->
+              the tracked S4 AR alert (generated, present in alerts.json) was LOST (never delivered).
+  AFTER FIX : safe-restart-manager.sh waits until the backlog drains (lag_bytes->0, inflight->0) then
+              restarts -> the tracked S4 AR alert is DELIVERED in all 3 re-triggers (0 lost).

@@ -125,10 +125,17 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
    - Phát hiện → **ĐÃ PASS**: smoke mock 3/3 (2026-11-25, 1 alert 100120/lần).
    - Active Response (firewall-drop web01) → **CHỈ TEST API** + một lần diễn tập "D" (2026-12-03) đã **kích hoạt thật**
      651/652 với IP kali, **nhưng alert kết quả BỊ MẤT, không tới SOAR** (hàng đợi integratord + restart manager —
-     `docs/phu-luc/nhat-ky-quyet-dinh.md` 2026-12-04). ⇒ **không tính là PASS end-to-end**.
+     `docs/phu-luc/nhat-ky-quyet-dinh.md` 2026-12-04). ⇒ **không tính là PASS end-to-end** với SOAR thật.
+   - **Rủi ro mất alert khi restart đã KHẮC PHỤC (T109, 2026-12-07)**: xác nhận nguyên nhân từ log thật 03/12 (651/652
+     có trong `alerts.json` nhưng **0 dòng** trong `integrations.log`), viết `scripts/wazuh01/safe-restart-manager.sh`
+     (chỉ restart khi hàng đợi integratord rỗng) + `configure.sh` gọi guard này. **Kiểm chứng bằng mock SOAR chậm**
+     (SOAR thật không có trong phiên): trước fix AR 651 **MẤT**; sau fix **trigger lại AR 3/3 tới đủ, 0 mất**; guard từ
+     chối restart khi còn tồn đọng. Bằng chứng: `evidence/S4-fix/20261207-0814/`. ⚠️ **Vẫn CHƯA** có bằng chứng
+     end-to-end với **SOAR thật** (chờ SOAR online) — cơ chế mất alert đã được chặn, nhưng khâu giao tới SOAR thật chưa đo lại.
    - Four-Eyes → **CHƯA TEST** (TODO). Entry 04/12 là phân tích rủi ro, **không** phải diễn tập duyệt người thành công.
-6. **Còn thiếu / đề xuất**: (a) drill AR lại **sau khi xử lý rủi ro integratord** để alert 651/652 chắc chắn tới SOAR;
-   (b) kiểm biên: brute force < 10 lần chỉ sinh 100119 (lv3, không đẩy webhook).
+6. **Còn thiếu / đề xuất**: (a) ~~drill AR lại sau khi xử lý rủi ro integratord~~ **đã khắc phục rủi ro integratord (T109)**;
+   còn lại drill AR end-to-end với **SOAR thật** khi SOAR online; (b) kiểm biên: brute force < 10 lần chỉ sinh 100119
+   (lv3, không đẩy webhook).
 
 ---
 
@@ -208,7 +215,7 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 |---|---|---|---|---|---|
 | S1 | V-03 | ✅ PASS (mock 3/3) | ✅ 202 (28/11) | ⚙️ chỉ API | ⬜ chưa |
 | S2 | V-05 | ✅ PASS (mock 3/3) | ✅ 200 (28/11) | ⚙️ chỉ API | ⬜ chưa |
-| S4 | V-05 | ✅ PASS (mock 3/3) | ⚠️ drill D bị mất | ⚙️ chỉ API | ⬜ chưa |
+| S4 | V-05 | ✅ PASS (mock 3/3) | ⚠️ drill D mất; rủi ro restart đã fix (T109) | ⚙️ API; fix mất-alert (T109, mock 3/3) | ⬜ chưa |
 | S5 | V-09 | ✅ PASS (mock 3/3) | ✅ 202, 29 s (28/11) | — N/A | — N/A |
 | S6 | V-10 | ✅ PASS (mock 3/3) | ✅ 202 (30/11) | — N/A | — N/A |
 | S7 | V-22 (đã đổi) | ✅ PASS¹ | ✅ 202 (01/12) | ⚙️ chỉ API | ⬜ chưa |
@@ -234,7 +241,7 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 |---|---|---|---|---|
 | S1 (SQLi) | ✅ 2026-11-25, 3/3 (48 alert/lần) | ✅ 2026-11-28, HTTP 202, trễ ~4–10s | ⚠️ chỉ mức API, chưa diễn tập qua SOAR | ❌ TODO — không tìm thấy bằng chứng |
 | S2 (XSS) | ✅ 2026-11-25, 3/3 (32 alert/lần) | ✅ 2026-11-28, HTTP 202 | ⚠️ chỉ mức API | ❌ TODO |
-| S4 (brute force) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ⚠️ diễn tập D 03/12: AR kích hoạt thật (651/652) nhưng **4 alert AR bị MẤT**, không tới SOAR (hàng đợi integratord tồn đọng + restart manager) | ⚠️ mức API OK, diễn tập thật thất bại khâu giao hàng | ❌ TODO (có đính chính: entry 04/12 KHÔNG phải bằng chứng Four-Eyes) |
+| S4 (brute force) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ⚠️ diễn tập D 03/12: AR kích hoạt thật (651/652) nhưng **4 alert AR bị MẤT**, không tới SOAR (hàng đợi integratord tồn đọng + restart manager). **Rủi ro restart đã FIX 2026-12-07 (T109)**: kiểm chứng bằng mock SOAR chậm (trigger lại AR 3/3 tới đủ, 0 mất); end-to-end với SOAR thật vẫn chờ SOAR online | ⚠️ mức API OK; khâu giao hàng: cơ chế mất-alert khi restart đã chặn (T109), còn lại đo lại với SOAR thật | ❌ TODO (có đính chính: entry 04/12 KHÔNG phải bằng chứng Four-Eyes) |
 | S5 (port scan) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ✅ 2026-11-28, HTTP 202, trễ 29s | N/A (không có AR) | N/A |
 | S6 (zoning violation) | ✅ 2026-11-25, 3/3 (24 alert/lần) | ✅ 2026-11-30, 24 alert → HTTP 202 (profile `web`) | N/A | N/A |
 | S7 (SMB brute force) | ✅ ghi nhận 3/3 (không có file raw đối chiếu) | ✅ 2026-12-01, HTTP 202 (1 lần bị 401 HMAC sai định dạng, đã sửa, giao bù) | ⚠️ chỉ mức API (IP test, không phải IP tấn công thật qua SOAR) | ❌ TODO |

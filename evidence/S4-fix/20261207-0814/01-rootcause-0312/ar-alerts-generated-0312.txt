@@ -1,0 +1,35 @@
+# 2026-12-03 S4 Active-Response alerts GENERATED on wazuh01 (rule 651=add / 652=delete)
+# Source: /var/ossec/logs/alerts/2026/Dec/ossec-alerts-03.json  (read 2026-12-07T08:14:35Z)
+# Shows: these alerts were produced by analysisd (decoder ar_log_json) -> they existed.
+----- alert id=1796318921.886011 -----
+"timestamp":"2026-12-03T17:28:41.460+0000"
+"id":"651"
+"id":"001"
+"id":"1796318921.886011"
+"full_log":"2026/12/03 17:28:40 active-response/bin/firewall-drop: {\"
+"description":"Host Blocked by firewall-drop Active Response"
+"id":"651"
+----- alert id=1796319823.988766 -----
+"timestamp":"2026-12-03T17:43:43.730+0000"
+"id":"652"
+"id":"001"
+"id":"1796319823.988766"
+"full_log":"2026/12/03 17:43:41 active-response/bin/firewall-drop: {\"
+"description":"Host Unblocked by firewall-drop Active Response"
+"id":"652"
+----- alert id=1796319885.997732 -----
+"timestamp":"2026-12-03T17:44:45.792+0000"
+"id":"651"
+"id":"001"
+"id":"1796319885.997732"
+"full_log":"2026/12/03 17:44:43 active-response/bin/firewall-drop: {\"
+"description":"Host Blocked by firewall-drop Active Response"
+"id":"651"
+----- alert id=1796320786.1060440 -----
+"timestamp":"2026-12-03T17:59:46.080+0000"
+"id":"652"
+"id":"001"
+"id":"1796320786.1060440"
+"full_log":"2026/12/03 17:59:44 active-response/bin/firewall-drop: {\"
+"description":"Host Unblocked by firewall-drop Active Response"
+"id":"652"

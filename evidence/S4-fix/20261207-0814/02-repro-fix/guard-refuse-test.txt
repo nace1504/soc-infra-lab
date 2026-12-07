@@ -1,0 +1,15 @@
+# safe-restart-manager.sh — safety refusal test (wazuh01, 2026-12-07T08:36:41Z)
+# Precondition: integratord backlog present (15 AR blocks fired to the slow mock).
+# Call: safe-restart-manager.sh --wait-timeout 1 --poll 1   (no --force)
+# Expectation: guard must REFUSE (exit 3) and NOT restart wazuh-manager.
+
+2026-12-07T08:36:41Z safe-restart: trạng thái đầu: lag_bytes=11915 inflight=1 (margin=4096)
+2026-12-07T08:36:42Z safe-restart: đợi hàng đợi rỗng… lag_bytes=11915 inflight=1
+2026-12-07T08:36:42Z safe-restart: TỪ CHỐI restart: hết 1 s mà hàng đợi còn tồn đọng (lag_bytes=11915 inflight=1). Đợi thêm hoặc dùng --force.
+GUARD_EXIT=3
+manager ActiveEnterTimestamp before=[Mon 2026-12-07 08:35:46 UTC] after=[Mon 2026-12-07 08:35:46 UTC]
+CONFIRMED: wazuh-manager was NOT restarted (guard refused)
+
+# => The guard refuses to restart while the integratord queue is non-empty, which is exactly the
+#    behaviour that would have prevented the 2026-12-03 loss. (--force overrides, logging an explicit
+#    accepted-risk warning; configure.sh uses the default guarded path, no --force.)

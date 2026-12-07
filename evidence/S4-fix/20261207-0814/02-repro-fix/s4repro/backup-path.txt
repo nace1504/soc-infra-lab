@@ -1,0 +1,1 @@
+backup: /var/ossec/etc/ossec.conf.bak-S4repro-20261207-082301

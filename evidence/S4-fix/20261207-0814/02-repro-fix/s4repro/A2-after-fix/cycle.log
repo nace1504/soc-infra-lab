@@ -1,0 +1,28 @@
+######## CYCLE A2-after-fix  track_ip=10.10.10.223 mode=guarded backlog_n=15  2026-12-07T08:33:02Z ########
+-- firing 15 backlog AR blocks (dummy 10.10.10.240) --
+-- firing tracked AR block (10.10.10.223) --
+TRACKED alert_id=1796632388.300751
+PRECHECK: generated=YES  delivered_now=0  lag_bytes=11593  inflight=1
+>>> GUARDED: safe-restart-manager.sh
+2026-12-07T08:33:10Z safe-restart: trạng thái đầu: lag_bytes=11593 inflight=1 (margin=4096)
+2026-12-07T08:33:10Z safe-restart: đợi hàng đợi rỗng… lag_bytes=11593 inflight=1
+2026-12-07T08:33:13Z safe-restart: đợi hàng đợi rỗng… lag_bytes=11593 inflight=1
+2026-12-07T08:33:16Z safe-restart: đợi hàng đợi rỗng… lag_bytes=11593 inflight=1
+2026-12-07T08:33:19Z safe-restart: đợi hàng đợi rỗng… lag_bytes=7497 inflight=1
+2026-12-07T08:33:22Z safe-restart: đợi hàng đợi rỗng… lag_bytes=7497 inflight=1
+2026-12-07T08:33:25Z safe-restart: đợi hàng đợi rỗng… lag_bytes=7497 inflight=1
+2026-12-07T08:33:28Z safe-restart: đợi hàng đợi rỗng… lag_bytes=3401 inflight=1
+2026-12-07T08:33:31Z safe-restart: đợi hàng đợi rỗng… lag_bytes=3401 inflight=1
+2026-12-07T08:33:34Z safe-restart: đợi hàng đợi rỗng… lag_bytes=3401 inflight=1
+2026-12-07T08:33:37Z safe-restart: đợi hàng đợi rỗng… lag_bytes=3401 inflight=1
+2026-12-07T08:33:40Z safe-restart: đợi hàng đợi rỗng… lag_bytes=3401 inflight=1
+2026-12-07T08:33:43Z safe-restart: đợi hàng đợi rỗng… lag_bytes=0 inflight=1
+2026-12-07T08:33:46Z safe-restart: đợi hàng đợi rỗng… lag_bytes=0 inflight=1
+2026-12-07T08:33:49Z safe-restart: đợi hàng đợi rỗng… lag_bytes=0 inflight=1
+2026-12-07T08:33:52Z safe-restart: đợi hàng đợi rỗng… lag_bytes=0 inflight=1
+2026-12-07T08:33:58Z safe-restart: hàng đợi đã rỗng (lag_bytes=0 inflight=0).
+2026-12-07T08:33:58Z safe-restart: restart wazuh-manager…
+2026-12-07T08:34:17Z safe-restart: wazuh-manager: active
+guard exit=0
+RESULT A2-after-fix: tracked=1796632388.300751 generated=YES delivered_after=1 => DELIVERED  (post lag_bytes=0 inflight=0)
+######## END CYCLE A2-after-fix ########

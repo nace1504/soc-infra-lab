@@ -1,0 +1,25 @@
+# 2026-12-03 S4 Active-Response alerts NOT DELIVERED to webhook
+# Source: /var/ossec/logs/integrations.log  (read 2026-12-07T08:14:35Z)
+# grep -c 'alert=<id>' -> 0 means custom-socwebhook never logged ANY attempt (not even 'BO').
+alert=1796318921.886011  integrations.log lines: 0
+alert=1796319823.988766  integrations.log lines: 0
+alert=1796319885.997732  integrations.log lines: 0
+alert=1796320786.1060440  integrations.log lines: 0
+
+# Last 12 delivery lines of 2026/12/03 (integratord froze here mid-backlog):
+2026/12/03 18:17:28 custom-socwebhook: rule=100103 alert=1796318314.519768 lần 2: HTTP 200 (99 ms)
+2026/12/03 18:17:39 custom-socwebhook: rule=100110 alert=1796318314.520583 lần 1: lỗi TimeoutError (10047 ms)
+2026/12/03 18:17:41 custom-socwebhook: rule=100110 alert=1796318314.520583 lần 2: HTTP 200 (81 ms)
+2026/12/03 18:17:51 custom-socwebhook: rule=100103 alert=1796318314.521405 lần 1: lỗi TimeoutError (10053 ms)
+2026/12/03 18:17:53 custom-socwebhook: rule=100103 alert=1796318314.521405 lần 2: HTTP 200 (215 ms)
+2026/12/03 18:18:03 custom-socwebhook: rule=100103 alert=1796318314.522220 lần 1: lỗi TimeoutError (10083 ms)
+2026/12/03 18:18:06 custom-socwebhook: rule=100103 alert=1796318314.522220 lần 2: HTTP 200 (55 ms)
+2026/12/03 18:18:16 custom-socwebhook: rule=100110 alert=1796318314.523035 lần 1: lỗi TimeoutError (10049 ms)
+2026/12/03 18:18:18 custom-socwebhook: rule=100110 alert=1796318314.523035 lần 2: HTTP 200 (80 ms)
+2026/12/03 18:18:19 custom-socwebhook: rule=100110 alert=1796318314.523857 lần 1: HTTP 202 (931 ms)
+2026/12/03 18:18:30 custom-socwebhook: rule=100103 alert=1796318314.524679 lần 1: lỗi TimeoutError (10847 ms)
+2026/12/03 18:18:32 custom-socwebhook: rule=100103 alert=1796318314.524679 lần 2: HTTP 200 (79 ms)
+
+# First delivery line AFTER the freeze (next activity in the file):
+2026/12/04 12:11:21 custom-socwebhook: rule=100120 alert=1796386279.37988 lần 1: HTTP 202 (879 ms)
+2026/12/04 12:11:21 custom-socwebhook: rule=100120 alert=1796386279.37988 lần 1: HTTP 202 (879 ms)

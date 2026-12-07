@@ -1,0 +1,8 @@
+######## CYCLE B0-before-fix  track_ip=10.10.10.221 mode=unguarded backlog_n=15  2026-12-07T08:30:35Z ########
+-- firing 15 backlog AR blocks (dummy 10.10.10.240) --
+-- firing tracked AR block (10.10.10.221) --
+TRACKED alert_id=1796632242.267937
+PRECHECK: generated=YES  delivered_now=0  lag_bytes=10305  inflight=1
+>>> UNGUARDED: systemctl restart wazuh-manager (reproduces 2026-12-03)
+RESULT B0-before-fix: tracked=1796632242.267937 generated=YES delivered_after=0 => LOST  (post lag_bytes=0 inflight=0)
+######## END CYCLE B0-before-fix ########

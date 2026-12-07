@@ -1,0 +1,8 @@
+# 2026-12-03 integratord queue lag (why AR alerts were still pending at restart)
+# epoch of alert id = generation time; compare to delivery wall-clock in integrations.log.
+# Last delivered alert on 03/12:
+  2026/12/03 18:18:32 custom-socwebhook: rule=100103 alert=1796318314.524679 lần 2: HTTP 200 (79 ms)
+  -> that alert was generated at: 2026-12-03T17:18:34Z
+# The 4 AR alerts were generated at 17:28:41 .. 17:59:46Z == BEHIND the last-delivered point => still queued.
+# total level>=10 delivery lines on 03/12: 711
+# TimeoutError (attempt1) lines on 03/12: 340

@@ -1,0 +1,28 @@
+######## CYCLE A1-after-fix  track_ip=10.10.10.222 mode=guarded backlog_n=15  2026-12-07T08:31:29Z ########
+-- firing 15 backlog AR blocks (dummy 10.10.10.240) --
+-- firing tracked AR block (10.10.10.222) --
+TRACKED alert_id=1796632296.284343
+PRECHECK: generated=YES  delivered_now=0  lag_bytes=12825  inflight=1
+>>> GUARDED: safe-restart-manager.sh
+2026-12-07T08:31:37Z safe-restart: trạng thái đầu: lag_bytes=12825 inflight=1 (margin=4096)
+2026-12-07T08:31:37Z safe-restart: đợi hàng đợi rỗng… lag_bytes=12825 inflight=1
+2026-12-07T08:31:40Z safe-restart: đợi hàng đợi rỗng… lag_bytes=8729 inflight=1
+2026-12-07T08:31:43Z safe-restart: đợi hàng đợi rỗng… lag_bytes=8729 inflight=1
+2026-12-07T08:31:46Z safe-restart: đợi hàng đợi rỗng… lag_bytes=8729 inflight=1
+2026-12-07T08:31:49Z safe-restart: đợi hàng đợi rỗng… lag_bytes=8729 inflight=1
+2026-12-07T08:31:52Z safe-restart: đợi hàng đợi rỗng… lag_bytes=4633 inflight=1
+2026-12-07T08:31:55Z safe-restart: đợi hàng đợi rỗng… lag_bytes=4633 inflight=1
+2026-12-07T08:31:59Z safe-restart: đợi hàng đợi rỗng… lag_bytes=4633 inflight=1
+2026-12-07T08:32:02Z safe-restart: đợi hàng đợi rỗng… lag_bytes=4633 inflight=1
+2026-12-07T08:32:05Z safe-restart: đợi hàng đợi rỗng… lag_bytes=4633 inflight=1
+2026-12-07T08:32:08Z safe-restart: đợi hàng đợi rỗng… lag_bytes=537 inflight=1
+2026-12-07T08:32:11Z safe-restart: đợi hàng đợi rỗng… lag_bytes=537 inflight=1
+2026-12-07T08:32:14Z safe-restart: đợi hàng đợi rỗng… lag_bytes=537 inflight=1
+2026-12-07T08:32:17Z safe-restart: đợi hàng đợi rỗng… lag_bytes=537 inflight=1
+2026-12-07T08:32:20Z safe-restart: đợi hàng đợi rỗng… lag_bytes=0 inflight=1
+2026-12-07T08:32:26Z safe-restart: hàng đợi đã rỗng (lag_bytes=0 inflight=0).
+2026-12-07T08:32:26Z safe-restart: restart wazuh-manager…
+2026-12-07T08:32:45Z safe-restart: wazuh-manager: active
+guard exit=0
+RESULT A1-after-fix: tracked=1796632296.284343 generated=YES delivered_after=1 => DELIVERED  (post lag_bytes=0 inflight=0)
+######## END CYCLE A1-after-fix ########
