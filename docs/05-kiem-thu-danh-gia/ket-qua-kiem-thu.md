@@ -267,6 +267,10 @@ chứng (TODO thật, không suy diễn).
 
 - **Phát hiện cơ bản (rule bắn đúng)**: 7/7 kịch bản ✅ — đây là tiêu chí lõi của đồ án phần hạ tầng.
 - **Webhook tới SOAR thật thành công**: 6/7 (S8 thiếu bằng chứng).
+- **Pull đối soát qua Indexer (C1, V-30)**: ✅ **ĐẠT 2026-12-07** (T087, `evidence/C1/20261207-0920/pull.txt`) — tài khoản
+  `soar` (role soar_read) đọc `wazuh-alerts-*` với `--cacert root-ca.pem` → HTTP 200, `ssl_verify_result=0`; đối chứng
+  âm không `--cacert`/không `-k` → thất bại (exit 60) ⇒ xác thực chứng chỉ thật, không `-k`. ⛔ `verify-logsource L7/L8/L9`
+  và rule 100406/SC-013 **chưa làm được** (phụ thuộc T040/T082/T083 DEFERRED — chi tiết trong `pull.txt`).
 - **Active Response diễn tập thật thành công end-to-end qua SOAR** (đủ vòng: SOAR nhận detection → SOAR ra lệnh AR →
   AR thực thi → người duyệt): vẫn 0/3 kịch bản (S1, S4, S7). **Cập nhật 07/12**: với S4, **khâu giao alert kết quả AR
   (651) tới SOAR thật đã thông** — trigger lại AR 3 lần, 3/3 HTTP 202 ACCEPTED/durable (khâu từng mất ngày 03/12 nay

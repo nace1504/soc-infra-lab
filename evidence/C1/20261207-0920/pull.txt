@@ -1,0 +1,42 @@
+# T087 / V-30 (C1) — Pull alert qua Wazuh Indexer (SOAR đối soát) — 2026-12-07
+# Chạy trên wazuh01 (node tailnet). Tài khoản `soar` (role soar_read), TLS verify bằng root-ca.pem (--cacert),
+# KHÔNG dùng -k. Endpoint Indexer https://<WAZUH_TAILNET_FQDN>:9200 (FQDN/IP đã lược bỏ). Mật khẩu truyền qua
+# file curl-config 600 (đã shred sau khi chạy), không nằm trên dòng lệnh.
+
+## Lệnh (theo specs/001-soc-infra-lab/contracts/pull-api.md §2)
+curl -s --cacert root-ca.pem -u "soar:$SOAR_API_PASSWORD" -H 'Content-Type: application/json' \
+  "https://<WAZUH_TAILNET_FQDN>:9200/wazuh-alerts-4.x-*/_search" -d '{
+    "size":3,"sort":[{"timestamp":"desc"}],
+    "query":{"bool":{"filter":[{"range":{"rule.level":{"gte":8}}}]}},
+    "_source":["id","timestamp","rule.id","rule.level","rule.description","agent.name","data.srcip"]}'
+
+## (1) VỚI --cacert (cách bắt buộc) → THÀNH CÔNG
+HTTP=200  cert_verify=0   (ssl_verify_result=0 = chuỗi chứng chỉ hợp lệ theo root-ca.pem, SAN khớp FQDN)
+total hits: 3455
+mẫu _source (id | rule.id | rule.level | agent.name):
+  1796633620.534911 | 100110 | 10 | web01
+  1796633620.534089 | 100110 | 10 | web01
+  1796633620.533267 | 100110 | 10 | web01
+(bản JSON đầy đủ: pull-out.json — mỗi _source đúng alert.schema.json)
+
+## (2) ĐỐI CHỨNG ÂM: KHÔNG --cacert và KHÔNG -k (chỉ CA hệ thống) → PHẢI THẤT BẠI
+HTTP=000  curl exit=60 (SSL certificate problem)  ssl_verify_result=20 (self-signed, không có trong kho CA)
+=> Chứng minh pull dùng xác thực chứng chỉ THẬT (root-ca.pem), KHÔNG dùng -k. Đạt yêu cầu "--cacert, không -k".
+
+=====================================================================================================
+## Phần CÒN LẠI của T087 — BỊ CHẶN bởi task DEFERRED (ghi rõ, không làm giả)
+=====================================================================================================
+### tests/verify-logsource.sh L7 L8 L9 — KHÔNG chạy được
+- Script `tests/verify-logsource.sh` CHƯA tồn tại trong repo (là sản phẩm của **T040**, đang DEFERRED).
+- Kể cả có script, 3 nguồn này CHƯA được nạp vào Wazuh (kiểm trên wazuh01 2026-12-07):
+  * L7 `api.log`: có file `/var/ossec/logs/api.log` nhưng **không** khai báo `<localfile>` trong ossec.conf (0 match) → không nạp.
+  * L8 audit Indexer: **không tồn tại** (chưa bật audit) — thuộc **T082** (DEFERRED); không có decoder tương ứng.
+  * L9 `integrations.log`: có file nhưng **không** khai báo `<localfile>` (0 match) → không nạp.
+  => verify-logsource L7/L8/L9 phụ thuộc T040 (script) + T082 (audit/decoder/localfile) — chưa làm được.
+
+### Alert 100406 / SC-013 (srcip = IP tailnet SOAR) — KHÔNG có
+- Rule **100406** thuộc **T083** (DEFERRED) — chưa có trong `/var/ossec/etc/rules/`. Không thể đối chiếu SC-013.
+
+## KẾT LUẬN T087
+- ✅ **V-30 (C1 pull qua Indexer, --cacert, không -k)**: ĐẠT — kênh pull đối soát hoạt động, TLS verify thật, soar_read đọc được wazuh-alerts-*.
+- ⛔ **verify-logsource L7/L8/L9** và **100406/SC-013**: CHƯA làm được vì phụ thuộc T040 + T082 + T083 (DEFERRED). Không nằm trong phạm vi chạy được của phiên này.
