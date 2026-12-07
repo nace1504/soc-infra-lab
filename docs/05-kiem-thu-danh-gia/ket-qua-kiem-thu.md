@@ -304,6 +304,11 @@ chứng (TODO thật, không suy diễn).
   `soar` (role soar_read) đọc `wazuh-alerts-*` với `--cacert root-ca.pem` → HTTP 200, `ssl_verify_result=0`; đối chứng
   âm không `--cacert`/không `-k` → thất bại (exit 60) ⇒ xác thực chứng chỉ thật, không `-k`. ⛔ `verify-logsource L7/L8/L9`
   và rule 100406/SC-013 **chưa làm được** (phụ thuộc T040/T082/T083 DEFERRED — chi tiết trong `pull.txt`).
+- **Tỉ lệ chặn WAF theo lớp (V-06, SC-004)**: ⚠️ **MỘT PHẦN 2026-12-07** (T058, `evidence/V-06/20261207-1547/ratio.md`) —
+  CRS 3.3.2, PL1, chế độ block, 20 payload/lớp: **SQLi 20/20 (100%)**, **XSS 19/20 (95%)**, **LFI 20/20 (100%)** đạt ≥90%;
+  **RCE/command-injection 17/20 (85%) KHÔNG đạt** (lọt 3 token lệnh rất ngắn `` `id` ``, `| id`, `& dir` — hạn chế CRS ở
+  PL1, cần PL≥2 để bắt chắc). Tổng 76/80 = 95% payload bị chặn. Quyết định: ghi nhận, **khuyến nghị chấp nhận ở PL1 cho
+  phạm vi lab** (nâng PL2 phải chạy lại hồi quy FP — chưa đổi config); chi tiết + đánh đổi trong `ratio.md`.
 - **Active Response diễn tập thật thành công end-to-end qua SOAR** (đủ vòng: SOAR nhận detection → SOAR ra lệnh AR →
   AR thực thi → người duyệt): vẫn 0/3 kịch bản (S1, S4, S7). **Cập nhật 07/12**: với S4, **khâu giao alert kết quả AR
   (651) tới SOAR thật đã thông** — trigger lại AR 3 lần, 3/3 HTTP 202 ACCEPTED/durable (khâu từng mất ngày 03/12 nay
@@ -405,7 +410,8 @@ viết không qua SAST tool tự động; kiểm tra chủ yếu bằng runbook 
   công/script tự viết theo kịch bản đã định nghĩa trước (không phải pentest "mù" khám phá lỗ hổng chưa biết).
 - Không kiểm thử bảo mật cho chính OPNsense/Wazuh (giả định các sản phẩm third-party này đã được nhà cung cấp
   kiểm thử) — phạm vi chỉ là cấu hình và rule tuỳ biến của nhóm.
-- R-WAF-1 còn mở: chưa kiểm fail-closed/detect-only của WAF một cách có hệ thống (T056/T058/T059 DEFERRED).
+- R-WAF-1 **thu hẹp 2026-12-07**: fail-closed ĐÃ kiểm (T059/V-08 ✅), tỉ lệ chặn CRS ĐÃ đo (T058/V-06: 3/4 lớp ≥90%,
+  **RCE 85% < 90%** — ghi nhận, chưa nâng PL); còn lại **detect-only (T056/V-04)** chưa chạy. SC-004 đạt một phần.
 
 
 ---

@@ -1,0 +1,13 @@
+### V-06 start 2026-12-07T15:47:33Z target=http://10.10.20.10/
+CLASS SQLi     blocked=20/20  ratio=100.00%  PASS(>=90%)
+CLASS XSS      blocked=19/20  ratio=95.00%  PASS(>=90%)
+CLASS RCE      blocked=17/20  ratio=85.00%  FAIL(<90%)
+CLASS LFI      blocked=20/20  ratio=100.00%  PASS(>=90%)
+### payload LOT (khong 403):
+  [XSS]
+    [302] ';alert(1);//
+  [RCE]
+    [302] `id`
+    [302] | id
+    [302] & dir
+### V-06 end 2026-12-07T15:47:34Z
