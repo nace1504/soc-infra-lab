@@ -15,7 +15,7 @@
 #                                                  user.rules = CHỈ khối giữa "### RULES ###" và "### END RULES ###" (T013)
 #
 # Log (không bí mật, 0644): /var/log/soc-lab/egress-window.log (mở/đóng cửa sổ), /var/log/soc-lab/harden.log.
-# Gỡ nhanh qua console VMware khi mất SSH: xem docs/spikes/SP1-cgroup-egress.md §4.
+# Gỡ nhanh qua console VMware khi mất SSH: xem docs/01-ky-thuat/spikes/SP1-cgroup-egress.md §4.
 set -euo pipefail
 
 BASE="/opt/soc-lab"

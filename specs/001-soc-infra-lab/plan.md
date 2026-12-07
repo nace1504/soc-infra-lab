@@ -6,7 +6,7 @@
 
 > **Thay đổi (2026-11-26/27) — phạm vi "chế độ nhanh tối giản"**: chỉ 7 kịch bản S1, S2, S4–S8 (bỏ S3) chạy được và
 > alert tới nhóm SOAR (push webhook chính + pull Indexer). Mỗi task chỉ smoke test, log gốc `evidence/raw/`. Nội dung
-> plan gốc giữ nguyên; chỗ khác thực tế đánh dấu tại chỗ. Tổng hợp: `docs/CHANGES-vs-design.md`, `docs/decisions.md`.
+> plan gốc giữ nguyên; chỗ khác thực tế đánh dấu tại chỗ. Tổng hợp: `docs/01-ky-thuat/CHANGES-vs-design.md`, `docs/01-ky-thuat/decisions.md`.
 
 ## Summary
 
@@ -42,7 +42,7 @@ Chi tiết quyết định: [research.md](./research.md). Thực thể, bảng I
 Python 3 đi kèm Wazuh (script custom integration), Wazuh rule/decoder XML, cấu hình OPNsense (`config.xml`),
 Tailscale policy file (HuJSON).
 
-**Primary Dependencies** (phiên bản chính xác ghi ở `docs/versions.md` lúc dựng — xem research R-01):
+**Primary Dependencies** (phiên bản chính xác ghi ở `docs/01-ky-thuat/versions.md` lúc dựng — xem research R-01):
 
 | Thành phần | Phiên bản | Ghi chú |
 |---|---|---|
@@ -58,7 +58,7 @@ Tailscale policy file (HuJSON).
 | Windows Server 2022 Evaluation (Desktop Experience) | 180 ngày | `dc01` |
 | Sysmon + cấu hình sysmon-config | pin phiên bản + commit cấu hình | `dc01` |
 | Kali Linux | bản installer pin | `kali01` |
-> **Thay đổi (2026-11-26)**: hàng WAF thực tế: Nginx (proxy :80) + Apache 2.4 + `libapache2-mod-security2` + `modsecurity-crs` **3.3.2** (gói Ubuntu 22.04) + DVWA; hàng Sysmon **bỏ**; Wazuh **4.14.11** (pin `apt-mark hold`), Tailscale 1.104.7, OPNsense 26.7 — xem `docs/versions.md`.
+> **Thay đổi (2026-11-26)**: hàng WAF thực tế: Nginx (proxy :80) + Apache 2.4 + `libapache2-mod-security2` + `modsecurity-crs` **3.3.2** (gói Ubuntu 22.04) + DVWA; hàng Sysmon **bỏ**; Wazuh **4.14.11** (pin `apt-mark hold`), Tailscale 1.104.7, OPNsense 26.7 — xem `docs/01-ky-thuat/versions.md`.
 
 **Storage**: Wazuh Indexer (alert + archive), giữ 30 ngày bằng ISM policy. Repo git cho cấu hình/bằng chứng.
 
@@ -102,13 +102,13 @@ không làm router/relay; không bí mật trong repo.
 | `ad` (S7–S8) | fw01 + wazuh01 + dc01 + kali01@Internal | **kết nối** | 2+4+3+2 = **11 GB** | 7 | ✅ dư 1 GB |
 | `integration` (C1–C4; giống `web`, chỉ thêm thiết bị SOAR tham gia) | fw01 + wazuh01 + web01 + kali01@WAN | **kết nối** | 2+4+2+2 = **10 GB** | 6 | ✅ dư 2 GB |
 | *(tham khảo)* tất cả cùng lúc | 5 VM | — | 2+4+2+3+2 = **13 GB** | 8 | ❌ vượt 1 GB → bắt buộc dùng profile |
-> **Thay đổi (2026-11-26)**: profile `integration` = profile `web` + thiết bị SOAR trên máy riêng; C1–C4 DEFERRED trừ smoke push/pull. Bật/tắt bằng `vmrun` tay (`docs/runbooks/morning.md`).
+> **Thay đổi (2026-11-26)**: profile `integration` = profile `web` + thiết bị SOAR trên máy riêng; C1–C4 DEFERRED trừ smoke push/pull. Bật/tắt bằng `vmrun` tay (`docs/01-ky-thuat/runbooks/morning.md`).
 
 **Ảnh hưởng của thay đổi kênh lên RAM**: không đổi tổng. `tailscaled` chạy trong `wazuh01` (~30–60 MB RSS),
 nằm trong 4 GB của VM (heap Indexer 1 GB + manager + dashboard + OS ≈ 3–3,3 GB khi tải lab). Máy host được
 giải phóng phần Tailscale + relay + agent của phương án trước. Nếu đo thấy `wazuh01` swap thường xuyên ở
 profile `integration`, tăng lên 4,5 GB vẫn trong ngân sách (10,5 GB) — không tăng được ở profile `ad`
-(sẽ thành 11,5 GB, vẫn ≤ 12 GB nhưng chỉ dư 0,5 GB; ghi lại trong `docs/versions.md` nếu áp dụng).
+(sẽ thành 11,5 GB, vẫn ≤ 12 GB nhưng chỉ dư 0,5 GB; ghi lại trong `docs/01-ky-thuat/versions.md` nếu áp dụng).
 
 `scripts/host/lab-up.ps1` đọc `memsize` trong các `.vmx` và từ chối khởi động nếu tổng > 12288 MB (đã viết,
 xem bên dưới). Trạng thái NIC không ảnh hưởng RAM: ngân sách giữ nguyên.
@@ -122,10 +122,10 @@ xem bên dưới). Trạng thái NIC không ảnh hưởng RAM: ngân sách gi�
 | I. Lab cô lập | ✅ (ghi nhận ở Complexity Tracking) | 4 VMnet custom không DHCP, không host adapter (trừ VMnet SOC). Không VM nào Bridged/port-forward. Host không làm router/relay/VPN: không cài Tailscale cho lab trên host. `tests/host/lab-netcheck.ps1` quét mọi `.vmx`: không bridged; VMnet8 có tối đa **một** NIC kết nối, và ngoài cửa sổ provisioning thì đó chỉ có thể là `wazuh01/ethernet1`. |
 | I. Ngoại lệ hẹp — chỉ `wazuh01`, chỉ Tailscale | ✅ | **NIC NAT**: `wazuh01/ethernet1` → VMnet8, **kết nối trong mọi profile** (`lab-up.ps1` → `vmrun connectNamedDevice`), chỉ ngắt trong cửa sổ provisioning của VM khác (`lab-provision.ps1`). `lab-up.ps1` chạy `egress-check.sh` trong `wazuh01` (qua SSH) và `lab-netcheck.ps1 -Mode Run`; FAIL → ngắt NIC và dừng (constitution: thiếu biện pháp bù thì phải ngắt). **Chỉ `tailscaled` ra ngoài**: `ufw default deny outgoing`; trên `${WAZUH_NAT_IFACE}` (NAT) chỉ ACCEPT gói thuộc cgroup `system.slice/tailscaled.service`; outbound bị chặn được log (R-18). **Không định tuyến**: `net.ipv4.ip_forward=0` (sysctl.d), `tailscale up --advertise-tags=tag:wazuh --accept-routes=false --advertise-exit-node=false --ssh=false`, không `--advertise-routes`. **Mã hoá/xác thực**: WireGuard của Tailscale + khoá thiết bị + tag; API/Indexer TLS, tài khoản riêng, Indexer read-only. **ACL**: `configs/tailscale/policy.hujson` (2 rule accept + `tests`), áp bằng `tailscale-policy-apply.ps1`, drift check bằng `tailscale-policy-drift.ps1`; `ufw` trên `tailscale0` chỉ cho vào 55000/9200 và ra cổng webhook (phòng thủ hai lớp). **Vùng khác**: không VM nào khác trên VMnet8; `fw01` P15 chặn + log tới `100.64.0.0/10` và `${NAT_VMNET_CIDR}`. **Log**: `api.log`, audit Indexer, `integrations.log`, log `tailscaled`, `ufw.log` → Wazuh (rule 1004xx). |
 | I. Cài gói / tải ISO | ✅ | Cửa sổ provisioning từng VM một (R-02) qua `lab-provision.ps1 -Vm <vm> -Open/-Close`. VM khác `wazuh01`: script ngắt `wazuh01/ethernet1`, kết nối `<vm>/ethernet1`, chạy `lab-netcheck.ps1 -Mode Provision`. `wazuh01`: NIC của chính nó giữ nguyên, mở tạm `ufw` cho apt (`harden-egress.sh --open-apt`) rồi đóng. `lab-up.ps1` từ chối bật profile khi cửa sổ còn mở. |
-| II. Tái lập | ✅ | `configs/`, `scripts/`, `docs/`; snapshot theo quy ước + `docs/snapshots/<vm>.md`; `config.xml` OPNsense đã che bí mật; `ufw` rules, `sysctl.d`, policy tailnet là file trong repo. |
+| II. Tái lập | ✅ | `configs/`, `scripts/`, `docs/`; snapshot theo quy ước + `docs/01-ky-thuat/snapshots/<vm>.md`; `config.xml` OPNsense đã che bí mật; `ufw` rules, `sysctl.d`, policy tailnet là file trong repo. |
 | III. Log về Wazuh | ✅ (1 rủi ro ở R-08, spike SP6) | 4 nguồn lab + nguồn của kênh (L7–L12). Thành phần chỉ DONE khi `tests/verify-logsource.sh` thấy event. `kali01` được miễn theo constitution v4.1.0 (attacker bên ngoài tổ chức): không mở luồng log từ WAN/Internal vào SOC; bằng chứng phía attacker = output có mốc UTC + pcap lưu tay trong `evidence/`. |
 | IV. Bằng chứng | ✅ | S1–S8, C1–C4 có script, rule ID kỳ vọng, thư mục `evidence/`. |
-| V. Interface | ✅ | `contracts/` → `docs/interface/`: kênh tích hợp, pull API, webhook, alert schema, bảng IP/port, changelog. |
+| V. Interface | ✅ | `contracts/` → `docs/01-ky-thuat/interface/`: kênh tích hợp, pull API, webhook, alert schema, bảng IP/port, changelog. |
 | VI. Bảo mật | ✅ | `.env` gitignored + `.env.example`; đổi mật khẩu mặc định; auth key Tailscale, API token, chứng chỉ, hash không vào repo (policy ACL commit được); DVWA chỉ sau WAF trong DMZ, Apache nghe `127.0.0.1`. |
 | VII. Tài nguyên | ✅ | Bảng ngân sách trên — không đổi. |
 | VIII. Ngôn ngữ | ✅ | Tài liệu tiếng Việt; lệnh/config tiếng Anh. |
@@ -238,7 +238,7 @@ scripts/
 │   ├── lab-up.ps1              # (đã viết) bật profile: RAM ≤ 12288 MB, kali01 VMnet, start, KẾT NỐI wazuh01/ethernet1,
 │   │                           #   egress-check qua SSH, lab-netcheck -Mode Run; FAIL → ngắt NIC. -Stop, -DryRun
 │   ├── lab-provision.ps1       # (đã viết) -Vm <vm> -Open/-Close: NGẮT wazuh01/ethernet1, kết nối NIC provisioning,
-│   │                           #   lab-netcheck -Mode Provision, ghi docs/snapshots/<vm>.md
+│   │                           #   lab-netcheck -Mode Provision, ghi docs/01-ky-thuat/snapshots/<vm>.md
 │   ├── lab-snapshot.ps1        # tạo/khôi phục snapshot theo quy ước
 │   │   # DEFERRED (T095); snapshot làm tay bằng vmrun: 20-demo-ready
 │   ├── tailscale-policy-apply.ps1 # đẩy policy.hujson qua Tailscale API (tests chạy phía server)
@@ -268,7 +268,7 @@ docs/
 ├── interface/                  # bản xuất bản của contracts/ + CHANGELOG.md
 ├── runbooks/                   # dựng từng VM, khôi phục baseline, provisioning-window, demo
 ├── scenarios/                  # S1–S8, C1–C4: mục tiêu, bước, kết quả mong đợi, link evidence
-│   # DEFERRED (T062/T069/T077): chưa có docs/scenarios/
+│   # DEFERRED (T062/T069/T077): chưa có docs/01-ky-thuat/scenarios/
 ├── spikes/                     # SP1–SP6: kết luận spike Phase 0
 ├── snapshots/<vm>.md           # snapshot notes
 ├── evidence-template.md, compliance-matrix.md, constitution-history.md

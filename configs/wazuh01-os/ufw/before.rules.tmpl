@@ -3,7 +3,7 @@
 # Gốc: /usr/share/ufw/iptables/before.rules của ufw 0.36.1-4ubuntu0.1 (Ubuntu 22.04) + các khối "SOC-LAB".
 # Biến render (từ /opt/soc-lab/.env.wazuh01): ${WAZUH_MGMT_IFACE} ${WAZUH_NAT_IFACE} ${SOAR_WEBHOOK_PORT}
 #
-# Mục tiêu (constitution I, research R-18, docs/spikes/SP1-cgroup-egress.md):
+# Mục tiêu (constitution I, research R-18, docs/01-ky-thuat/spikes/SP1-cgroup-egress.md):
 #   - Trên ${WAZUH_NAT_IFACE} (VMnet8 NAT): CHỈ tiến trình trong cgroup system.slice/tailscaled.service được
 #     gửi ra; mọi thứ khác ghi log (giới hạn tốc độ) rồi DROP — kể cả luồng ESTABLISHED có từ trước.
 #   - ${WAZUH_MGMT_IFACE} (VMnet5 mgmt/SOC): từ T013 KHÔNG còn accept-all ([M1] cũ) — lọc bằng danh sách cho phép

@@ -1,6 +1,6 @@
 # /etc/default/ufw -- from configs/wazuh01-os/default/ufw (installed by harden-egress.sh --apply)
 # KEEP THIS FILE ASCII-ONLY: ufw rewrites it with the 'ascii' codec (e.g. 'ufw default ...').
-# Rationale (Vietnamese): docs/spikes/SP1-cgroup-egress.md section 3.
+# Rationale (Vietnamese): docs/01-ky-thuat/spikes/SP1-cgroup-egress.md section 3.
 # Changed from stock ufw 0.36.1 (Ubuntu 22.04): DEFAULT_OUTPUT_POLICY="DROP".
 # Default policies live in THIS file, not in /etc/ufw/ufw.conf.
 

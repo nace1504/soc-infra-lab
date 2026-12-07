@@ -1,7 +1,7 @@
 # Contract: Active Response qua Wazuh API (SOAR → wazuh01)
 
 **Phiên bản contract**: 1.1.0 (2026-12-01, đang chạy; 1.0.0 = 2026-11-30 chỉ web01) · Kênh: [integration-channel.md](./integration-channel.md) (T01, `tag:soar → tag:wazuh:55000`)
-· Kết quả chặn/gỡ báo về qua webhook: [webhook.md](./webhook.md) + `docs/interface/CHANGELOG.md` (2026-11-29, 2026-12-01)
+· Kết quả chặn/gỡ báo về qua webhook: [webhook.md](./webhook.md) + `docs/01-ky-thuat/interface/CHANGELOG.md` (2026-11-29, 2026-12-01)
 
 SOAR gọi Wazuh API trên `wazuh01` để chặn một IP trên agent. Endpoint giống nhau cho cả 2 agent, chỉ khác `agents_list`
 và `command`:
@@ -36,7 +36,7 @@ Nếu cần khoá theo lệnh thì phải làm ở tầng khác (proxy/API Manag
 ## 2. Kết nối
 
 - URL: `https://${WAZUH_TAILNET_FQDN}:55000` (SAN của chứng chỉ có FQDN và IP tailnet). Kiểm chứng chỉ bằng `root-ca.pem`
-  (SHA-256 `1C:48:2D:F7:1F:2B:B2:5D:2B:88:05:8F:FF:31:97:E2:CC:52:EA:A3:FC:97:6A:3A:6D:0E:EF:FB:AE:72:B9:65`, `docs/interface/root-ca.pem`). **Không dùng `-k`.**
+  (SHA-256 `1C:48:2D:F7:1F:2B:B2:5D:2B:88:05:8F:FF:31:97:E2:CC:52:EA:A3:FC:97:6A:3A:6D:0E:EF:FB:AE:72:B9:65`, `docs/01-ky-thuat/interface/root-ca.pem`). **Không dùng `-k`.**
 - ACL tailnet: `tag:soar → tag:wazuh:55000,9200` accept. Policy đang chạy khớp `configs/tailscale/policy.hujson`,
   `POST /acl/validate` → `{}` (mọi test pass, 2026-11-30). Trên wazuh01, ufw `before.rules` [T1] cho
   `-i tailscale0 --dports 55000,9200`.

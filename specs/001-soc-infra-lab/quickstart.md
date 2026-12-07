@@ -1,11 +1,11 @@
 # Quickstart: Kiểm chứng lab SOC đầu-cuối
 
 Tài liệu này là **hướng dẫn kiểm chứng**, không phải hướng dẫn dựng từng VM (runbook dựng nằm ở
-`docs/runbooks/` khi triển khai). Mỗi bước có kết quả mong đợi và nơi lưu bằng chứng. Bảng IP, ma trận
+`docs/01-ky-thuat/runbooks/` khi triển khai). Mỗi bước có kết quả mong đợi và nơi lưu bằng chứng. Bảng IP, ma trận
 luồng, rule ID: xem [data-model.md](./data-model.md).
 
 > **Thay đổi (2026-11-26/27) — chế độ nhanh tối giản**: không chạy bảng V-xx như nghiệm thu chính thức. Đường chạy
-> thực tế (smoke test) nằm ở [`docs/runbooks/morning.md`](../../docs/runbooks/morning.md): bật VM bằng `vmrun`, chạy
+> thực tế (smoke test) nằm ở [`docs/01-ky-thuat/runbooks/morning.md`](../../docs/01-ky-thuat/runbooks/morning.md): bật VM bằng `vmrun`, chạy
 > `tests/kali01/scenarios.sh s1|s2|s4|s5|s6|s7|s8` trên `kali01`, xem alert ở mock webhook
 > (`/var/log/soc-webhook-mock/alerts.jsonl`) hoặc pull Indexer bằng user `soar`. Log gốc: `evidence/raw/`. Từng mục V-xx
 > bên dưới giữ nguyên, đánh dấu **DEFERRED** kèm task nếu không còn đạt.
@@ -74,7 +74,7 @@ luồng, rule ID: xem [data-model.md](./data-model.md).
 ```powershell
 .\scripts\host\lab-up.ps1 -ProfileName web -Stop
 .\scripts\host\lab-up.ps1 -ProfileName ad      # chuyển kali01 sang VMnet4 (chọn NM profile "internal" trong guest); kênh vẫn `on`
-# Thay đổi (2026-11-26): làm tay — tắt web01; trên kali đổi IP 10.10.30.66/24 gw .254; ethernet0.vnet = "VMnet4"; bật dc01 + kali (docs/runbooks/morning.md)
+# Thay đổi (2026-11-26): làm tay — tắt web01; trên kali đổi IP 10.10.30.66/24 gw .254; ethernet0.vnet = "VMnet4"; bật dc01 + kali (docs/01-ky-thuat/runbooks/morning.md)
 # Thay đổi (2026-11-30): KHÔNG đổi gì trên kali nữa — kali01 dual-homed (VMnet2 + VMnet4, ip_forward=0); profile ad = tắt web01, bật dc01;
 #   lab-up -ProfileName ad tự bật lab-vmnet4 (eth2), profile web tự tắt (S6 phải đi qua fw01)
 ```
@@ -127,9 +127,9 @@ sudo tests/wazuh01/egress-check.sh
 | V-53 | Không bật lab khi cửa sổ mở | trong lúc V-51: `lab-up.ps1 -ProfileName web` | script từ chối (cửa sổ đang mở) | FR-025e |
 | V-54 | Đóng cửa sổ và bật lại | `lab-provision.ps1 -Vm web01 -Close`; `lab-up.ps1 -ProfileName web` | `web01/ethernet1` ngắt + `startConnected = FALSE`; kênh `on` lại sau khi kiểm tra PASS | FR-025e |
 | V-55 | Kiểm tra bắt lỗi | (a) đặt tay `web01/ethernet1` kết nối rồi `lab-netcheck -Mode Run`; (b) tạm dừng `ufw` trên `wazuh01` rồi `lab-up.ps1` | (a) FAIL `only-wazuh01-on-nat:web01`; (b) egress-check FAIL → script ngắt `wazuh01/ethernet1`; rule 100411 | FR-025e/g |
-| V-52 | Thời gian tích hợp | thành viên nhóm SOAR chỉ dùng `docs/interface/` + gói bí mật | lấy được alert đầu tiên ≤ 30 phút | SC-007 |
+| V-52 | Thời gian tích hợp | thành viên nhóm SOAR chỉ dùng `docs/01-ky-thuat/interface/` + gói bí mật | lấy được alert đầu tiên ≤ 30 phút | SC-007 |
 
-> **Thay đổi (2026-11-26)**: pull chỉ Indexer bằng user **`soar`** (role `soar_read`) — không có `soar_ro`/`soar_reader` (T081 DEFERRED); push header **`X-SOC-*`** (`docs/interface/README.md`). Đã làm: V-30 phần Indexer (đọc 200), V-33 phần Indexer (ghi 403) (T093), V-31 tới **mock** (T084/T085). **DEFERRED**: V-29 (T078), V-30 API/100406, V-31/V-32 với SOAR thật (T087, T088), V-34–V-39, V-50 (T091, T066–T068, T036), V-51/V-53–V-55 (T099), V-52 (T094).
+> **Thay đổi (2026-11-26)**: pull chỉ Indexer bằng user **`soar`** (role `soar_read`) — không có `soar_ro`/`soar_reader` (T081 DEFERRED); push header **`X-SOC-*`** (`docs/01-ky-thuat/interface/README.md`). Đã làm: V-30 phần Indexer (đọc 200), V-33 phần Indexer (ghi 403) (T093), V-31 tới **mock** (T084/T085). **DEFERRED**: V-29 (T078), V-30 API/100406, V-31/V-32 với SOAR thật (T087, T088), V-34–V-39, V-50 (T091, T066–T068, T036), V-51/V-53–V-55 (T099), V-52 (T094).
 
 ## 4. Khôi phục & tái lập
 
@@ -138,7 +138,7 @@ sudo tests/wazuh01/egress-check.sh
 | V-40 | Khôi phục baseline | `lab-snapshot.ps1 -Restore 20-baseline -Profile web` rồi chạy V-03 | xong ≤ 30 phút; V-03 PASS | SC-008, US5-1 |
 | V-41 | Thời gian khởi động profile | đo từ `up` tới khi V-01 PASS | ≤ 10 phút | SC-012 |
 | V-42 | Không bí mật trong repo | `gitleaks detect` (hoặc `git log -p | grep` theo mẫu khoá) | 0 phát hiện | SC-010 |
-| V-43 | Tái lập bởi người khác | một thành viên khác dựng `web01` theo `docs/runbooks/` | chạy được V-03 không cần hỏi | US5-2 |
+| V-43 | Tái lập bởi người khác | một thành viên khác dựng `web01` theo `docs/01-ky-thuat/runbooks/` | chạy được V-03 không cần hỏi | US5-2 |
 
 > **DEFERRED (không làm trong phạm vi này)**: V-40–V-43 (T098, T100, T103); snapshot dùng là `20-demo-ready`.
 

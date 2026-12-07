@@ -12,7 +12,7 @@
      còn vào được sau ufw + sshd ListenAddress) → MỚI kết nối NIC NAT (bộ lọc đã có hiệu lực).
   5. Reboot (vmrun reset soft) → kết nối lại NIC NAT → t008-postboot.sh (BatchMode, sudo -n egress-check).
   6. LUÔN ngắt NIC NAT ở cuối, xác nhận carrier=0 qua SSH trên NIC mgmt; lưu bằng chứng vào evidence/T008/<ts>/.
-  Rollback: revertToSnapshot 03-tailscale-joined (xem docs/spikes/SP1-cgroup-egress.md §4).
+  Rollback: revertToSnapshot 03-tailscale-joined (xem docs/01-ky-thuat/spikes/SP1-cgroup-egress.md §4).
 
 .EXAMPLE
   .\scripts\host\wazuh01-t008.ps1

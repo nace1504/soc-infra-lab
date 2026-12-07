@@ -78,7 +78,7 @@ foreach ($name in $scope) {
     if ($natNics.Count -gt 1) { Add-Check "one-nat-nic:$name" $false "có $($natNics.Count) NIC NAT ($(($natNics | ForEach-Object { $_.Nic }) -join ',')) — mỗi VM tối đa 1 (carrier chỉ đo được 1 NIC/VM)" }
     foreach ($n in $natNics) {
         # Mục riêng: .vmx phải để FALSE (power cycle tuân theo giá trị này — T010)
-        # Ngoại lệ có chủ đích (2026-11-27, docs/network/vmnet-config.md "NIC NAT"): NIC kênh tích hợp của VM kênh
+        # Ngoại lệ có chủ đích (2026-11-27, docs/01-ky-thuat/network/vmnet-config.md "NIC NAT"): NIC kênh tích hợp của VM kênh
         # (wazuh01/ethernet1) để TRUE cho chế độ ổn định → PASS kèm ghi chú. Trước 2026-11-30 mục này FAIL nên
         # lab-up ngắt kênh mỗi lần chạy (rớt webhook). Mọi NIC NAT khác vẫn bắt buộc FALSE.
         $exempt = $n.StartConnected -and $name -eq $channelVm -and $n.Nic -eq $channelNic

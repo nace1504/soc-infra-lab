@@ -1,10 +1,10 @@
 # Data Model: Hạ tầng SOC mô phỏng doanh nghiệp
 
 > **Thay đổi (2026-11-26/27) — phạm vi "chế độ nhanh tối giản"**: bảng gốc giữ nguyên làm thiết kế; chỗ khác thực tế
-> đánh dấu ngay dưới bảng/mục. Tổng hợp: `docs/CHANGES-vs-design.md`.
+> đánh dấu ngay dưới bảng/mục. Tổng hợp: `docs/01-ky-thuat/CHANGES-vs-design.md`.
 
 "Dữ liệu" của lab là cấu hình: vùng, máy, luật, nguồn log, kịch bản, alert, bằng chứng. Các bảng dưới đây
-là nguồn sự thật (source of truth) cho `docs/network/`, `configs/` và `docs/interface/`. Thay đổi bảng nào
+là nguồn sự thật (source of truth) cho `docs/01-ky-thuat/network/`, `configs/` và `docs/01-ky-thuat/interface/`. Thay đổi bảng nào
 ảnh hưởng tới interface (§1, §4 kênh tích hợp T01–T03, §6 rule 1004xx, §10) thì phải cập nhật changelog
 interface (constitution V).
 
@@ -244,7 +244,7 @@ Trường cốt lõi, giống nhau ở pull và push (FR-022a): `id`, `timestamp
 `rule.description`, `rule.groups`, `rule.mitre.id`, `agent.id`, `agent.name`, `manager.name`, `location`,
 `data.srcip`, `data.dstip`, `data.dstport`, `data.url`, `full_log`, cùng các trường riêng của nguồn
 
-> **Thay đổi (2026-11-26)**: webhook gửi **nguyên alert JSON** của Wazuh; khoá duy nhất `id` (= header `X-SOC-Alert-Id`). Mẫu thật: `docs/interface/README.md` §4.
+> **Thay đổi (2026-11-26)**: webhook gửi **nguyên alert JSON** của Wazuh; khoá duy nhất `id` (= header `X-SOC-Alert-Id`). Mẫu thật: `docs/01-ky-thuat/interface/README.md` §4.
 (`data.win.*`). Schema: [contracts/alert.schema.json](./contracts/alert.schema.json).
 
 ## 9. Evidence
@@ -288,4 +288,4 @@ Trường cốt lõi, giống nhau ở pull và push (FR-022a): `id`, `timestamp
 | `changes` | so với `10-provisioned` |
 | `nat_window` | mở 2026-11-30 09:12 – 09:40 UTC, gói đã cài |
 
-> **Thay đổi (2026-11-26)**: snapshot thực tế `20-demo-ready` (cả 5 VM, tắt, không RAM, 2026-11-26); wazuh01 giữ `05-egress-hardened`, đã xoá `03-tailscale-joined`. Không có `10-provisioned`/`20-baseline`. Chi tiết: `docs/snapshots/<vm>.md`.
+> **Thay đổi (2026-11-26)**: snapshot thực tế `20-demo-ready` (cả 5 VM, tắt, không RAM, 2026-11-26); wazuh01 giữ `05-egress-hardened`, đã xoá `03-tailscale-joined`. Không có `10-provisioned`/`20-baseline`. Chi tiết: `docs/01-ky-thuat/snapshots/<vm>.md`.

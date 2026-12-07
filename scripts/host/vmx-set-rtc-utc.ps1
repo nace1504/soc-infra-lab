@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Đặt rtc.diffFromUTC = "0" trong .vmx để RTC của guest chạy theo UTC (xem docs/vm-build-notes.md).
+  Đặt rtc.diffFromUTC = "0" trong .vmx để RTC của guest chạy theo UTC (xem docs/01-ky-thuat/vm-build-notes.md).
 
 .DESCRIPTION
   VMware Workstation mặc định cấp RTC cho guest theo giờ địa phương của host; guest Linux coi RTC là UTC

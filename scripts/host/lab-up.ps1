@@ -90,7 +90,7 @@ if ($vms -contains 'kali01') {
     foreach ($want in (Get-LabKaliNics).GetEnumerator()) {
         $cur = $kv["$($want.Key).vnet"]
         if ($kv["$($want.Key).present"] -ne 'TRUE' -or $cur -ne $want.Value) {
-            throw "kali01/$($want.Key) phải nối $($want.Value) (đang: present=$($kv["$($want.Key).present"]) vnet=$cur) — xem docs/network/vmnet-config.md (kali01 dual-homed)."
+            throw "kali01/$($want.Key) phải nối $($want.Value) (đang: present=$($kv["$($want.Key).present"]) vnet=$cur) — xem docs/01-ky-thuat/network/vmnet-config.md (kali01 dual-homed)."
         }
     }
     Write-Host "kali01: dual-homed $(((Get-LabKaliNics).GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', ')"

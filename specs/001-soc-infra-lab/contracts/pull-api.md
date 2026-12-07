@@ -2,7 +2,7 @@
 
 **Phiên bản contract**: 0.3.0 (draft) · Truy cập qua [integration-channel.md](./integration-channel.md)
 
-> **Thay đổi (2026-11-26) — contract ĐANG CHẠY = `docs/interface/README.md` §2**: pull **chỉ** qua Wazuh Indexer
+> **Thay đổi (2026-11-26) — contract ĐANG CHẠY = `docs/01-ky-thuat/interface/README.md` §2**: pull **chỉ** qua Wazuh Indexer
 > `https://${WAZUH_TAILNET_FQDN}:9200`, index **`wazuh-alerts-*`**, **một** tài khoản dùng chung **`soar`**
 > (`${SOAR_API_PASSWORD}`), role `soar_read` (đọc/search 200, ghi 403). Pull dùng để **đối soát**; push là luồng chính.
 > Không có tài khoản Wazuh API `soar_ro`, không RBAC (T081 DEFERRED); không có `soar_reader`. Rule 100403/100404/100407/

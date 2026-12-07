@@ -8,7 +8,7 @@
   - Auth key đọc từ .env (TS_WAZUH_AUTHKEY), đưa sang VM qua biến môi trường LC_TSKEY (sshd: AcceptEnv LC_*);
     KHÔNG in, KHÔNG ghi ra đĩa, KHÔNG nằm trên dòng lệnh. Trong VM: printf "$LC_TSKEY" | sudo tailscale-join.sh.
   - Bạn nhập mật khẩu sudo của user quản trị một lần (bootstrap-opt.sh cài lại /opt/soc-lab có tailscale-join.sh).
-  - Ghi giờ mở/đóng (UTC) vào docs/snapshots/wazuh01.md và evidence/T005/<ts>/window.txt.
+  - Ghi giờ mở/đóng (UTC) vào docs/01-ky-thuat/snapshots/wazuh01.md và evidence/T005/<ts>/window.txt.
 
 .EXAMPLE
   .\scripts\host\wazuh01-tailscale-window.ps1

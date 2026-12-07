@@ -3,7 +3,7 @@
 # Chạy TRÊN wazuh01, idempotent. Bí mật KHÔNG qua tham số dòng lệnh: script đọc biến môi trường
 #   ADMIN_PW  — mật khẩu user API admin "wazuh" (WAZUH_API_PASSWORD trong .env host)
 #   SR_PW     — mật khẩu cho "soar_response"   (SOAR_RESPONSE_API_PASSWORD trong .env host)
-# (host đẩy hai biến này qua stdin của `ssh … bash -s`, xem docs/interface/README.md / contract active-response-api.md).
+# (host đẩy hai biến này qua stdin của `ssh … bash -s`, xem docs/01-ky-thuat/interface/README.md / contract active-response-api.md).
 #
 # Quyền cấp (rbac_mode=white → mọi thứ không cấp đều bị cấm):
 #   policy soar_response_ar_command : active-response:command  trên agent:id:001, agent:id:002

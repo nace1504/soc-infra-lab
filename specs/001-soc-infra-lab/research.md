@@ -8,9 +8,9 @@ không chặn việc bắt đầu triển khai.
 
 ## R-01. Ghim phiên bản
 
-> **Thay đổi (2026-11-26)**: phiên bản cài thật ghi ở `docs/versions.md` (Wazuh 4.14.11 `apt-mark hold`, Tailscale 1.104.7 hold, OPNsense 26.7, CRS 3.3.2 gói Ubuntu); Sysmon không dùng.
+> **Thay đổi (2026-11-26)**: phiên bản cài thật ghi ở `docs/01-ky-thuat/versions.md` (Wazuh 4.14.11 `apt-mark hold`, Tailscale 1.104.7 hold, OPNsense 26.7, CRS 3.3.2 gói Ubuntu); Sysmon không dùng.
 
-- **Decision**: Chốt một bản cụ thể cho từng thành phần vào lúc dựng và ghi vào `docs/versions.md`:
+- **Decision**: Chốt một bản cụ thể cho từng thành phần vào lúc dựng và ghi vào `docs/01-ky-thuat/versions.md`:
   OPNsense, Wazuh (manager = indexer = dashboard = agent, cùng một bản minor), CRS, DVWA commit, Sysmon,
   cấu hình Sysmon, Kali, ISO Windows. Không nâng cấp giữa chừng nếu không có lý do và ghi changelog.
 - **Rationale**: Constitution (Ràng buộc kỹ thuật) cấm "latest" mơ hồ. Plan viết trước khi tải bản cài
@@ -26,7 +26,7 @@ không chặn việc bắt đầu triển khai.
      tải **trên host**; file cho Windows đưa vào VM bằng `vmrun CopyFileFromHostToGuest` (không cần mạng).
   2. VM Linux có thêm NIC thứ hai trên VMnet8 (NAT), `startConnected = FALSE`. Khi cần cài gói:
      `lab-provision.ps1 -Vm web01 -Open` (ngắt `wazuh01/ethernet1`, kết nối `web01/ethernet1`) → `apt install` / tải CRS, DVWA, gói Wazuh →
-     `-Close` → snapshot. Script ghi thời gian mở/đóng vào `docs/snapshots/<vm>.md`.
+     `-Close` → snapshot. Script ghi thời gian mở/đóng vào `docs/01-ky-thuat/snapshots/<vm>.md`.
   3. Điều kiện trong lúc mở cửa sổ: chỉ 1 VM có NIC kết nối trên VMnet8 — **`wazuh01/ethernet1` phải đang
      ngắt** khi mở cửa sổ cho VM khác (VMnet8 là mạng NAT duy nhất, R-19); `kali01` tắt (trừ khi chính nó
      đang provision, khi đó nó không nối WAN-sim); trên `web01`, Nginx/Apache chưa bật DVWA.
@@ -177,7 +177,7 @@ không chặn việc bắt đầu triển khai.
 > được khoá bằng `net.ipv4.ip_forward=0` + `net.ipv6.conf.all.forwarding=0` (`/etc/sysctl.d/99-soc-no-forward.conf`):
 > kali không chuyển tiếp gói giữa 2 vùng. Lý do đổi: việc đổi IP + `.vmx` bằng tay để lẫn cấu hình (2026-11-29/30 kali
 > mang IP AD trên VMnet2 → lab-netcheck FAIL → kênh SOAR bị ngắt). Hệ quả: lưu lượng kali → `10.10.30.0/24` đi thẳng L2,
-> **không qua fw01** (xem `docs/decisions.md`). → Sửa cùng ngày: `lab-vmnet4` autoconnect=no, **chỉ bật ở profile `ad`**
+> **không qua fw01** (xem `docs/01-ky-thuat/decisions.md`). → Sửa cùng ngày: `lab-vmnet4` autoconnect=no, **chỉ bật ở profile `ad`**
 > (`lab-up.ps1`), profile `web` tắt → S6 tới dc01 lại đi qua fw01 (100202).
 
 ## R-11. Đồng bộ thời gian (FR-017)
@@ -220,7 +220,7 @@ không chặn việc bắt đầu triển khai.
 
 ## R-13. Interface cho SOAR/AI: push (webhook)
 
-> **Thay đổi (2026-11-26)**: integration `custom-socwebhook` (level ≥ 10). Header **`X-SOC-Signature: sha256=<hex HMAC-SHA256(SOAR_WEBHOOK_SECRET, raw body)>`, `X-SOC-Timestamp`, `X-SOC-Alert-Id`, `X-SOC-Rule-Id`** (thay `X-Lab-*`). Thử lại 3 lần khi lỗi mạng/5xx (thiết kế 1/5/15 s; **code đang chạy: 2/4/8 s** sau lần gửi đầu — xem `docs/CHANGES-vs-design.md`), 4xx không thử lại; bên nhận khử trùng theo `X-SOC-Alert-Id`. URL = `SOAR_WEBHOOK_URL` trong `.env` (đề xuất path `/wazuh`), HTTP qua tailnet. Hiện trỏ mock `127.0.0.1:8443/wazuh`.
+> **Thay đổi (2026-11-26)**: integration `custom-socwebhook` (level ≥ 10). Header **`X-SOC-Signature: sha256=<hex HMAC-SHA256(SOAR_WEBHOOK_SECRET, raw body)>`, `X-SOC-Timestamp`, `X-SOC-Alert-Id`, `X-SOC-Rule-Id`** (thay `X-Lab-*`). Thử lại 3 lần khi lỗi mạng/5xx (thiết kế 1/5/15 s; **code đang chạy: 2/4/8 s** sau lần gửi đầu — xem `docs/01-ky-thuat/CHANGES-vs-design.md`), 4xx không thử lại; bên nhận khử trùng theo `X-SOC-Alert-Id`. URL = `SOAR_WEBHOOK_URL` trong `.env` (đề xuất path `/wazuh`), HTTP qua tailnet. Hiện trỏ mock `127.0.0.1:8443/wazuh`.
 
 - **Decision**: Wazuh `<integration>` với `name=custom-soar-webhook` (script Python trong
   `/var/ossec/integrations/`), `hook_url=${SOAR_WEBHOOK_URL}` (trỏ thẳng tên MagicDNS của thiết bị SOAR;
@@ -350,7 +350,7 @@ Thuộc phương án host-router (lần 2). Không còn cần: `tailscaled` ch�
     Dự phòng: rule nftables thuần với `socket cgroupv2 level 2 "system.slice/tailscaled.service"`.
   - `tailscaled` kết nối được khi DNS hệ thống không ra ngoài. Dự phòng: cho phép UDP/TCP 53 từ cgroup
     `systemd-resolved.service` tới gateway VMnet8 và ghi rủi ro "kênh DNS" vào tài liệu.
-- **Cập nhật T007 (2026-11-24, chi tiết `docs/spikes/SP1-cgroup-egress.md`)**:
+- **Cập nhật T007 (2026-11-24, chi tiết `docs/01-ky-thuat/spikes/SP1-cgroup-egress.md`)**:
   - Đã xác minh: cgroup v2, path `system.slice/tailscaled.service`, `iptables-nft` 1.8.7 nạp được `-m cgroup --path`.
   - Luật cgroup **không** nằm trong `before.rules`: xt_cgroup gắn với cgroup lúc nạp (path chưa có → lỗi nạp →
     ufw fail-open lúc boot; restart tailscaled → cgroup mới không khớp). `before.rules` chỉ có chain rỗng
@@ -390,7 +390,7 @@ Thuộc phương án host-router (lần 2). Không còn cần: `tailscaled` ch�
   chỉ trả giá trị `.vmx` tĩnh (connect → carrier 1 nhưng vẫn FALSE; `ethernetN.connected` luôn rỗng). Nguồn sự thật = carrier
   trong guest qua SSH (`Get-LabNicCarrier`); `lab-netcheck.ps1` dùng carrier cho VM đang chạy, `.vmx` cho VM tắt, và kiểm riêng
   `startConnected = FALSE` cho mọi NIC NAT. Power cycle tuân theo `.vmx`; reset/reboot guest giữ trạng thái; suspend chưa thử
-  (không dùng). Chi tiết `docs/spikes/SP5-vmrun-nic.md`.
+  (không dùng). Chi tiết `docs/01-ky-thuat/spikes/SP5-vmrun-nic.md`.
 
 ## R-21. NIC NAT của `wazuh01` kết nối suốt lúc lab chạy (constitution v4.0.0)
 
@@ -452,7 +452,7 @@ Thuộc phương án host-router (lần 2). Không còn cần: `tailscaled` ch�
 - **Decision**: `vmrun -T ws` (start/stop/snapshot/revertToSnapshot/connectNamedDevice/
   disconnectNamedDevice/CopyFileFromHostToGuest). Đường dẫn `.vmx` cấu hình trong `.env`
   (`VM_DIR`; ISO ở `ISO_DIR`). Quy ước snapshot: `<NN>-<state>`: `00-os-installed`, `10-provisioned`, `20-baseline`,
-  `30-…` cho thay đổi sau; mỗi snapshot có một mục trong `docs/snapshots/<vm>.md` (ngày, trạng thái, thay
+  `30-…` cho thay đổi sau; mỗi snapshot có một mục trong `docs/01-ky-thuat/snapshots/<vm>.md` (ngày, trạng thái, thay
   đổi, cửa sổ NAT nếu có). Khôi phục lab = `lab-snapshot.ps1 -Restore 20-baseline -Profile <p>`.
 - **Alternatives considered**: Vagrant + plugin VMware — plugin trả phí/thêm utility, OPNsense/Windows box
   kém ổn định; Packer — hợp lý cho giai đoạn sau nhưng quá công cho 5 VM.

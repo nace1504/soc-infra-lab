@@ -166,7 +166,7 @@ function Test-VmRunning {
 
 # SP5 (T010, 2026-11-24): `vmrun readVariable runtimeConfig <nic>.startConnected` chỉ trả giá trị .vmx TĨNH, không
 # đổi theo connect/disconnectNamedDevice (biến <nic>.connected luôn rỗng) → KHÔNG dùng vmrun để biết NIC có kết nối.
-# Nguồn sự thật cho VM đang chạy = carrier trong guest, đọc qua SSH trên NIC mgmt (docs/spikes/SP5-vmrun-nic.md).
+# Nguồn sự thật cho VM đang chạy = carrier trong guest, đọc qua SSH trên NIC mgmt (docs/01-ky-thuat/spikes/SP5-vmrun-nic.md).
 
 function Get-LabVmSsh {
     <#
@@ -347,7 +347,7 @@ function Publish-Wazuh01Staging {
 }
 
 function Add-SnapshotNote {
-    <# Ghi một dòng vào docs/snapshots/<vm>.md (constitution II: snapshot notes) #>
+    <# Ghi một dòng vào docs/01-ky-thuat/snapshots/<vm>.md (constitution II: snapshot notes) #>
     param([string]$Vm, [string]$Text)
     $dir = Join-Path $script:RepoRoot 'docs\snapshots'
     if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }

@@ -10,8 +10,8 @@
 > nhóm SOAR* — S1, S2, S4, S5, S6, S7, S8 (**bỏ S3** command injection); kênh sang SOAR: **push webhook là luồng
 > chính**, **pull Wazuh Indexer** để đối soát. Không làm bằng chứng/nghiệm thu chính thức: mỗi task chỉ smoke test,
 > log gốc ở `evidence/raw/`. Nội dung gốc bên dưới **giữ nguyên**; chỗ nào khác thực tế được đánh dấu **Thay đổi**
-> hoặc **DEFERRED** ngay tại chỗ (kèm task). Tổng hợp: [`docs/CHANGES-vs-design.md`](../../docs/CHANGES-vs-design.md),
-> [`docs/decisions.md`](../../docs/decisions.md). — lý do: thời hạn đồ án; ưu tiên hệ thống chạy được cho nhóm SOAR/AI.
+> hoặc **DEFERRED** ngay tại chỗ (kèm task). Tổng hợp: [`docs/01-ky-thuat/CHANGES-vs-design.md`](../../docs/01-ky-thuat/CHANGES-vs-design.md),
+> [`docs/01-ky-thuat/decisions.md`](../../docs/01-ky-thuat/decisions.md). — lý do: thời hạn đồ án; ưu tiên hệ thống chạy được cho nhóm SOAR/AI.
 
 **Input**: User description: "Xây hệ thống hạ tầng SOC mô phỏng doanh nghiệp trên VMware, gồm: firewall
 phân vùng mạng (WAN/attacker, DMZ, Internal, SOC/Mgmt) theo least privilege; web server DVWA trong DMZ
@@ -165,7 +165,7 @@ chuyển riêng, lấy được alert mới nhất của kịch bản SQLi.
    > **Thay đổi (2026-11-26)**: nhóm SOAR chỉ có **một** tài khoản dùng chung: user Indexer `soar`, role `soar_read` (đọc `wazuh-alerts-*` → 200, ghi → 403). Không cấp tài khoản Wazuh API `soar_ro`, không RBAC (T081 DEFERRED) — lý do: alert chỉ có ở Indexer.
 3. **Given** có thay đổi IP/port/định dạng alert, **When** thay đổi được áp dụng, **Then** tài liệu
    interface và changelog đã được cập nhật trước đó.
-   > **DEFERRED (không làm trong phạm vi này)**: `docs/interface/CHANGELOG.md` chưa có; thay đổi ghi trong `docs/decisions.md` — task T093 (phần changelog).
+   > **DEFERRED (không làm trong phạm vi này)**: `docs/01-ky-thuat/interface/CHANGELOG.md` chưa có; thay đổi ghi trong `docs/01-ky-thuat/decisions.md` — task T093 (phần changelog).
 4. **Given** kênh tích hợp đang bật và endpoint webhook của nhóm SOAR/AI hoạt động, **When** kịch bản SQLi
    sinh alert vượt ngưỡng mức độ, **Then** endpoint nhận được alert qua webhook trong vòng 60 giây.
    > **Thay đổi (2026-11-26)**: smoke test với mock receiver trên `wazuh01` (`127.0.0.1:8443/wazuh`, S1–S8 đạt 3/3). URL thật = `SOAR_WEBHOOK_URL` trong `.env` (HTTP qua tailnet, đề xuất path `/wazuh`); đo ≤ 60 s với SOAR thật DEFERRED — task T088.
@@ -286,7 +286,7 @@ phải chức năng demo.
 - **FR-016**: Wazuh MUST có rule/alert (dùng sẵn hoặc tuỳ chỉnh) cho mọi kịch bản tấn công trong danh
   mục kịch bản (FR-019), mỗi alert có mức độ nghiêm trọng phân biệt rõ hành vi đơn lẻ và hành vi lặp lại/
   tương quan (ví dụ brute force).
-  > **Thay đổi (2026-11-26)**: 7 kịch bản đều có rule: S1 100101/100110, S2 100103, S4 100120, S5 100201, S6 100202–100206, S7 100301, S8 100304/100305 (bảng `docs/interface/README.md` §5).
+  > **Thay đổi (2026-11-26)**: 7 kịch bản đều có rule: S1 100101/100110, S2 100103, S4 100120, S5 100201, S6 100202–100206, S7 100301, S8 100304/100305 (bảng `docs/01-ky-thuat/interface/README.md` §5).
 - **FR-017**: Mọi máy trong lab MUST đồng bộ thời gian từ cùng một nguồn trong lab.
   > **DEFERRED (không làm trong phạm vi này)**: T037 (chrony wazuh01), T102 (V-02), T108 (resync sau khi host ngủ) — đồng hồ VM có thể lệch.
 - **FR-018**: Log phát sinh khi Wazuh tạm ngừng ≤ 10 phút MUST không bị mất khi Wazuh hoạt động lại.
@@ -301,7 +301,7 @@ phải chức năng demo.
   > **Thay đổi (2026-11-26)**: kịch bản (3) command injection **bỏ**; còn 7 kịch bản. Script: `tests/kali01/scenarios.sh s1|s2|s4|s5|s6|s7|s8`.
 - **FR-020**: Mỗi kịch bản MUST có tài liệu gồm: mục tiêu, bước thực hiện, kết quả mong đợi (WAF/firewall
   xử lý thế nào, alert nào xuất hiện), và bằng chứng đã thu (ảnh/log) liên kết với requirement ID.
-  > **Thay đổi (2026-11-26)**: không làm tài liệu/bằng chứng chính thức (T062, T069, T077 DEFERRED); kịch bản mô tả trong `tests/kali01/scenarios.sh` và `docs/interface/README.md` §5, log gốc smoke test ở `evidence/raw/`.
+  > **Thay đổi (2026-11-26)**: không làm tài liệu/bằng chứng chính thức (T062, T069, T077 DEFERRED); kịch bản mô tả trong `tests/kali01/scenarios.sh` và `docs/01-ky-thuat/interface/README.md` §5, log gốc smoke test ở `evidence/raw/`.
 - **FR-021**: Kịch bản AD (7, 8) MUST thực hiện được trong phạm vi lab mà không cần mở luồng WAN →
   Internal (ví dụ thực hiện từ bên trong vùng Internal, mô phỏng kẻ tấn công đã xâm nhập).
 
@@ -322,7 +322,7 @@ phải chức năng demo.
   > **Thay đổi (2026-11-26)**: một tài khoản dùng chung: user Indexer `soar`, role `soar_read` (chỉ đọc). Không tài khoản API `soar_ro`, không RBAC — T081 DEFERRED.
 - **FR-024**: Repo MUST có tài liệu interface gồm: điểm truy cập (địa chỉ/port), cách xác thực, định dạng
   alert kèm ví dụ thực tế từ các kịch bản, danh sách trường quan trọng, quyền của tài khoản, và changelog.
-  > **Thay đổi (2026-11-26)**: `docs/interface/README.md` + `root-ca.pem` (T093); changelog DEFERRED (dùng `docs/decisions.md`).
+  > **Thay đổi (2026-11-26)**: `docs/01-ky-thuat/interface/README.md` + `root-ca.pem` (T093); changelog DEFERRED (dùng `docs/01-ky-thuat/decisions.md`).
 - **FR-025**: Hệ thống SOAR/AI chạy trên máy khác của nhóm và MUST kết nối tới lab chỉ qua **kênh tích
   hợp có kiểm soát** (constitution v3.0.0, nguyên tắc I): Tailscale chạy **trong máy Wazuh** (`tag:wazuh`);
   thiết bị nhóm SOAR/AI mang `tag:soar`. Máy host không làm router/relay; không VM nào có NIC bridged hay
@@ -362,7 +362,7 @@ phải chức năng demo.
 **Vận hành, tái lập, bảo mật**
 
 - **FR-026**: Mỗi VM MUST có snapshot "baseline" sạch và tài liệu khôi phục.
-  > **Thay đổi (2026-11-26)**: snapshot **`20-demo-ready`** cho cả 5 VM (tắt, không RAM), ghi `docs/snapshots/<vm>.md`; wazuh01 giữ thêm `05-egress-hardened` (đã xoá `03-tailscale-joined`). Không có `20-baseline`.
+  > **Thay đổi (2026-11-26)**: snapshot **`20-demo-ready`** cho cả 5 VM (tắt, không RAM), ghi `docs/01-ky-thuat/snapshots/<vm>.md`; wazuh01 giữ thêm `05-egress-hardened` (đã xoá `03-tailscale-joined`). Không có `20-baseline`.
 - **FR-027**: Mọi cấu hình, script, ma trận chính sách, bảng địa chỉ IP/port MUST được lưu trong repo;
   không có bí mật trong repo (chỉ `.env.example`).
 - **FR-028**: Mật khẩu mặc định của mọi sản phẩm MUST được thay đổi.
@@ -377,7 +377,7 @@ phải chức năng demo.
   (3) *Integration*: cùng tập VM với *Web/Network*; chỉ khác ở chỗ có thiết bị của nhóm SOAR/AI tham gia
   để kiểm chứng kênh tích hợp (kênh tích hợp bật ở mọi profile — FR-025e).
   Mỗi profile MUST có tài liệu bật/tắt và tổng RAM tính sẵn ≤ 12 GB.
-  > **Thay đổi (2026-11-26)**: bật/tắt bằng `vmrun` tay theo `docs/runbooks/morning.md`; `lab-up.ps1 -DryRun` (T026, T044) DEFERRED. Profile `ad`: tắt web01, đổi `kali01` sang VMnet4. **Thay đổi (2026-11-30)**: kali01 dual-homed (VMnet2 + VMnet4, `ip_forward=0`) — profile `ad` chỉ tắt web01, bật dc01.
+  > **Thay đổi (2026-11-26)**: bật/tắt bằng `vmrun` tay theo `docs/01-ky-thuat/runbooks/morning.md`; `lab-up.ps1 -DryRun` (T026, T044) DEFERRED. Profile `ad`: tắt web01, đổi `kali01` sang VMnet4. **Thay đổi (2026-11-30)**: kali01 dual-homed (VMnet2 + VMnet4, `ip_forward=0`) — profile `ad` chỉ tắt web01, bật dc01.
 - **FR-029b**: Wazuh và firewall MUST có mặt trong mọi run profile (là thành phần nền).
 
 ### Key Entities
@@ -413,7 +413,7 @@ phải chức năng demo.
   > **Thay đổi (2026-11-26)**: nguồn log thực tế: `fw01` syslog; `web01` Nginx access + Apache error (ModSecurity) + access; `dc01` Security. ModSecurity audit log và Sysmon **bỏ**.
 - **SC-006**: Người đánh giá có thể chạy một kịch bản demo trọn vẹn (tấn công → quan sát chặn → xem alert)
   trong dưới 10 phút theo tài liệu.
-  > **DEFERRED (không làm trong phạm vi này)**: runbook demo T061; tạm dùng `docs/runbooks/morning.md`.
+  > **DEFERRED (không làm trong phạm vi này)**: runbook demo T061; tạm dùng `docs/01-ky-thuat/runbooks/morning.md`.
 - **SC-007**: Nhóm SOAR/AI lấy được alert đầu tiên trong vòng 30 phút kể từ khi nhận tài liệu interface,
   không cần hỗ trợ thêm.
   > **DEFERRED (không làm trong phạm vi này)**: T094 (V-52).

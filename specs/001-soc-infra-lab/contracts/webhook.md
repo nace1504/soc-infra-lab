@@ -2,7 +2,7 @@
 
 **Phiên bản contract**: 0.3.0 (draft) · Truy cập qua [integration-channel.md](./integration-channel.md)
 
-> **Thay đổi (2026-11-26) — contract ĐANG CHẠY = `docs/interface/README.md` §3** (bản xuất bản, T093/T084). Bảng/ví dụ
+> **Thay đổi (2026-11-26) — contract ĐANG CHẠY = `docs/01-ky-thuat/interface/README.md` §3** (bản xuất bản, T093/T084). Bảng/ví dụ
 > bên dưới là bản nháp 0.3.0 giữ để đối chiếu; khác biệt:
 > - Header **`X-SOC-Signature: sha256=<hex>`** (HMAC-SHA256 trên **raw body**, khoá `SOAR_WEBHOOK_SECRET`),
 >   **`X-SOC-Timestamp`** (Unix giây), **`X-SOC-Alert-Id`** (= `id` của alert), **`X-SOC-Rule-Id`** — thay cho `X-Lab-*`;
@@ -15,7 +15,7 @@
 >   code cần đồng bộ lại `wazuh01` (chưa làm).
 > - Bên nhận khử trùng theo `X-SOC-Alert-Id`. Lỗi gửi ghi `/var/ossec/logs/integrations.log`; rule 100405 DEFERRED (T086).
 >
-> **Thay đổi (2026-11-28)** — [docs/interface/CHANGELOG.md](../../../docs/interface/CHANGELOG.md):
+> **Thay đổi (2026-11-28)** — [docs/01-ky-thuat/interface/CHANGELOG.md](../../../docs/01-ky-thuat/interface/CHANGELOG.md):
 > - Webhook **HTTPS cổng 443** (`SOAR_WEBHOOK_PORT=443`, thay 8443 tạm), path **`/api/webhook/wazuh`**:
 >   `SOAR_WEBHOOK_URL=https://<IP/FQDN tailnet SOAR>/api/webhook/wazuh`. HTTP chỉ còn cho mock loopback.
 > - TLS: `custom-socwebhook.py` kiểm chứng chỉ bằng **CA riêng của webhook** (`SOAR_WEBHOOK_CA` trong `.env` →
@@ -24,14 +24,14 @@
 > - Egress `wazuh01` (ufw [T2]): ra `tailscale0` chỉ tcp 443 tới dải tailnet `100.64.0.0/10` (v4) / `fd7a:115c:a1e0::/48` (v6).
 > - Ví dụ `Host: …:8443` và `POST /wazuh/alerts` bên dưới là bản nháp cũ; thực tế: `POST /api/webhook/wazuh`, cổng 443.
 >
-> **Thay đổi (2026-11-28, sau) — header `X-SOC-Webhook-Key`** (SOAR yêu cầu; [CHANGELOG](../../../docs/interface/CHANGELOG.md)):
+> **Thay đổi (2026-11-28, sau) — header `X-SOC-Webhook-Key`** (SOAR yêu cầu; [CHANGELOG](../../../docs/01-ky-thuat/interface/CHANGELOG.md)):
 > - Thêm **`X-SOC-Webhook-Key: <SOAR_WEBHOOK_SECRET>`** (cùng khoá ký HMAC). Bên nhận kiểm **cả** header này **và**
 >   `X-SOC-Signature`; thiếu/sai → `401`. Phía lab không ghi giá trị này vào log.
 > - Chữ ký không đổi: HMAC-SHA256 của **đúng bytes body đã gửi**; `X-SOC-Timestamp` (epoch giây, số nguyên) **không**
 >   nằm trong chuỗi ký.
 > - Thử lại khi lỗi mạng, **429** hoặc 5xx (2/4/8 s); 4xx khác (gồm 401) không thử lại.
 > - Đã cài trên `wazuh01` 2026-11-28; đo S1/S5: SOAR trả **202 ngay lần 1** cho 90/90 alert (xem
->   `docs/CHANGES-vs-design.md` mục "Kết quả kênh SOAR").
+>   `docs/01-ky-thuat/CHANGES-vs-design.md` mục "Kết quả kênh SOAR").
 >
 > **Thay đổi (2026-11-28, sau nữa) — body bọc `live`** (SOAR yêu cầu):
 > - Body = `{"source":"wazuh","source_mode":"live","alert":{<alert Wazuh gốc>}}` thay cho alert trần; `source_mode` luôn
@@ -39,7 +39,7 @@
 > - `X-SOC-Signature` tính trên **đúng bytes body đã bọc** (serialize một lần, gửi nguyên chuỗi đó); bên nhận kiểm HMAC
 >   trên bytes thô trước khi parse. Header `X-SOC-Webhook-Key`, `X-SOC-Timestamp`, `X-SOC-Alert-Id`, `X-SOC-Rule-Id` giữ nguyên.
 >
-> **Thay đổi (2026-12-01) — W-05 `X-SOC-Signature-V2`** ([CHANGELOG](../../../docs/interface/CHANGELOG.md)):
+> **Thay đổi (2026-12-01) — W-05 `X-SOC-Signature-V2`** ([CHANGELOG](../../../docs/01-ky-thuat/interface/CHANGELOG.md)):
 > - Thêm **`X-SOC-Signature-V2: <hex trần>`** = HMAC-SHA256(secret, `"<X-SOC-Timestamp>" + "." + body`), gửi **song song**
 >   `X-SOC-Signature` (V1, không đổi). Timestamp = đúng giá trị header `X-SOC-Timestamp` (epoch giây). Không có tiền tố
 >   `sha256=` — SOAR trả 401 nếu có. Bật bắt buộc V2 (`SOAR_WEBHOOK_HMAC_V2_REQUIRED`) do nhóm SOAR tự quyết.
