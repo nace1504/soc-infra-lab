@@ -193,9 +193,14 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
    AR (nếu SOAR gọi): `netsh` dc01 → 2 rule Windows Firewall In+Out + **100151**; hết 900 s → **100152**.
    (Tiêu chí gốc **V-22** ghi 100302→100303 *khoá tài khoản* — **đã đổi** 2026-11-26 thành **100301** đơn, **bỏ** rule khoá.)
 5. **Trạng thái**:
-   - Phát hiện → **ĐÃ PASS, nhưng lưu ý bằng chứng**: smoke 3/3 **chỉ ghi trong `docs/`** (morning.md, snapshots;
+   - **Chạy lại đầy đủ 2026-12-07 (V-22, SOAR thật endpoint Quang)** — `evidence/S7/20261207-1131/` (có raw
+     `s7-alerts-indexer.json`): brute force SMB → **rule 100301 lv10** bắn lúc 11:31:13.237Z (24× 4625 cùng IP
+     `win.eventdata.ipAddress=10.10.30.66` → **giải toả nghi vấn** trong 100300-ad.xml là 4625 SMB có populate
+     ipAddress); chỉ **1** alert ≥ 10 (không FP). Giao **SOAR thật HTTP 202 `durable:true`** (~1 s),
+     `ingress_id=ing-503287fdee064291`, `event_id==id`. ⏳ **chờ Quang đối chiếu PROCESSED**.
+   - Phát hiện → **ĐÃ PASS, nhưng lưu ý bằng chứng (lần trước)**: smoke 3/3 **chỉ ghi trong `docs/`** (morning.md, snapshots;
      2026-11-26 ~22:24–22:33Z), **không có file `evidence/raw/s7-*.txt`** thô như S1–S6; đã tới **SOAR thật HTTP 202**
-     (2026-12-01, 100301).
+     (2026-12-01, 100301). *(Nay đã có evidence thô: mục trên.)*
    - Active Response (`netsh` dc01) → **CHỈ TEST API** (đo 2026-11-30/12-01 với IP test 10.10.30.250/251; chưa dùng IP
      tấn công thật của S7).
    - Four-Eyes → **CHƯA TEST** (TODO).
@@ -213,9 +218,15 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
    {Domain Admins, Enterprise Admins, Administrators, Schema Admins}. Không ngưỡng. **Không AR**.
    (Tiêu chí gốc **V-23**: 100305 + 100304 level 12 — khớp cài đặt.)
 5. **Trạng thái**:
-   - Phát hiện → **ĐÃ PASS (bằng chứng hạn chế)**: smoke 3/3 **chỉ ghi trong `docs/`** (morning.md, snapshots dc01;
-     2026-11-26), **không có file `evidence/raw/s8-*.txt`** thô.
-   - Tới SOAR thật → **CHƯA TEST** (TODO: không tìm thấy log 100304/100305 gửi SOAR thật như S1/S2/S5/S6/S7).
+   - **Chạy lại đầy đủ 2026-12-07 (V-23, SOAR thật endpoint Quang)** — `evidence/S8/20261207-1133/` (có raw
+     `s8-alerts-indexer.json`): `net rpc` bằng `it_admin` → **100305 lv10** (tạo user `soc_bd063301`, 4720) +
+     **100304 lv12** (thêm **Domain Admins**, 4728) bắn lúc 11:33:02Z, `targetUserName=Domain Admins` khớp neo
+     `^Domain Admins$` → **không FP**. **Cả 2 giao SOAR thật HTTP 202 `durable:true`**:
+     `ing-9a8aa85291f04878` (100305), `ing-7b49cadaf63e4bb3` (100304), `event_id==id`. ⏳ **chờ Quang đối chiếu PROCESSED**.
+     (Để lại user `soc_bd063301` trong Domain Admins — cần dọn sau demo, xem evidence.)
+   - Phát hiện → **ĐÃ PASS (bằng chứng hạn chế, lần trước)**: smoke 3/3 **chỉ ghi trong `docs/`** (morning.md, snapshots dc01;
+     2026-11-26), **không có file `evidence/raw/s8-*.txt`** thô. *(Nay đã có evidence thô: mục trên.)*
+   - Tới SOAR thật → **ĐÃ TEST 2026-12-07** (100304 + 100305 HTTP 202 durable — xem mục trên). *(Trước đó: chưa tìm thấy log.)*
    - Active Response → **N/A** (S8 không trong `SOAR_EDR_RULE_IDS`).
 6. **Còn thiếu / đề xuất**: (a) lưu **file evidence thô** cho S8; (b) xác minh 100304/100305 **tới SOAR thật**;
    (c) luôn chạy bước **dọn `soc_bd*`** (§0.3) sau test để tránh để lại user đặc quyền.
@@ -231,10 +242,11 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 | S4 | V-05 | ✅ PASS (mock 3/3) | ✅ 07/12 AR 651 3/3 tới SOAR thật (202 ACCEPTED) | ⚙️ API; fix mất-alert (T109); giao 3/3 SOAR thật 07/12 | ⬜ chưa |
 | S5 | V-09 | ✅ PASS (mock 3/3) | ✅ 202, 29 s (28/11) | — N/A | — N/A |
 | S6 | V-10 | ✅ PASS (mock 3/3) | ✅ 202 (30/11) | — N/A | — N/A |
-| S7 | V-22 (đã đổi) | ✅ PASS¹ | ✅ 202 (01/12) | ⚙️ chỉ API | ⬜ chưa |
-| S8 | V-23 | ✅ PASS¹ | ⬜ chưa (TODO) | — N/A | — N/A |
+| S7 | V-22 (đã đổi) | ✅ PASS (07/12 raw) | ✅ 202 durable 07/12 (100301) | ⚙️ chỉ API | ⬜ chưa |
+| S8 | V-23 | ✅ PASS (07/12 raw) | ✅ 202 durable 07/12 (100305+100304) | — N/A | — N/A |
 
-¹ S7/S8: smoke 3/3 chỉ ghi trong `docs/`, **không có file `evidence/raw/` thô** như S1–S6.
+¹ S7/S8: trước 07/12 smoke chỉ ghi trong `docs/`; **nay đã có evidence thô** `evidence/S7/20261207-1131/`,
+`evidence/S8/20261207-1133/` (V-22/V-23, SOAR thật) — ⏳ chờ Quang đối chiếu PROCESSED/ingress_id.
 **Chung — chưa kịch bản nào** có bằng chứng diễn tập **luồng duyệt người (Four-Eyes)** với đội SOAR (`docs/phu-luc/kich-ban-kiem-thu-chi-tiet.md`).
 
 
@@ -257,8 +269,8 @@ S8 cần `S8_USER=it_admin S8_PASS=<DC01_S8_PASSWORD>`. Đo độ trễ tấn c�
 | S4 (brute force) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ⚠️ diễn tập D 03/12: AR kích hoạt thật (651/652) nhưng **4 alert AR bị MẤT**, không tới SOAR (hàng đợi integratord tồn đọng + restart manager). **Rủi ro restart đã FIX 2026-12-07 (T109)**: kiểm chứng bằng mock SOAR chậm (trigger lại AR 3/3 tới đủ, 0 mất). **Giao tới SOAR THẬT xác nhận 2 phía 07/12**: 3/3 alert 651 HTTP 202 ACCEPTED/durable, Quang xác nhận vào hàng đợi bền đúng ingress_id (`evidence/S4-fix/20261207-0856-real-soar/`, `quang-confirmation.md`). SOAR **xử lý** 3 alert: chờ xác nhận thêm (chậm >11′ do 1 alert khác không liên quan S4 treo đầu hàng đợi SOAR — vấn đề mở phía SOAR, không phải fix T109) | ✅ giao tới SOAR thật OK (3/3, 202, xác nhận 2 phía); cơ chế mất-alert khi restart đã chặn (T109) | ❌ TODO (có đính chính: entry 04/12 KHÔNG phải bằng chứng Four-Eyes) |
 | S5 (port scan) | ✅ 2026-11-25, 3/3 (1 alert/lần) | ✅ 2026-11-28, HTTP 202, trễ 29s | N/A (không có AR) | N/A |
 | S6 (zoning violation) | ✅ 2026-11-25, 3/3 (24 alert/lần) | ✅ 2026-11-30, 24 alert → HTTP 202 (profile `web`) | N/A | N/A |
-| S7 (SMB brute force) | ✅ ghi nhận 3/3 (không có file raw đối chiếu) | ✅ 2026-12-01, HTTP 202 (1 lần bị 401 HMAC sai định dạng, đã sửa, giao bù) | ⚠️ chỉ mức API (IP test, không phải IP tấn công thật qua SOAR) | ❌ TODO |
-| S8 (privilege escalation AD) | ✅ ghi nhận 3/3 (không có file raw) | ❌ TODO — không tìm thấy bằng chứng gửi SOAR thật | N/A (không có AR) | N/A |
+| S7 (SMB brute force) | ✅ **07/12 có raw** `evidence/S7/20261207-1131/` — 100301 lv10, 24× 4625 cùng IP | ✅ 2026-12-07, HTTP 202 `durable:true` (100301, ~1 s), `ing-503287fdee064291` — ⏳ chờ Quang PROCESSED | ⚠️ chỉ mức API (IP test, chưa IP tấn công thật qua SOAR) | ❌ TODO |
+| S8 (privilege escalation AD) | ✅ **07/12 có raw** `evidence/S8/20261207-1133/` — 100305+100304(lv12), không FP | ✅ 2026-12-07, HTTP 202 `durable:true` (100305 `ing-9a8aa85291f04878` + 100304 `ing-7b49cadaf63e4bb3`) — ⏳ chờ Quang PROCESSED | N/A (không có AR) | N/A |
 
 **Chú giải**: ✅ = có bằng chứng đầy đủ; ⚠️ = có bằng chứng một phần hoặc phát hiện vấn đề; ❌ = không có bằng
 chứng (TODO thật, không suy diễn).
